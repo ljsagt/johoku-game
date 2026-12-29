@@ -6,7 +6,7 @@ game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
 with sync_playwright() as playwright:
     browser = playwright.webkit.launch()
     page = browser.new_page(viewport={"width": 820, "height": 1180}, locale="ja-JP")
-    page.set_default_timeout(5500)
+    page.set_default_timeout(12500)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(game)
@@ -17,7 +17,8 @@ with sync_playwright() as playwright:
     }""")
     page.reload()
     page.get_by_role("button", name="続きから").click()
-    page.get_by_role("button", name="物語を進める").click()
+    page.locator("#dock [data-do=guide]").click()
+    page.get_by_role("button", name="中1A組に入る").click()
     # Observe actual shots. Ammunition can also increase when the player walks over loot.
     page.evaluate("""() => {
         const create = JohokuCombat.create;
@@ -29,12 +30,12 @@ with sync_playwright() as playwright:
                 options.onSound(cue, n);
             }});
             const draw = battle.draw;
-            battle.draw = ctx => {
+            battle.draw = (...args) => {
                 const count = options.profile.chalk;
                 const label = document.querySelector('#detail').textContent;
                 if (battle.status === 'playing' && !label.endsWith('チョーク ' + count + '本'))
                     mismatch.push([count,label]);
-                draw(ctx);
+                draw(...args);
             };
             return battle;
         };

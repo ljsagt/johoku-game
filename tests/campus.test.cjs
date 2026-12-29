@@ -158,7 +158,7 @@ test('only the active story flag takes precedence over the map and it clears whe
 });
 
 test('each advanced or high-entry heading sits inside the correct clickable room', () => {
-  const seen = { '進学': [], '高入生': [] };
+  const seen = { '選抜': [], '高入生': [] };
   for (let year = 1; year <= 6; year++) {
     const context = new Proxy({
       fillText(text, x, y) {
@@ -167,13 +167,13 @@ test('each advanced or high-entry heading sits inside the correct clickable room
     }, { get: (obj, key) => obj[key] ?? (() => {}) });
     draw(context, { year });
   }
-  assert.deepEqual(seen['進学'], ['中3F組', '高1F組', '高2I組', '高3I組']);
+  assert.deepEqual(seen['選抜'], ['中3F組', '高1F組', '高2I組', '高3I組']);
   assert.deepEqual(seen['高入生'].sort(), ['高1G組', '高1H組', '高1I組']);
   assert.equal(tag(2,6),'普通教室');
-  assert.equal(tag(3,6),'進学クラス');
+  assert.equal(tag(3,6),'選抜クラス');
   assert.equal(tag(4,7),'高入生');
   assert.equal(tag(5,7),'普通教室');
-  assert.equal(tag(6,9),'進学クラス');
+  assert.equal(tag(6,9),'選抜クラス');
 });
 
 test('the dirt ground contains the only handball court, both goals and a separate story flag', () => {

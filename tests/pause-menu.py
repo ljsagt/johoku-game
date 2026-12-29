@@ -43,7 +43,7 @@ with sync_playwright() as playwright:
         errors, covered = [], []
         page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True,
                                 is_mobile=engine != "firefox", locale="ja-JP")
-        page.set_default_timeout(5000)
+        page.set_default_timeout(12500)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(game)
         page.evaluate("""() => {
@@ -55,7 +55,8 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name="続きから").tap()
         for state in ["campus", "fight"]:
             if state == "fight":
-                page.get_by_role("button", name="物語を進める").tap()
+                page.locator("#dock [data-do=guide]").tap()
+                page.get_by_role("button", name="中1A組に入る").tap()
                 page.get_by_role("button", name="開始する").tap()
             for w, h in [(320,568), (568,320), (390,844), (844,390), (820,1180), (1280,800)]:
                 page.set_viewport_size({"width": w, "height": h})

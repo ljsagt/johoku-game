@@ -4,7 +4,7 @@
   'use strict';
 
   const tau = Math.PI * 2;
-  const ink = '#142b3e', cream = '#fff7df', gold = '#ffcf63', mint = '#6ff7d0', red = '#ed654f';
+  const ink = '#161719', cream = '#fff1d0', gold = '#ffd281', mint = '#99eed8', red = '#ff7357';
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
   const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -35,7 +35,7 @@
     actor.phase = (actor.phase + travel * .062) % tau;
   }
 
-  function create({kind, year, label, profile: p, practice = false, onToast = () => {}, onSound = () => {}}) {
+  function create({kind, year, label, profile: p, practice = false, roomTag, drawChief, onToast = () => {}, onSound = () => {}}) {
     const room = ['soccer','relay'].includes(kind) ? 'turf' : kind;
     const match = kind.endsWith('Match') ? kind.slice(0, -5) : '';
     const dressed = match && p.clothes?.includes(match + 'Gi');
@@ -46,6 +46,7 @@
       pool: '点検主任', dojo: '怒号の顧問', soccer: '十頁大将', relay: 'ゾノ', turf: '肉'
     }[kind];
     const teacher = !match && !pool && kind !== 'relay' && (!classroom || practice || ![3,5].includes(year));
+    const coach = teacher && !practice ? (classroom ? 'recruit' : kind) : '';
     const player = person(480, 450, 'hero', 0);
     player.dir = -Math.PI / 2;
     const enemies = [], effects = [], shots = [], loot = [];
@@ -633,7 +634,7 @@
       }
     }
 
-    function draw(ctx) {
+    function draw(ctx, cameraX = 0, width = 960) {
       const pulse = Math.sin(time * 5);
       const left = Math.ceil(entryAt - time);
       ctx.save();
@@ -673,103 +674,177 @@
         if (fill) { ctx.fillStyle = fill; ctx.fill(); }
         if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke(); }
       }
+      function glaze(y, height, ...colors) {
+        const fill = ctx.createLinearGradient(0, y, 0, y + height);
+        colors.forEach((c, i) => fill.addColorStop(i / (colors.length - 1), c));
+        return fill;
+      }
+      function diamond(x, y, size, color) {
+        ctx.beginPath();
+        ctx.moveTo(x - size, y);
+        ctx.lineTo(x, y - size);
+        ctx.lineTo(x + size, y);
+        ctx.lineTo(x, y + size);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+      // Gunmetal panels and polished edges share the bevel on a uniform button.
+      function panel(x, y, w, h) {
+        function rim(d, color) {
+          const l=x+d, r=x+w-d, t=y+d, b=y+h-d, cut=6-d;
+          ctx.beginPath();
+          ctx.moveTo(l+cut,t);ctx.lineTo(r-cut,t);ctx.lineTo(r,t+cut);ctx.lineTo(r,b-cut);
+          ctx.lineTo(r-cut,b);ctx.lineTo(l+cut,b);ctx.lineTo(l,b-cut);ctx.lineTo(l,t+cut);
+          ctx.closePath();
+          ctx.fillStyle = color;
+          ctx.fill();
+        }
+        rim(-1, '#100d0bbd');
+        rim(0, glaze(y,h,'#f1db9e','#7b5934','#46351e','#a57744'));
+        rim(1, glaze(y,h,'#353636','#1c1d1fde','#100f0f'));
+        for (const px of [x+6,x+w-6]) {
+          diamond(px,y+h/2,2.8,'#261f1c');
+          diamond(px,y+h/2,2,'#ac8d59');
+        }
+      }
       function tag(str, x, y, color = cream) {
-        font(17);
-        const w = ctx.measureText(str).width + 20;
-        box(x - w/2, y - 14, w, 28, '#102338ee');
-        box(x - w/2, y + 12, w, 2, color);
-        text(str, x, y, 17, color);
+        font(16);
+        const w = ctx.measureText(str).width + 35;
+        panel(x-w/2,y-12,w,25);
+        text(str, x, y, 16, color);
       }
       function bar(x, y, w, ratio, color) {
-        box(x - w/2 - 2, y - 2, w + 4, 10, ink);
-        box(x - w/2, y, w, 6, '#445265');
-        box(x - w/2, y, w * ratio, 6, color);
-        box(x - w/2, y, w * ratio, 2, '#ffffff68');
+        const h = w > 100 ? 7 : 4, l = x-w/2;
+        const fill = clamp(ratio,0,1)*w;
+        box(l-2,y-2,w+4,h+5,'#08080b9c');
+        box(l-1,y-1,w+2,h+2,'#120f0b');
+        box(l,y,w,h,'#39312d');
+        box(l,y,fill,h,glaze(y,h,color,color+'c4',color+'75'));
+        box(l,y,fill,1,'#ffefd87a');
+        box(l,y+h+1,w,.7,'#ba965e');
+        if (fill>1) box(l+fill-1,y,1,h,cream);
+        for (const px of [l-1,l+w+1]) {
+          diamond(px,y+h/2,h*.82,ink);
+          diamond(px,y+h/2,h*.57,'#c59c60');
+        }
+        if (w>100) for (let n=1;n<8;n++) box(l+w*n/8,y,.8,h,'#271306ab');
       }
 
       function forecast(foe) {
         const {type, start, end, dir, radius, x, y} = foe.cast;
-        const progress = (time - start) / (end - start);
+        const progress = clamp((time - start) / (end - start), 0, 1);
+        const edge = progress > .8 ? '#ffefad' : '#ffa569';
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(dir);
+        function trace(x1,y1,x2,y2) {
+          line(x1,y1,x2,y2,'#4e1415cc',6);
+          line(x1,y1,x2,y2,'#ec3b1c',3.5);
+          line(x1,y1,x2,y2,edge,1.25);
+        }
         if (radius) {
-          oval(0, 0, radius, radius, '#ab3329', '#f3442934', 5);
-          oval(0, 0, radius * progress, radius * progress, cream, '#ed512348', 2);
+          // Exact danger radius, with a second narrowing gap for the countdown.
+          oval(0,0,radius,radius,'#711b14d9','#de2d1c35',5);
+          oval(0,0,radius-1,radius-1,edge,null,1.8);
+          const ring = radius * progress;
+          oval(0,0,ring,ring,'#ef4827a0','#e2482d23',6);
+          oval(0,0,ring,ring,'#ffde94',null,1.5);
+          for (let i=0;i<32;i++) {
+            ctx.rotate(tau / 32);
+            const size = i%4 ? 4 : 12;
+            line(radius-2,0,radius-2-size,0,edge,1.6);
+            if (i%4===0) diamond(radius-19,0,4,edge);
+          }
         } else if (type === 'pen') {
-          for (let i = 0; i < 12; i++) {
+          for (let i=0;i<12;i++) {
             ctx.rotate(tau/12);
-            line(0,0,245,0,'#aa1e2988',4);
-            line(0,0,progress*245,0,'#ffe382',2);
+            line(0,0,245,0,'#991d1aab',4.5);
+            line(0,0,progress*245,0,edge,2);
+            diamond(245,0,4,edge);
           }
         } else if (type === 'dash') {
           const length = foe.cast.length;
-          box(0, -44, length, 88, '#ff4c334a');
+          box(0,-44,length,88,glaze(-44,88,'#ed2b1599','#c71d1240','#ef461b5c','#c71d1240','#ed2b1599'));
           for (const sign of [-1,1]) {
-            line(0, sign * 44, length, sign * 44, red, 4);
-            for (let i = 0; i < 4; i++) {
-              const x = 20 + i * 73 + (progress * 140) % 30;
-              if (x + 15 > length) break;
-              line(x, sign * 17, x + 15, 0, cream, 4);
+            trace(0,sign*44,length,sign*44);
+            for (let tip=progress*61;tip<length-14;tip+=61) {
+              line(tip,sign*22,tip+14,0,'#bf301b99',8);
+              line(tip,sign*22,tip+14,0,edge,2);
             }
           }
+          line(length,-44,length,44,edge,2);
         } else {
-          const arc = type === 'pages' ? .745 : type === 'letter' ? .58 : foe === boss && type !== 'baton' ? .29 : 0;
+          const arc = type === 'pages' ? .7425 : type === 'letter' ? .58 : foe === boss && type !== 'baton' ? .29 : 0;
           const d = foe === boss ? 380 : 290;
           if (arc) {
             ctx.beginPath();
             ctx.moveTo(0,0);
             ctx.arc(0,0,d,-arc,arc);
             ctx.closePath();
-            ctx.fillStyle = '#ff302132';
+            ctx.fillStyle = '#ef2c1c43';
             ctx.fill();
+            const n = type === 'pages' ? 10 : type === 'letter' ? 5 : 3;
+            for (let i=0;i<n;i++) {
+              const a = -arc + i*2*arc/(n-1);
+              line(0,0,Math.cos(a)*d,Math.sin(a)*d,'#8f231b92',2);
+              line(0,0,Math.cos(a)*d*progress,Math.sin(a)*d*progress,edge,1.6);
+            }
           }
-          ctx.setLineDash([10, 7]);
-          for (const a of arc ? [-arc, arc] : [0]) {
-            line(0, 0, d * Math.cos(a), d * Math.sin(a), '#b33227', 5);
-            line(0, 0, d * Math.cos(a), d * Math.sin(a), '#ffe393', 2);
-          }
+          ctx.setLineDash([14,6]);
+          ctx.lineDashOffset = -progress * 20;
+          for (const a of arc ? [-arc, arc] : [0]) trace(0,0,d*Math.cos(a),d*Math.sin(a));
         }
         ctx.restore();
       }
 
       function poolMarkers() {
+        // The pool's searchlight runs along the exact edge used for detection.
+        const x = inspector.x, y = inspector.y, dir = inspector.dir;
+        const hue = alert > .5 ? red : gold;
+        const beam = ctx.createLinearGradient(x,y,x+Math.cos(dir)*250,y+Math.sin(dir)*250);
+        beam.addColorStop(0, '#fff5c594');
+        beam.addColorStop(.4, hue+'73');
+        beam.addColorStop(1, hue+'36');
         ctx.beginPath();
-        ctx.moveTo(inspector.x, inspector.y);
-        ctx.arc(inspector.x, inspector.y, 250, inspector.dir - .56, inspector.dir + .56);
+        ctx.moveTo(x,y);
+        ctx.arc(x,y,250,dir-.56,dir+.56);
         ctx.closePath();
-        ctx.fillStyle = alert > .5 ? '#f054396e' : '#ffdd5c72';
+        ctx.fillStyle=beam;
         ctx.fill();
-        ctx.strokeStyle = cream;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle=hue;
+        ctx.lineWidth=2;
         ctx.stroke();
         for (const item of cards) {
-          const {x, y} = item;
-          const bob = Math.sin(time * 3 + x) * 4;
-          oval(x,y,36 + bob,9,cream,'#10618a80');
-          box(x-24,y-50+bob,48,40,ink);
-          box(x-22,y-48+bob,44,36,cream);
-          box(x-22,y-48+bob,44,5,'#cb493a');
-          text(item.text, x, y-26+bob, 20, ink);
+          const {x,y} = item;
+          const bob = Math.sin(time * 3 + x) * 3;
+          oval(x,y,32+bob,8,gold,'#09242fa5',1.3);
+          box(x-14,y-49,28,48,glaze(y-49,48,'#ffdd7a00','#ffdc7599'));
+          panel(x-24,y-52+bob,48,42);
+          box(x-20,y-48+bob,40,34,glaze(y-48+bob,34,'#fff4d8','#d7bc88'));
+          box(x-3,y-51+bob,6,7,'#a52d1b');
+          text(item.text,x,y-30+bob,19,ink);
         }
       }
 
       function pickup({x, y, color, type, title, born}) {
         const bob = 3 * Math.sin(time * 4 + x);
-        const beam = ctx.createLinearGradient(0,y-65,0,y);
-        beam.addColorStop(0, color+'00');
-        beam.addColorStop(1, color+'c0');
-        box(x-10,y-65,20,65,beam);
-        oval(x,y,23+bob,7,color,'#1023388c');
+        const beam = glaze(y-74,74,color+'00',color+'37',color+'b0');
+        oval(x,y,21+bob,6,color,'#1611119b',1.4);
+        for (let i=-2;i<=2;i++) {
+          const k = y-36+25*Math.sin(time*2+i*2);
+          box(x+i*3-1,y-75,2.3,74,beam);
+          diamond(x+i*6,k,i%2 ? 1.5 : 2.2,color);
+        }
         ctx.save();
         ctx.translate(x, y - 21 + bob);
         if (type === 'money') {
-          oval(0,0,12,12,ink,gold);
-          oval(0,0,9,9,'#fff2a5');
-          text('¥',0,1,16,'#98531e');
+          oval(0,0,12,12,ink,glaze(-12,24,'#ffedb1','#c78931','#f4b349'));
+          oval(0,0,9,9,'#ffea95');
+          text('¥',0,1,16,'#67360f');
         } else if (type === 'bento') {
           box(-16,-11,32,23,ink);
-          box(-14,-9,28,19,red);
+          box(-14,-9,28,19,glaze(-9,19,'#ff7256','#7a140c'));
           box(-12,-7,24,13,cream);
           oval(0,0,4,4,null,'#ce3a2a');
         } else {
@@ -782,90 +857,154 @@
         ctx.restore();
         if (time - born > .64) {
           const full = type === 'chalk' && p.chalk === 12 && distance(player,{x,y}) < 110;
-          text(full ? '満杯' : title,x,y-48+bob,16,color,true);
+          text(full ? '満杯' : title,x,y-50+bob,16,color,true);
         }
+      }
+
+      // The shadow lies on the ground, underneath every combatant and tell.
+      function castShadow(actor) {
+        const {x,y,phase,moving} = actor;
+        oval(x,y+1,19,6,null,'#0d0a0a72');
+        oval(x,y,12,4,null,'#0908098a');
+        if (pool) return;
+        if (moving && room==='turf') {
+          for (let i=0;i<5;i++) {
+            const t=(phase*.15+1+i*.2)%1, d=t*27;
+            oval(x-Math.cos(actor.dir)*d+Math.sin(i*3)*7,y-2-Math.sin(actor.dir)*d-t*4,1+d*.31,1+d*.12,null,'rgba(240,202,146,'+(.26*(1-t))+')');
+          }
+        }
+        const reach = actor.resolve===0 ? .47 : actor===boss ? 1.17 : 1;
+        const stride = moving ? Math.sin(phase)*5 : 0;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.transform(.86,.05,(match==='shorinji' ? -.84 : .84)*reach,.43*reach,0,0);
+        ctx.fillStyle = '#100e14a6';
+        ctx.beginPath();
+        ctx.moveTo(-8,0);
+        ctx.lineTo(-3,24);
+        ctx.lineTo(-9,25);
+        ctx.lineTo(-11,35+stride);
+        ctx.lineTo(-14,38+stride);
+        ctx.lineTo(-10,52);
+        ctx.lineTo(-4,54);
+        ctx.arc(0,60,7,Math.PI*1.3,-.3*Math.PI,true);
+        ctx.lineTo(10,52);
+        ctx.lineTo(15,34-stride);
+        ctx.lineTo(11,33-stride);
+        ctx.lineTo(7,29);
+        ctx.lineTo(9,-stride);
+        ctx.lineTo(4,-stride);
+        ctx.lineTo(0,23);
+        ctx.lineTo(-3,0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
 
       function character(actor) {
         const hero = actor === player, chief = actor === boss, guard = actor === inspector;
         const bow = actor.resolve === 0;
-        const height = chief ? 73 : hero ? 62 : 58;
+        const height = chief ? 73 : hero ? 70 : 65;
         const {x, y} = actor;
         if (pool && x > 95 && x < 865 && y > 212 && y < 525) {
           const r = (time * (actor.moving ? 2 : .8)) % 1;
           ctx.globalAlpha = 1 - r;
-          oval(x, y, 22 + r * 22, 7 + r * 8, cream, null, 2);
+          oval(x, y, 22 + r * 22, 7 + r * 8, cream, null, 1.4);
           ctx.globalAlpha = 1;
         }
-        if (hero) {
-          oval(x, y, 29, 11, ink, '#27ffde47', 5);
-          oval(x, y, 29, 11, mint, null, 3);
-          if (gear('shield') && !shielded) oval(x, y-30, 34, 41, mint, '#76e6ff17');
-        } else if (!bow && !guard) {
-          oval(x, y, chief ? 33 : 21, 8, chief ? gold : '#ac2c29', '#b8323238', 3);
+        if (!guard && !bow) {
+          const rx=hero ? 25 : chief ? 29 : 18, ry=rx*.38;
+          const tint=hero ? mint : chief ? gold : red;
+          oval(x,y,rx,ry,'#1a1311bb',tint+'20',4);
+          oval(x,y,rx,ry,tint,null,hero?2:1.4);
+          if (hero || chief) {
+            for (const sign of [-1,1]) diamond(x+sign*rx,y,3.2,tint);
+            oval(x,y,rx+4,ry+2,tint+'83',null,1);
+          }
+          if (hero && gear('shield') && !shielded) oval(x, y-30, 34, 41, mint, '#76e6ff17');
           if (actor === focus) {
             const r = 39 + 2 * pulse;
-            oval(x, y, r, 13, ink, '#ffc64d42', 5);
-            oval(x, y, r, 13, gold, null, 3);
+            oval(x, y, r, 13, ink, '#ffc64d36', 4);
+            oval(x, y, r, 13, gold, null, 2);
             for (const side of [-1,1]) {
-              line(x + side * (r + 8),y - 6,x + side * r,y,cream,3);
-              line(x + side * (r + 8),y + 6,x + side * r,y,cream,3);
+              line(x+side*(r+8),y-6,x+side*r,y,cream,3);
+              line(x+side*(r+8),y+6,x+side*r,y,cream,3);
             }
           }
         }
+        // Keep the floor anchor and pointer hit area fixed. The foremost row is
+        // just a little closer to the camera than the row alongside the board.
+        const depth=.97+(y-161)*.00029;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.scale(depth,depth);
+        ctx.translate(-x,-y);
         if (hero && invincible > time && Math.sin(time * 30) > .3) ctx.globalAlpha = .62;
         globalThis.JohokuPeople.draw(ctx, x, y, {
           kind: actor.kind, height, dir: actor.dir, moving: actor.moving, phase: actor.phase,
           variant: actor.variant, bald: hero && p.bald, outfit:hero?p.outfit:undefined, t: time,
           martial:hero&&!dressed?'':match, hasBag:!match,
-          pose: bow ? 'bow' : actor.attack > time || actor.dash ? 'attack' : 'idle'
+          honors:actor.kind==='enemy' && roomTag==='選抜クラス',
+          coach:chief?coach:'',
+          pose: bow ? 'bow' : actor.attack > time || actor.dash ? 'attack' : pool ? 'idle' : 'guard'
         });
-        ctx.globalAlpha = 1;
+        ctx.restore();
         if (bow || guard) return;
-        const top = y - height - 13;
+        const top = y - height*depth - 11;
         if (hero) {
-          bar(x,top,58,p.hp / p.maxHp,p.hp > 30 ? mint : '#ff866b');
-          text('▼',x,top-11,14,mint,true);
+          bar(x,top,50,p.hp / p.maxHp,p.hp > 30 ? mint : red);
+          diamond(x,top-7,6,ink);
+          diamond(x,top-7,4,mint);
         } else {
-          bar(x,top,chief ? 72 : 41,actor.resolve / actor.max,chief ? gold : red);
+          bar(x,top,chief ? 72 : 37,actor.resolve / actor.max,chief ? gold : red);
           if (time < actor.weak) text('威力２倍！',x,top-14,17,mint,true);
           else if (time < actor.silence) text('沈黙',x,top-14,17,mint,true);
-          else if (actor.cast) text('！',x,top-15,23,gold,true);
-          else if (chief) text(leader,x,top-14,17,gold,true);
+          else if (actor.cast) {
+            diamond(x,top-17,14,'#38110ff2');
+            diamond(x,top-17,12,'#a62514');
+            text('！',x,top-17,18,cream);
+          } else if (chief && Math.abs(player.x-x)>65) text(leader,x,top-14,17,gold,true);
         }
       }
 
       function projectile(shot) {
         ctx.save();
+        const dx=Math.cos(shot.dir), dy=Math.sin(shot.dir);
+        oval(shot.x+14,shot.y+4,12,5,null,'#130c1060');
+        for (let i=3;i>0;i--) {
+          const x=shot.x-dx*(i-1)*14, y=shot.y-23-dy*(i-1)*14;
+          line(x,y,x-14*dx,y-14*dy,['','#fff0b6df','#ff963995','#ff6a272d'][i],6-i);
+        }
         ctx.translate(shot.x, shot.y-23);
         ctx.rotate(shot.dir);
-        line(0,0,-33,0,'#fff6bcad',4);
         if (shot.type === 'ball') {
           ctx.rotate(time * 11);
-          oval(0,0,12,12,ink,cream);
+          oval(0,0,12,12,ink,glaze(-12,24,'#fff9e9','#ebd6b7','#837264'));
           oval(0,0,5,5,null,ink);
           for (let i = 0; i < 5; i++) {
             ctx.rotate(tau/5);
+            line(0,4,0,10,'#322a22',.8);
             oval(0,10,3.5,2,null,ink);
           }
         } else if (shot.type === 'letter') {
           box(-14,-10,28,20,ink);
-          box(-12,-8,24,16,cream);
-          line(-12,-8,0,2,red,2);
-          line(0,2,12,-8,red,2);
+          box(-12,-8,24,16,glaze(-9,16,'#fff8da','#d3a170'));
+          line(-12,-8,0,2,'#81512a',1.5);
+          line(0,2,12,-8,'#81512a',1.5);
+          oval(0,1,3,3,null,'#b33420');
         } else if (shot.type === 'baton') {
           line(-16,0,16,0,ink,11);
-          line(-16,0,16,0,gold,7);
-          line(6,-3,6,3,red,5);
+          line(-16,0,16,0,glaze(-4,8,'#f49e30','#fff7b5','#bc570b'),7);
+          line(6,-3,6,3,'#a92d17',5);
         } else if (shot.type === 'pen') {
           line(-14,0,9,0,ink,8);
-          line(-14,0,9,0,red,5);
+          line(-14,0,9,0,glaze(-3,6,'#ffc78a','#d12e14','#851f0c'),5);
           line(8,0,14,0,cream,3);
         } else {
           ctx.rotate(1.2 * Math.sin(time * 8));
           box(-10,-13,20,26,ink);
-          box(-8,-11,16,22,cream);
-          if (shot.type === 'pages') text('字',0,0,15,'#b94637');
+          box(-9,-12,18,24,glaze(-12,24,'#fff3ce','#dcc69e'));
+          if (shot.type === 'pages') text('字',0,0,15,'#9c2f1b');
           else for (let i = -6; i <= 6; i += 4) box(-5,i,10,1.5,'#985e51');
         }
         ctx.restore();
@@ -881,70 +1020,96 @@
             ctx.rotate(t * 4);
           } else {
             ctx.rotate(fx.dir + 3.4 * (t - .5));
-            ctx.beginPath();
-            ctx.arc(0,0,fx.range * .68,-.9,0);
-            ctx.lineWidth = 14;
-            ctx.strokeStyle = '#fff8da98';
-            ctx.stroke();
-            ctx.translate(fx.range * .68,0);
+            const r=fx.range*.68;
+            for (let i=0;i<16;i++) {
+              const a=i*.087;
+              ctx.beginPath();
+              ctx.arc(0,0,r+5*Math.sin(i*4.2),-a-.14,-a);
+              ctx.lineWidth=10-i*.55;
+              ctx.strokeStyle='rgba(255,237,192,'+(.82-i*.048)+')';
+              ctx.stroke();
+              oval(r*Math.cos(a),-r*Math.sin(a)-i*.5,1.5,1,null,cream);
+            }
+            ctx.translate(r,0);
           }
           box(-22,-10,44,20,ink);
-          box(-20,-8,40,7,'#f1b946');
-          box(-20,0,40,8,'#2e92aa');
+          box(-20,-8,40,7,glaze(-8,8,'#ffda89','#a76a2f'));
+          box(-20,0,40,8,glaze(0,8,'#439786','#123e45'));
           box(-4,-8,8,15,ink);
           ctx.restore();
         } else if (fx.type === 'trail') {
-          const dx = fx.tx - x, dy = fx.ty - y;
-          const travel = 1 - (1-t) ** 3;
-          ctx.globalAlpha = (1 - t) * .8;
-          line(x,y,fx.tx,fx.ty,'#173347',5);
-          line(x,y,fx.tx,fx.ty,color,2);
-          for (let i = 0; i < 8; i++) {
-            const u = travel * i / 8;
-            box(x + dx*u,y + dy*u + Math.sin(7*i) * 9,3,3,color);
+          const dx=fx.tx-x, dy=fx.ty-y;
+          const travel=1-(1-t)**3;
+          const arc=u=>y+dy*u-32*u*(1-u);
+          ctx.globalAlpha=1-t;
+          for (let i=1;i<=9;i++) {
+            const u=travel*i/9,v=travel*(i-1)/9;
+            line(x+dx*v,arc(v),x+dx*u,arc(u),color+'49',i*.88);
+            line(x+dx*v,arc(v),x+dx*u,arc(u),color,i*.24);
+            for (const side of [-1,1]) {
+              const grain=(1-u)*Math.sin(i*7+side*2)*(18*t+4);
+              oval(x+dx*u+grain,arc(u)-grain*side,1.2,.9,null,cream);
+            }
           }
-          ctx.globalAlpha = Math.min(1, (1-t) * 2);
+          ctx.globalAlpha=Math.min(1,(1-t)*2);
           ctx.save();
-          ctx.translate(x + dx * travel, y + dy * travel);
-          ctx.rotate(Math.atan2(dy, dx) + t * tau);
-          box(-9,-4,18,8,ink);
-          box(-8,-3,16,6,color);
+          ctx.translate(x+dx*travel,arc(travel));
+          ctx.rotate(Math.atan2(dy,dx)+t*tau);
+          box(-8,-3,16,6,glaze(-3,6,'#fffce8',color,'#ad875a'));
+          oval(8,0,1.5,3,null,cream);
           ctx.restore();
         } else {
-          const spread = 1 - (1-t) ** 4;
-          ctx.globalAlpha = (1-t) ** 2;
-          oval(x,y,fx.radius*spread,fx.radius*spread,color,null,4);
-          for (let i = 0; i < 14; i++) {
-            const a = i * 2.4, r = fx.radius * spread * (.65 + i%3 * .19);
-            const px = x + r * Math.cos(a), py = y + r * Math.sin(a) + 16*t*t;
-            line(px,py,px + 9 * Math.cos(a),py + 9 * Math.sin(a),color,3);
+          // Fragments of chalk slow as they spread and then drop to the floor.
+          const spread=1-(1-t)**3;
+          ctx.globalAlpha=(1-t)**2;
+          if (fx.radius>70) {
+            oval(x,y,fx.radius*spread,fx.radius*spread,color+'65',null,10);
+            oval(x,y,fx.radius*spread,fx.radius*spread,color,null,2);
           }
-          ctx.globalAlpha = Math.min(1,(1-t) * 4);
+          if (t<.34) {
+            const flare=1-t/.34;
+            line(x-29*flare,y+12*flare,x+26*flare,y-9*flare,color+'85',6*flare);
+            line(x-29*flare,y+12*flare,x+26*flare,y-9*flare,cream,2*flare);
+            diamond(x,y,12*flare,color);
+            diamond(x,y,7*flare,cream);
+          }
+          for (let i=0;i<22;i++) {
+            const a=i*2.4+x, dx=Math.cos(a), dy=Math.sin(a);
+            const r=fx.radius*spread*(.33+i%5*.2);
+            const px=x+r*dx, py=y+r*dy+24*t*t;
+            const size=(i%3+1)*(1-t);
+            line(px,py,px+(size+1)*dx*2.5,py+(size+1)*dy*2.5,i%4?color:cream,size);
+            oval(px-4*dx,py-4*dy,.8,.8,null,cream);
+          }
+          ctx.globalAlpha=Math.min(1,(1-t)*4);
           if (fx.text) {
-            const dx = fx.text.startsWith('−') ? (x > 840 ? -45 : 45) : 0;
-            text(fx.text, clamp(x + dx,76,884), y - 26 - t * 54, 22, color, true);
+            const damage=fx.text.startsWith('−');
+            const dx=damage?(x>840?-46:46):0;
+            text(fx.text,clamp(x+dx,76,884),y-26-t*54,damage?22+4*(1-t)**5:20,color,true);
           }
         }
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha=1;
       }
 
-      if (destination) {
-        ctx.setLineDash([4,8]);
-        line(player.x,player.y,destination.x,destination.y,cream,2);
-        ctx.setLineDash([]);
-      }
+      const visible = pool ? [inspector] : enemies.filter(e => e.resolve || time - e.retired < .66);
+      visible.push(player);
       ctx.save();
       ctx.beginPath();
       ctx.rect(0,150,960,450);
       ctx.clip();
+      for (const actor of visible) castShadow(actor);
+      if (destination) {
+        ctx.setLineDash([2,7]);
+        line(player.x,player.y,destination.x,destination.y,cream,2);
+        ctx.setLineDash([]);
+      }
       if (pool) poolMarkers();
       for (const item of loot) pickup(item);
       for (const foe of enemies) if (foe.cast) forecast(foe);
       ctx.restore();
 
-      const visible = pool ? [inspector] : enemies.filter(e => e.resolve || time - e.retired < .66);
-      visible.push(player);
-      const clear = x => !visible.some(a => Math.abs(a.x - x) < 97 && a.y < 255);
+      const clear = x => x-cameraX >= 100 && cameraX+width-x >= 100 &&
+        !visible.some(a => Math.abs(a.x - x) < 97 && a.y < 255);
       if (clear(480)) tag(pool ? (cards.length ? '掲示板' : '補習を消す') : 'チョーク補給',480,155,mint);
       if (classroom && clear(808)) tag(armed ? '仕掛け済み' : resetAt > time ?
         '扉　あと' + Math.ceil(resetAt - time) + '秒' : '黒板消しをセット',808,155,armed ? mint : gold);
@@ -962,14 +1127,37 @@
         tag('「命令を撤回する！」',x,y+35,mint);
       }
 
+      // The portrait camera can cut off a charge or a swimming pool card.
+      // Point back into the world at that actor's depth, including its windup.
+      if (width < 960) {
+        for (const actor of pool ? [inspector, ...cards] : enemies) {
+          if (actor.resolve === 0 || (actor.x >= cameraX && actor.x <= cameraX+width)) continue;
+          const side = actor.x < cameraX ? -1 : 1;
+          const x = side < 0 ? cameraX+10 : cameraX+width-10;
+          const y = actor.y-30;
+          const color = actor.cast ? cream : pool && actor !== inspector ? gold : red;
+          const size = actor.cast ? 15+4*pulse : 11;
+          oval(x,y,10,15,ink,'#100c09d9');
+          for (const dy of [-1,1]) line(x+side*5,y,x-side*4,y+dy*size*.68,color,4);
+        }
+      }
       const color = pool ? alert > .55 ? red : mint : gold;
       ctx.save();
-      if (player.x < 255 && player.y < 209) ctx.translate(718, 0);
-      box(15,15,212,91,'#102338ec');
-      box(15,15,5,91,color);
+      const portrait = teacher && drawChief ? 72 : 0;
+      const hudScale = width < 700 ? (portrait ? .75 : .83) : 1;
+      const panelWidth = (242+portrait)*hudScale;
+      const cover = player.x-cameraX < panelWidth+12 && player.y < 209;
+      ctx.translate(cameraX + (cover ? width-panelWidth : 0), 0);
+      ctx.scale(hudScale,hudScale);
+      if (portrait) {
+        panel(15,15,70,91);
+        drawChief(ctx,20,23,60,75);
+        ctx.translate(portrait,0);
+      }
+      panel(15,15,212,91);
       text(leader,121,36,21,cream);
       const ratio = pool ? alert : boss ? boss.resolve / boss.max : time / entryAt;
-      bar(122,54,174,ratio,color);
+      bar(121,54,174,ratio,color);
       let note;
       if (objected === 3) note = '号令大暴走';
       else if (pool) note = inSight() ? '警戒中　光の外へ！' : '点検の光を避けろ';
@@ -988,10 +1176,15 @@
       }
       ctx.restore();
       if (p.hp < 30 || time < invincible - .5) {
-        ctx.globalAlpha = .65 + .22 * pulse;
-        ctx.strokeStyle = red;
-        ctx.lineWidth = 10;
-        ctx.strokeRect(0,0,960,600);
+        ctx.globalAlpha=.6+.22*pulse;
+        ctx.translate(cameraX,0);
+        for (const [x,y,angle,length] of [[0,0,0,width],[width,0,tau/4,600],[width,600,tau/2,width],[0,600,3*tau/4,600]]) {
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.rotate(angle);
+          box(0,0,length,74,glaze(0,74,'#b81009d6','#ac16072a','#b41b0500'));
+          ctx.restore();
+        }
       }
       ctx.restore();
     }

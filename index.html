@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#12293a">
+  <meta name="theme-color" content="#171615">
   <meta name="description" content="上板橋駅から始まる、帰宅部の六年間。街を歩き、仲間を集めて放課後を取り戻す、非公式の創作学園アクション。">
   <title>城北学園 〜仁義なき六年間〜｜非公式の創作ゲーム</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142b3e'/%3E%3Cpath d='M10 11V7h12v4M4 11h24v15H4zM4 17h24M16 15v5' stroke='%23f1bc57' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23231b14'/%3E%3Cpath d='M10 11V7h12v4M4 11h24v15H4zM4 17h24M16 15v5' stroke='%23f1bc57' fill='none' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="game.css">
 </head>
 <body>
 <main id="game" data-view="title">
+  <canvas id="ambience" width="240" height="150" aria-hidden="true"></canvas>
   <div id="frame"><canvas id="field" aria-label="上板橋の通学路" tabindex="0"></canvas></div>
   <section id="titleScreen" aria-labelledby="gameTitle">
     <div class="masthead">
@@ -44,7 +45,10 @@
       <div id="detail"></div>
       <div id="pathMeter"><div></div></div>
     </section>
-    <button id="menu" class="plate" data-do="menu" type="button" aria-label="メニュー" title="メニュー・遊び方（Esc）"><i></i><i></i><i></i></button>
+    <div class="tools">
+      <button id="menu" class="plate" data-do="menu" type="button" aria-label="メニュー" title="メニュー・遊び方（Esc）"><i></i><i></i><i></i></button>
+      <button id="lens" class="plate" type="button" data-do="lens" hidden>全景</button>
+    </div>
   </header>
   <aside id="toast" role="status" aria-live="polite"></aside>
   <footer>
@@ -61,6 +65,27 @@
   <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
   <noscript>このゲームには JavaScript が必要です。</noscript>
 </main>
+<div hidden>
+  <img id="gateArt" src="art/gate.webp" alt="" fetchpriority="high">
+  <img id="portraitArt" src="art/portrait.webp" alt="">
+  <img id="bagsArt" src="art/bags.webp" alt="">
+  <img id="facesArt" src="art/faces.webp" alt="">
+  <img id="staffArt" src="art/staff.webp" alt="">
+  <img id="staffRightArt" src="art/staff-right.webp" alt="">
+  <img id="classroomArt" src="art/classroom.webp" alt="">
+  <img id="desksArt" src="art/desks.webp" alt="">
+  <img id="hallwayArt" src="art/hallway.webp" alt="">
+  <img id="stairsArt" src="art/stairs.webp" alt="">
+  <img id="pitchArt" src="art/pitch.webp" alt="">
+  <img id="streetsArt" src="art/streets.webp" alt="">
+  <img id="treesArt" src="art/trees.webp" alt="">
+  <img id="suvArt" src="art/suv.webp" alt="">
+  <img id="seasonsArt" src="art/seasons.webp" alt="">
+  <img id="summerArt" src="art/summer.webp" alt="">
+  <img id="budoArt" src="art/budo.webp" alt="">
+  <img id="clubsArt" src="art/clubs.webp" alt="">
+  <img id="arrivalArt" src="art/arrival.webp" alt="">
+</div>
 <script src="route.js"></script>
 <script src="school.js"></script>
 <script src="people.js"></script>
@@ -72,6 +97,8 @@
 <script src="walk.js"></script>
 <script src="buildings.js"></script>
 <script src="walk-art.js"></script>
+<script src="hallway.js"></script>
+<script src="hall-art.js"></script>
 <script src="grounds.js"></script>
 <script src="pc-room.js"></script>
 <script src="scenery.js"></script>

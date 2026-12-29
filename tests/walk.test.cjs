@@ -91,3 +91,19 @@ test('the same building tapped after a viewport change still directs the student
   assert.equal(trip.pick(234,489).id,'office');
   assert.equal(trip.pick(216,171).id,undefined);
 });
+
+test('arrow keys and a tap in the same direction agree after projecting the courtyard', () => {
+  const {direction,point}=JohokuWalkArt;
+  assert.deepEqual(direction(0,0),{x:0,y:0});
+  const trip=create({x:233,y:150});
+  for(const [w,h] of [[1100,655],[500,1100],[1392,610]]){
+    for(const [u,v] of [[0,1],[0,-1],[1,0],[-1,0],[.707,.707]]){
+      const {x,y}=direction(u,v);
+      const a=point(trip,w,h,w*.5,h*.60), b=point(trip,w,h,w*.5+u*20,h*.60+v*20);
+      assert.ok(Math.abs(Math.hypot(x,y)-1)<.001);
+      const dx=b.x-a.x,dy=b.y-a.y;
+      assert.ok(Math.abs(dx*y-dy*x)<.0001);
+      assert.ok(dx*x+dy*y>0);
+    }
+  }
+});

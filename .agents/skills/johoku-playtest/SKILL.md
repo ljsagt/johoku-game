@@ -16,13 +16,17 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 
 | 確認対象 | コマンド |
 | --- | --- |
+| 上板橋、校門、校内、廊下と教室の人物の縮尺 | `python3 -B tests/street-scale.py webkit chrome firefox` |
+| 自由探索、教室に入る判定、向きの切り替えと戦闘 | `python3 -B tests/explore.py webkit chrome firefox` |
+| 階段、ＰＣ室、案内中断、敗北とカバンの回収 | `python3 -B tests/stairs.py webkit chrome firefox` |
+| 高3I組の見学、特別授業と再開、画面内の数式 | `python3 -B tests/lessons.py webkit chrome firefox` |
 | 校内図と縦横の切り替え | `python3 -B tests/campus-touch.py` |
 | アルバムとセーブの独立 | `python3 -B tests/album.py` |
 | 長押しの発射と残数 | `python3 -B tests/attack-hold.py` |
 | 売店、手合わせ、ＰＣ室と再開 | `python3 -B tests/after-school.py` |
 | 校内・戦闘の小画面メニュー | `python3 -B tests/pause-menu.py` |
-| 入学から卒業までの通しプレイ | `python3 -B tests/six-years.py` |
+| 入学から卒業までの通しプレイ | `python3 -B tests/six-years.py webkit` |
 
 既定は WebKit。Chrome と Playwright 用 Firefox があれば `python3 -B tests/pause-menu.py webkit chrome firefox` で３種類を比較できる。画面外のボタンは自動スクロールで不具合が隠れるので、タップ前に画面上の中心を押せるか確認する。
 
-通しプレイではイベントの抽選を固定している。卒業を確認する場合は最後の証書と保存結果まで待つ。エラーが出たらブラウザ、画面サイズ、再現操作を記録し、同じ条件で再検証する。実施したテストと未確認の環境を分けて伝える。
+通しプレイは１回につき１種類のブラウザで実行する。ほかの２種類は末尾の `webkit` を `chrome` または `firefox` に変更する。通学路の偶発イベントの抽選を固定し、校門を通過しても操作が止まらないこと、対象の教室だけで授業が進むことを確認する。卒業を確認する場合は最後の証書と保存結果まで待つ。エラーが出たらブラウザ、画面サイズ、再現操作を記録し、同じ条件で再検証する。実施したテストと未確認の環境を分けて伝える。

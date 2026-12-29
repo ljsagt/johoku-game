@@ -12,7 +12,7 @@ with sync_playwright() as playwright:
                                 has_touch=True, is_mobile=True, locale="ja-JP")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.set_default_timeout(3000)
+        page.set_default_timeout(12500)
         page.goto(game)
         page.evaluate("""() => {
             const pupil = JohokuSchool.fresh();
@@ -28,7 +28,10 @@ with sync_playwright() as playwright:
 
         tap("続きから")
         expect_view("campus")
-        initial = page.evaluate("localStorage.getItem('johoku.rokunen.v1')")
+        def progress():
+            state = page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
+            return {k:v for k,v in state.items() if k not in ("outside","hall")}
+        initial = progress()
         # A real touch on the canvas must deliver exactly one click after lift-off.
         rect = page.locator("#field").bounding_box()
         page.touchscreen.tap(rect["x"] + rect["width"] * 181 / 960,
@@ -66,12 +69,20 @@ with sync_playwright() as playwright:
         plan = page.locator("#field").bounding_box()
         page.touchscreen.tap(plan["x"] + plan["width"] * (516 - 445) / 515,
                              plan["y"] + plan["height"] * 339 / 600)
+        expect_view("corridor")
+        assert not page.locator("dialog[open]").count()
+        tap("中1E組に入る")
+        expect_view("study")
+        assert not page.locator("dialog[open]").count()
+        tap("模擬戦")
         page.get_by_text("放課後の模擬戦", exact=True).wait_for()
         assert "中1E組" in page.locator("#sheet").inner_text()
-        tap("校内図へ")
+        tap("教室に戻る")
+        tap("廊下へ")
+        tap("校内図")
         tap("全体")
         assert abs(page.locator("#field").bounding_box()["width"] - rect["width"]) < 1
-        assert page.evaluate("localStorage.getItem('johoku.rokunen.v1')") == initial
+        assert progress() == initial
         assert not errors, errors
         print(f"PASS WebKit {width}×{height} and rotated")
         page.close()

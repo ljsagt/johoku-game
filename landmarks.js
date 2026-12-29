@@ -786,26 +786,26 @@
   function reflection(arrival, outfit, bald, time) {
     g.save();
     g.beginPath();
-    for (const pane of [[63, 34.5, 66, 21, 77, 18.4, 77, 31.5],
-      [80, 31, 80, 18, 92, 15, 93, 28], [95, 28, 95, 14.5, 103, 12.5, 105, 26]]) {
+    for (const pane of [[60, 42, 63, 31, 75, 26, 77, 39],
+      [79, 38, 77, 25.7, 94, 20, 96, 32], [98, 31, 96, 19.6, 110, 14, 113, 25]]) {
       g.moveTo(pane[0], pane[1]);
       for (let i = 2; i < pane.length; i += 2) g.lineTo(pane[i], pane[i + 1]);
       g.closePath();
     }
     g.clip();
-    box(62, 11, 44, 24, wash(11, 35, '#94c2cd', '#325978'));
-    g.globalAlpha = 0.84;
-    const faces = arrival ? [[86, 43, 'hero', 0]] :
-      [[70.5, 48, 'student', 1], [86, 43, 'hero', 0], [100, 40, 'student', 3]];
+    box(59, 11, 56, 32, wash(11, 43, '#94b6c267', '#35506a8a'));
+    g.globalAlpha = 0.83;
+    const faces = arrival ? [[86, 50, 'hero', 0]] :
+      [[69, 56, 'student', 1], [86, 50, 'hero', 0], [104, 44, 'student', 3]];
     for (const [x, y, kind, variant] of faces) {
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height: 26, variant, outfit, bald: kind === 'hero' && bald, t: time
+        kind, height: 29, variant, outfit, bald: kind === 'hero' && bald, t: time
       });
     }
     g.globalAlpha = 1;
-    box(62, 11, 44, 24, '#8fe0e833');
-    poly('#defbff57', 60, 29, 107, 12, 108, 14, 60, 31);
-    for (const x of [66, 80, 100]) line('#dcfffa64', 0.62, x - 6, 35, x + 5, 12);
+    box(59, 11, 56, 32, '#8fe0e820');
+    poly('#defbff47', 60, 37, 113, 16, 114, 18, 60, 39);
+    for (const x of [66, 80, 100]) line('#dcfffa53', 0.62, x - 6, 44, x + 6, 12);
     g.restore();
   }
 
@@ -880,10 +880,11 @@
     }
   }
 
-  function rugbyBall(x, y, angle) {
+  function rugbyBall(x, y, angle, scale) {
     g.save();
     g.translate(x, y);
     g.rotate(angle);
+    g.scale(scale, scale);
     oval(0, 0, 12.5, 7.9, '#22364b');
     oval(0, 0, 11.2, 6.4, paper);
     line('#158581', 2.5, -7.3, -4.4, -5.6, -1, -6.8, 4.3);
@@ -893,45 +894,22 @@
     g.restore();
   }
 
-  function graduationDetails() {
-    // Hands on shoulders, ceremonial ribbons and lacquer diploma cases.
-    for (const [x, y, sign] of [[429, 304, -1], [514, 302, 1]]) {
-      line(ink, 15, x + sign * 17, y - 10, x, y);
-      line('#25334a', 10, x + sign * 17, y - 10, x, y);
-      line('#51607a', 2.3, x + sign * 15, y - 13, x, y - 4);
-      oval(x, y, 6, 5, '#ffd49c');
-      line('#dd885e', 1, x - 2, y + 1, x + 1, y + 3);
-    }
-    for (const [x, y] of [[396, 295], [455, 317], [508, 315], [543, 301]]) {
-      poly('#b42e39', x - 3, y, x + 3, y, x + 4, y + 11, x, y + 8, x - 3, y + 11);
-      poly('#ead4a1', x - 5, y - 4, x, y - 1, x + 5, y - 4, x + 5, y + 3, x, y + 1, x - 5, y + 3);
-      oval(x, y, 2, 2, '#ab362e');
-    }
-    for (const [x, y, sign] of [[383, 317, -1], [560, 319, 1]]) {
-      g.save();
-      g.translate(x, y);
-      g.rotate(sign * 0.45);
-      box(-4, -21, 8, 42, '#312437');
-      box(-2, -21, 2, 42, '#6e4353');
-      for (const k of [-19, -15, 16]) box(-4, k, 8, 2, gold);
-      oval(0, 0, 5, 5, '#ffd49c');
-      line('#dd885e', 1, -3, 0, 1, 0);
-      g.restore();
-    }
-  }
-
   function drawGateScene(ctx, { time = 0, sugar = false, outfit = 'standard', bald = false, arrival = false } = {}) {
     g = ctx;
     g.save();
     g.lineJoin = 'round';
     g.lineCap = 'round';
-    gateBackdrop(arrival, sugar);
+    const forecourt=document.getElementById('arrivalArt');
+    if(forecourt?.naturalWidth)g.drawImage(forecourt,0,0,960,600);
+    else gateBackdrop(arrival, sugar);
 
-    function person(kind, x, y, height, dir, variant = 0) {
+    function person(kind, x, y, height, dir, variant = 0, pose, friend) {
       oval(x + height * 0.09, y - 1, height * 0.32, height * 0.066, '#14243e42');
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height, dir, variant, outfit, bald: kind === 'hero' && bald, t: time
+        kind, height, dir, variant, outfit, bald: kind === 'hero' && bald, t: time,
+        pose, friend, hasBag: pose !== 'graduate'
       });
+      return {x, y, height};
     }
     if (sugar) {
       person('student', 85, 299, 78, 0.8, 1);
@@ -943,17 +921,17 @@
       // Three separate rows of five keep the new teacher's arithmetic visible.
       for (let row = 0; row < 3; row++) {
         for (let col = 0; col < 5; col++) {
-          const x = 685 + col * 53 + (row % 2 ? 23 : 0);
-          const y = 237 + row * 41 + Math.abs(2 - col) * 3;
-          person('student', x, y, 50 + row * 4, col % 2 ? 2.3 : 1.6, [0, 3, 1, 0, 3][(col + row * 2) % 5]);
-          if (row === 2 && col % 2 === 0) rugbyBall(x + 8, y - 18, col === 2 ? 0.42 : -0.4);
+          const x = 790 + (col - 2) * (46 + row * 4) + (row % 2 ? 25 : 0);
+          const y = 236 + row * 37 + Math.abs(2 - col) * 2;
+          const height = 45 + row * 14;
+          if (row === 2 && col % 2 === 0) {
+            const scale = height / 120;
+            rugbyBall(x + 18 * scale, y - 43 * scale, col === 2 ? 0.42 : -0.4, scale);
+          }
+          person('student', x, y, height, col % 2 ? 2.3 : 1.6, row * 5 + (col + 1) % 5);
         }
       }
-      person('teacher', 622, 361, 117, 1.65, 2);
-      line('#a62637', 4.6, 633, 294, 634, 302);
-      line('#ff7e68', 2.5, 633, 294, 634, 302);
-      line('#1c3857', 2.7, 630, 303, 638, 303);
-      line('#fefbaf', 1.8, 619, 303, 625, 310, 629, 309);
+      person('teacher', 622, 350, 108, 1.12, 2, 'whistle');
     }
 
     const carX = sugar ? 480 : arrival ? 265 : 204;
@@ -965,7 +943,9 @@
     oval(0, -9, 60, 10, '#1a25372e');
     poly('#14233568', -58, -7, -36, 0, 9, 2, 59, -11, 51, -26, -36, -21);
     g.save();
-    suv({ sugar: false });
+    const car=document.getElementById('suvArt');
+    if(car?.naturalWidth)g.drawImage(car,-60,-74,120,80);
+    else suv({ sugar: false });
     g.restore();
     g.translate(-60, -74);
     if (!sugar) reflection(arrival, outfit, bald, time);
@@ -980,18 +960,11 @@
     } else if (arrival) {
       person('hero', 494, 363, 105, 3.04);
     } else {
-      // The outer two raise their inside arms onto a neighbour's shoulder.
-      g.save();
-      g.beginPath();
-      g.rect(0, 0, 960, 600);
-      g.rect(411.4, 299, 122.8, 27);
-      g.clip('evenodd');
-      person('student', 397, 360, 123, 0.93, 3);
-      person('student', 547, 361, 118, 2.21);
-      g.restore();
-      person('student', 498, 374, 115, 1.6, 1);
-      person('hero', 445, 379, 121, 1.55);
-      graduationDetails();
+      // Draw the middle pair first so the outer boys' fingers rest on their shoulders.
+      const hero = person('hero', 445, 377, 121, 1.55, 0, 'graduate');
+      const yosuke = person('student', 497, 374, 115, 1.6, 1, 'graduate');
+      person('student', 397, 366, 123, 1.02, 3, 'graduate', hero);
+      person('student', 546, 367, 118, 2.12, 0, 'graduate', yosuke);
     }
     if (sugar) {
       for (let i = 0; i < 40; i++) {

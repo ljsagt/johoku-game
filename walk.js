@@ -83,8 +83,10 @@
     for (let i=end;i>=0;i=previous[i])path.unshift(nodes[i]);
     return path;
   }
-  function create() {
-    const actor={x:byId.gate.x,y:byId.gate.y,moving:false,dir:-Math.PI/2,phase:0};
+  function create(start) {
+    const saved=Number.isFinite(start?.x)&&Number.isFinite(start?.y)&&walkable(start.x,start.y);
+    const {x,y}=saved?start:byId.gate;
+    const actor={x,y,moving:false,dir:-Math.PI/2,phase:0};
     let path=[];
     function stop(){path=[];actor.moving=false;}
     function pick(x,y){

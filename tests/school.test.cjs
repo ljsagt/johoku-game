@@ -33,9 +33,17 @@ test('a first sparring win signs the club up early without advancing the year or
   assert.deepEqual(S.restore(old).sparred,[]);
 });
 
+test('saved alliances keep Yosuke and display the current 選抜クラス name', () => {
+  const original={...S.fresh(),year:3,club:'study',ally:'進学クラス'};
+  const restored=S.restore(original);
+  assert.equal(restored.ally,'選抜クラス');
+  assert.equal(restored.club,'study');
+  assert.deepEqual(S.restore(restored),restored);
+});
+
 test('the three classroom quests and a lost bag use the year and Latin homeroom letter', () => {
   const rooms=S.stages.flat().filter(s=>s.kind==='classroom').map(s=>s.label);
-  assert.deepEqual(rooms,['中1A組','中3F組　進学クラス','高2C組']);
+  assert.deepEqual(rooms,['中1A組','中3F組　選抜クラス','高2C組']);
   const old=S.fresh();
   old.practiced=['中一・五組','中三・六組','高二・七組','高三・九組','高3I組'];
   old.bag={food:2,kind:'classroom',label:'高三・八組'};
@@ -115,8 +123,38 @@ test('an admission starts without a preset name and carries the chosen name to g
   assert.equal(S.restore(JSON.parse(JSON.stringify(p))).name, '城北 太郎');
 });
 
+test('the senior calculus lecture only starts in 高3I組 and adds no battle or reward', () => {
+  assert.deepEqual(S.stages.slice(0,5).flat().filter(s=>s.kind==='physics'),[]);
+  const p={...S.fresh(),year:6,place:'corridor',won:9};
+  const before={...p};
+  assert.equal(S.nextStage(p).room,'高3I組');
+  assert.equal(S.nextStage(p).kind,'physics');
+  S.win(p,'physics');
+  assert.deepEqual(p,{...before,stage:1,place:'campus'});
+  assert.equal(S.nextStage(S.restore(p)).kind,'turf');
+  S.win(p,'physics');
+  assert.deepEqual(p,{...before,stage:1,place:'campus'},'repeating the class cannot skip the final battle');
+  S.win(p,'turf');
+  assert.equal(p.won,10);
+  assert.equal(S.nextStage(S.restore(p)),null);
+});
+
+test('the extra class does not revive the boss or displace a lost bag in older saves', () => {
+  for (const place of ['graduation','ending']) {
+    const p=S.restore({...S.fresh(),year:6,place,stage:1,won:10});
+    assert.equal(S.nextStage(p),null);
+    assert.equal(p.place,place);
+  }
+  const p={...S.fresh(),year:6,stage:0,won:9};
+  S.lose(p,'turf');
+  const saved=S.restore(p);
+  assert.equal(S.nextStage(saved).kind,'turf');
+  S.recover(saved);
+  assert.equal(S.nextStage(saved).label,'土のグラウンド');
+});
+
 test('the last roll call takes place on the old dirt field', () => {
-  assert.equal(S.stages[5][0].label, '土のグラウンド');
+  assert.equal(S.stages[5].at(-1).label, '土のグラウンド');
 });
 
 test('the school sports notice foreshadows two missing students without naming the final adviser early', () => {
@@ -124,7 +162,7 @@ test('the school sports notice foreshadows two missing students without naming t
   assert.match(notice,/６人×２組/);
   assert.match(notice,/計10名/);
   assert.doesNotMatch(notice,/肉/);
-  assert.match(S.stages[5][0].line,/スポーツ大会/);
+  assert.match(S.stages[5].at(-1).line,/スポーツ大会/);
 });
 
 test('admission accepts Japanese, including a supplementary kanji, but rejects blank or overlong names', () => {
@@ -235,7 +273,7 @@ test('only untidy arrivals get scolded, confiscation lasts until home and can be
   const p=S.fresh();
   assert.equal(S.inspect(p).scolded,true);
   assert.equal(p.phone,'held');
-  assert.equal(p.place,'campus');
+  assert.equal(p.place,'walk','inspection leaves the pupil free in the forecourt');
   assert.equal(p.evidence.length,1);
   S.homeward(p);
   assert.equal(p.direction,-1);

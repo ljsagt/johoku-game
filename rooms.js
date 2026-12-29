@@ -108,97 +108,142 @@
     g.restore();
   }
 
-  function board(kind, label, year, sport) {
-    const health = kind === 'infirmary';
-    const frame = sport ? '#395765' : health ? '#c4ded0' : '#a06543';
-    box(294, 42, 382, 110, '#141a3048');
-    box(290, 34, 380, 110, '#392c30');
-    box(292, 36, 376, 105, frame);
-    box(294, 36, 372, 2, '#fff4c079');
-    box(297, 40, 366, 98, '#182939');
-    box(298, 42, 364, 95, sport ? '#152939' :
-      health ? wash(42, 137, '#337878', '#509991') : wash(42, 137, '#103932', '#27554a', '#214840'));
-    if (sport) {
-      for (let y = 45; y < 137; y += 4) box(300, y, 360, 1, '#000e2350');
-      writing('城　北', 357, 61, 14, 82);
-      writing('体 育 科', 603, 61, 14, 82);
-      writing('00', 357, 97, 38, 85, gold);
-      writing('00', 603, 97, 38, 85, gold);
-      box(406, 50, 1, 73, '#bbd5db60');
-      box(554, 50, 1, 73, '#bbd5db60');
-      writing(label, 480, 78, 20, 135);
-      const rule = { soccer: '一字につき十頁', relay: '全員アンカー', rugby: '自主練は全員参加' };
-      writing(rule[sport], 480, 105, 15, 136, '#ff9884');
-    } else {
-      for (let i = 0; i < 150; i++) {
-        const x = 348 + rand(264), y = 55 + rand(67);
-        oval(x, y, 10 + rand(38), rand(6), '#f2f8dd08', rand(.34) - .17);
-      }
-      if (kind === 'classroom') {
-        for (let i = 0; i < 24; i++) {
-          const x = 310 + rand(230), y = 52 + rand(70);
-          line('#eff1c914', 2 + rand(4), x, y + 4, x + 56, y - 1, x + 98, y + 1);
-        }
-      }
-      writing(label, 480, 81, 28, 232, '#fff7dc', true);
-      line('#ffb19d', 2, 394, 100, 472, 99, 563, 97, 535, 100);
-      const typo = kind === 'classroom' && year === 5 && label === '高2C組';
-      const note = {
-        classroom: typo ? 'パジェロ、糖結注意' : '着実　勤勉　自主',
-        pool: '本日の命令　永久補習', dojo: '礼に始まり　礼に終わる',
-        judoMatch: '受け身から、もう一本', kendoMatch: '一意専心',
-        shorinjiMatch: '終わったら机を元の位置へ',
-        festival: 'ご来場ありがとうございます', infirmary: '手洗い　うがい　早寝早起き'
-      };
-      const order = kind === 'pool' || typo;
-      writing(note[kind], 480, 117, order ? 15 : 13, 224, order ? '#ff9884' : '#f3d587');
-      if (kind === 'classroom' && label !== '卒業おめでとう') {
-        for (const x of [307, 336]) {
-          const y = x === 307 ? 52 : 55;
-          box(x + 2, y + 2, 23, 32, '#142b3e80');
-          box(x, y, 23, 32, '#f8f5e3');
-          box(x + 4, y + 6, 15, 3, '#647984');
-          for (let i = 0; i < 4; i++) box(x + 4, y + 12 + i * 4, 14 - i % 2 * 4, 1, '#879692');
-          oval(x + 11, y + 1, 3, 3, x === 307 ? red : gold);
-        }
-        line('#f7f5daac', 1.5, 314, 122, 345, 94, 359, 122, 314, 122, 339, 112, 345, 94);
-        line('#f7f5daac', 1.5, 339, 112, 359, 122);
-        box(607, 51, 1, 76, '#fffee093');
-        writing('日', 645, 60, 13, 16);
-        writing('直', 645, 77, 13, 16);
-        writing('オ', 623, 92, 14, 16);
-        writing('カ', 623, 109, 14, 16);
-      } else if (kind === 'pool') {
-        for (const x of [313, 605]) {
-          for (const y of [81, 90]) {
-            line('#b4ebe6', 2, x, y, x + 9, y - 4, x + 18, y, x + 27, y - 4, x + 36, y);
-          }
-        }
-      } else if (kind !== 'dojo' && !kind.endsWith('Match')) {
-        for (const x of [335, 625]) {
-          for (let i = 0; i < 5; i++) {
-            const a = i * Math.PI * .4;
-            oval(x + Math.sin(a) * 10, 86 - Math.cos(a) * 10, 5, 9, '#f3b7ac', a);
-          }
-          oval(x, 86, 4, 4, '#ffda83');
-        }
-      }
-      for (let i = 0; i < 400; i++) box(300 + rand(360), 43 + rand(92), 1.4, 1, '#fdfbe029');
+  function scoreboard(label,sport) {
+    // Grounded steel base, amber lamps and the paper programme taped over the clock.
+    poly('#1e12139c',331,157,626,157,754,194,423,194);
+    for (const x of [342,612]) {
+      box(x,101,8,56,'#201915');
+      box(x,101,2,55,'#be8f55');
+      box(x-6,150,21,8,'#413128');
+      box(x-6,149,21,2,'#ac855a');
     }
-    box(286, 139, 388, 6, '#633e2d');
-    box(286, 139, 388, 2, '#ffd599');
+    box(297,36,366,99,'#251811');
+    box(299,37,362,96,wash(37,133,'#ab8455','#372c24','#201d1d','#5b422c'));
+    box(303,42,354,85,wash(42,127,'#111011','#222023','#141311'));
+    line('#ddb685',1,297,132,297,36,662,36);
+    for (const x of [304,656]) for (const y of [40,129]) {
+      oval(x,y,1.8,1.8,'#2a211b');
+      oval(x-.4,y-.4,1.1,1.1,'#dfc492');
+    }
+    for (const x of [311,575]) {
+      const cx=x+37;
+      writing(x===311?'城　北':'体 育 科',cx,59,15,74);
+      box(x,72,74,46,'#100f0c');
+      for (const px of [cx-25,cx+3]) {
+        const lamp=wash(76,113,'#ecac4a','#ffdc86','#f19334');
+        for (const y of [77,108]) box(px+3,y,15,4,lamp);
+        for (const u of [px,px+17]) for (const y of [80,95]) box(u,y,4,14,lamp);
+      }
+      for (let i=0;i<20;i++) box(x,73+i*2.2,75,.55,'#0807078d');
+    }
+    const rule = { soccer: '一字につき十頁', relay: '全員アンカー', rugby: '自主練は全員参加' };
+    box(393,49,174,68,wash(49,117,'#4a3a2c','#231e1a','#171416'));
+    writing(label,480,72,19,164,paper,true);
+    line('#d4ac6d80',1,405,87,555,87);
+    writing(rule[sport],480,102,15,160,'#ffa483');
+  }
+
+  function board(kind, label, year, painted) {
+    if (painted) {
+      g.save();
+      g.translate(480,-26);
+      g.scale(1.04,1.04);
+      g.translate(-480,0);
+    } else {
+      const health = kind === 'infirmary';
+      const frame = health ? '#c4ded0' : '#a06543';
+      box(294, 42, 382, 110, '#141a3048');
+      box(290, 34, 380, 110, '#392c30');
+      box(292, 36, 376, 105, frame);
+      box(294, 36, 372, 2, '#fff4c079');
+      box(297, 40, 366, 98, '#182939');
+      box(298,42,364,95,health ? wash(42,137,'#337878','#509991') : wash(42,137,'#103932','#27554a','#214840'));
+    }
+    for (let i = 0; i < 150; i++) {
+      const x = 348 + rand(264), y = 55 + rand(67);
+      oval(x, y, 10 + rand(38), rand(6), '#f2f8dd08', rand(.34) - .17);
+    }
+    if (kind === 'classroom') {
+      for (let i = 0; i < 24; i++) {
+        const x = 310 + rand(230), y = 52 + rand(70);
+        line('#eff1c914', 2 + rand(4), x, y + 4, x + 56, y - 1, x + 98, y + 1);
+      }
+    }
+    writing(label, 480, 81, 28, 232, '#fff7dc', true);
+    line('#ffb19d', 2, 394, 100, 472, 99, 563, 97, 535, 100);
+    const typo = kind === 'classroom' && year === 5 && label === '高2C組';
+    const note = {
+      classroom: typo ? 'パジェロ、糖結注意' : '着実　勤勉　自主',
+      pool: '本日の命令　永久補習', dojo: '礼に始まり　礼に終わる',
+      judoMatch: '受け身から、もう一本', kendoMatch: '一意専心',
+      shorinjiMatch: '終わったら机を元の位置へ',
+      festival: 'ご来場ありがとうございます', infirmary: '手洗い　うがい　早寝早起き'
+    };
+    const order = kind === 'pool' || typo;
+    writing(note[kind], 480, 117, order ? 15 : 13, 224, order ? '#ff9884' : '#f3d587');
+    if (kind === 'classroom' && label !== '卒業おめでとう') {
+      for (const x of [307, 336]) {
+        const y = x === 307 ? 52 : 55;
+        box(x + 2, y + 2, 23, 32, '#142b3e80');
+        box(x, y, 23, 32, '#f8f5e3');
+        box(x + 4, y + 6, 15, 3, '#647984');
+        for (let i = 0; i < 4; i++) box(x + 4, y + 12 + i * 4, 14 - i % 2 * 4, 1, '#879692');
+        oval(x + 11, y + 1, 3, 3, x === 307 ? red : gold);
+      }
+      line('#f7f5daac', 1.5, 314, 122, 345, 94, 359, 122, 314, 122, 339, 112, 345, 94);
+      line('#f7f5daac', 1.5, 339, 112, 359, 122);
+      box(607, 51, 1, 76, '#fffee093');
+      writing('日', 645, 60, 13, 16);
+      writing('直', 645, 77, 13, 16);
+      writing('オ', 623, 92, 14, 16);
+      writing('カ', 623, 109, 14, 16);
+    } else if (kind === 'pool') {
+      for (const x of [313, 605]) {
+        for (const y of [81, 90]) {
+          line('#b4ebe6', 2, x, y, x + 9, y - 4, x + 18, y, x + 27, y - 4, x + 36, y);
+        }
+      }
+    } else if (kind !== 'dojo' && !kind.endsWith('Match')) {
+      for (const x of [335, 625]) {
+        for (let i = 0; i < 5; i++) {
+          const a = i * Math.PI * .4;
+          oval(x + Math.sin(a) * 10, 86 - Math.cos(a) * 10, 5, 9, '#f3b7ac', a);
+        }
+        oval(x, 86, 4, 4, '#ffda83');
+      }
+    }
+    for (let i = 0; i < 400; i++) box(300 + rand(360), 43 + rand(92), 1.4, 1, '#fdfbe029');
+    if (!painted) {
+      box(286, 139, 388, 6, '#633e2d');
+      box(286, 139, 388, 2, '#ffd599');
+    }
     box(452, 135, 22, 4, '#ffede0');
     box(476, 134, 14, 5, '#f6d072');
     box(492, 135, 19, 4, '#ff8977');
     if (kind === 'classroom') {
-      box(416, 4, 128, 25, '#59362d');
-      box(419, 7, 122, 19, '#ffedc0');
       // Practice and bag recovery can take the pupil to a different grade's room.
       const room = /^([中高])([123])[A-I]組/.exec(label);
       const junior = room ? room[1] === '中' : year <= 3;
       const grade = '一二三'[room ? Number(room[2]) - 1 : (year - 1) % 3];
-      writing((junior ? '中学' : '高校') + grade + '年', 480, 17, 14, 110, ink, true);
-      if (!junior && grade === '一') sportsPoster();
+      const title = (junior ? '中学' : '高校') + grade + '年';
+      if (painted) {
+        writing(title,480,53,12,116,'#dfd1aa',true);
+        g.restore();
+      } else {
+        box(416,4,128,25,'#59362d');
+        box(419,7,122,19,'#ffedc0');
+        writing(title,480,17,14,110,ink,true);
+      }
+      if (!junior && grade === '一') {
+        g.save();
+        if (painted) {
+          g.translate(724,103);
+          g.scale(.82,.8);
+          g.translate(-710,-89);
+        }
+        sportsPoster();
+        g.restore();
+      }
     }
   }
 
@@ -276,9 +321,27 @@
     box(751, 156, 114, 2, ink);
   }
 
-  function door(kind, armed, open) {
-    if (kind === 'classroom') slidingDoor(open);
-    else hingedDoor(kind, open);
+  function classroomDoor(armed, open, art) {
+    if (art && open) {
+      // Slide the left leaf in front of the other; the dark classroom opens onto a bright corridor.
+      const w=art.naturalWidth, h=art.naturalHeight;
+      box(769,13,88,141,wash(13,154,'#483424','#ebc384','#f4d397','#887056'));
+      g.drawImage(art,w*.072,0,w*.155,h*.297,769,13,77,111);
+      g.drawImage(art,w*.11,h*.413,w*.156,h*.07,769,124,77,30);
+      for (let i=0;i<3;i++) {
+        const x=773+i*24;
+        box(x,27,23,61,wash(27,88,'#e0b473','#fff5c9','#bc9863'));
+        line('#a7854f',1.4,x,44,x+24,44);
+        line('#fff6cb',.9,x+1,28,x+1,87);
+      }
+      box(771,88,77,3,'#946946');
+      box(769,13,80,138,wash(13,151,'#2c150e8f','#ffffc93d','#ffc47761','#65392000'));
+      box(768,151,99,4,'#35241b');
+      box(769,152,81,.9,'#a99570');
+      poly(wash(155,297,'#ffdb9b88','#f4b85800'),769,155,856,155,812,297,648,297);
+      g.drawImage(art,w*.804,h*.026,w*.089,h*.267,846,13,86,141);
+      box(845,13,2,141,'#f1c484');
+    } else if (!art) slidingDoor(open);
     if (armed) {
       g.save();
       g.translate(808, 23);
@@ -414,38 +477,87 @@
     }
   }
 
-  function desk(x, y, book) {
-    const cx = x < -50 ? x + 93 : x > 900 ? x + 28 : x + 62;
-    const cy = y < 545 ? y + 55 : y + 36;
-    poly('#422a3870', x - 1, y + 10, x + 118, y + 7, x + 176, y + 62, x + 40, y + 79);
-    oval(cx + 9, cy + 35, 41, 10, '#422a3857');
-    box(x + 4, y + 30, 116, 15, '#444447');
-    box(x + 8, y + 38, 108, 6, '#7b7e79');
-    for (const [leg, top, h] of [[x + 6, y + 29, 30], [x + 114, y + 29, 30],
-      [cx - 29, cy + 5, 37], [cx + 23, cy + 5, 37]]) {
-      box(leg, top, 7, h, '#3b3f44');
-      box(leg + 1, top, 5, h - 4, '#888d88');
-      box(leg + 1, top, 2, h - 5, '#d2d3c9');
+  function desk(x, y, book, art) {
+    // Scuffed varnish, the metal pen shelf below it and a bent tubular chair.
+    const chair = x < -50 ? x+95 : x > 900 ? x+25 : x+62;
+    const cy = y+55;
+    poly('#1f14178a', x-2,y+15, x+123,y+9, x+165,y+59, x+38,y+74);
+    oval(chair+9,cy+30,44,10,'#1a101875');
+    box(x+3,y+30,115,15,wash(y+30,y+45,'#0f0e0f','#282220','#564a3d','#241e1a'));
+    for (const [px,py,h] of [[x+7,y+33,28],[x+112,y+33,28],[chair-29,cy+2,32],[chair+24,cy+2,32]]) {
+      box(px,py,6,h,'#181515');
+      box(px+1,py,4,h-4,'#5b5147');
+      line('#c1b19b',.9,px+1.5,py,px+1.5,py+h-5);
     }
-    poly('#743f2c', cx - 32, cy - 9, cx + 32, cy - 9, cx + 37, cy + 25, cx - 37, cy + 25);
-    poly('#d9914d', cx - 30, cy - 7, cx + 30, cy - 7, cx + 34, cy + 22, cx - 34, cy + 22);
-    box(cx - 36, cy, 72, 18, '#653720');
-    box(cx - 34, cy + 1, 68, 15, wash(cy + 1, cy + 16, '#ecab5c', '#b86c36'));
-    box(cx - 34, cy + 1, 68, 2, '#ffd28c');
-    for (const px of [cx - 26, cx + 26]) oval(px, cy + 8, 2, 2, '#5a443b');
-    poly('#583327', x + 6, y, x + 120, y, x + 130, y + 34, x - 6, y + 34);
-    poly('#d58b44', x + 8, y + 2, x + 118, y + 2, x + 126, y + 30, x - 2, y + 30);
-    line('#ffd786', 2, x + 6, y + 4, x + 118, y + 4);
-    for (let i = 0; i < 8; i++) {
-      const b = y + 5 + rand(24);
-      line('#7c3f273f', 1, x + 8 + rand(12), b, x + 42, b - 1, x + 94 + rand(19), b);
+    poly('#211715', chair-32,cy-11,chair+32,cy-11,chair+36,cy+20,chair-36,cy+20);
+    poly(wash(cy-11,cy+22,'#aa6837','#804320','#39241a'),chair-31,cy-10,chair+31,cy-10,chair+34,cy+18,chair-34,cy+18);
+    for (const side of [-30,28]) {
+      box(chair+side,cy-7,5,34,'#292520');
+      box(chair+side+1,cy-6,1,31,'#b3a188');
     }
-    if (book) {
-      poly('#5e383478', x + 23, y + 26, x + 78, y + 32, x + 88, y + 11, x + 34, y + 5);
-      poly('#fff8d7', x + 21, y + 23, x + 76, y + 29, x + 85, y + 9, x + 31, y + 4);
-      line('#bb9981', 1.4, x + 58, y + 6, x + 48, y + 26);
-      for (let i = 0; i < 4; i++) line('#758e94', 1, x + 32 - i * 2, y + 9 + i * 3, x + 51 - i * 2, y + 11 + i * 3);
-      line(red, 3, x + 94, y + 27, x + 111, y + 9);
+    box(chair-34,cy-3,68,16,wash(cy-3,cy+13,'#40261c','#a06232','#784222','#462416'));
+    box(chair-34,cy-3,68,1.4,'#dfaa6e');
+    for (const px of [chair-28,chair+29]) {
+      oval(px,cy+3,2,1.7,'#352118');
+      oval(px-.5,cy+2.5,.8,.7,'#c4b39f');
+    }
+
+    poly('#28180e',x+3,y, x+117,y, x+124,y+34, x+124,y+37, x-4,y+37, x-4,y+34);
+    box(x-3,y+34,126,2,'#704225');
+    poly(wash(y,y+34,'#925628','#c08648','#b3763c','#8c5628'), x+4,y, x+116,y,x+122,y+33,x-2,y+33);
+    if (art) {
+      // Borrow a patch of the room's own wood grain for the varnished top.
+      g.save();
+      g.clip();
+      g.globalAlpha=.38;
+      g.globalCompositeOperation='overlay';
+      const w=art.naturalWidth, h=art.naturalHeight;
+      g.drawImage(art,w*(.5+rand(.22)),h*(.43+rand(.32)),w*.12,h*.05,x-2,y,124,33);
+      g.restore();
+    }
+    for (let i=0;i<64;i++) {
+      const a=x+5+rand(56), b=y+1+rand(30);
+      line(i%4 ? '#53230933' : '#ffc9855c', .2+rand(.65), a,b,a+rand(30),b+rand(1.6),a+34+rand(24),b);
+    }
+    for (let i=0;i<13;i++) {
+      const a=x+rand(115), b=y+29+rand(5);
+      line('#391e134d',.8,a,b,a+rand(5),b+rand(2)-1);
+    }
+    line('#efc487',1,x+4,y, x-2,y+33,x+122,y+33);
+    line('#ffe0a48f',1,x+5,y+1,x+115,y+1);
+    if (book==='closed') {
+      g.save();
+      g.translate(x+49+rand(22),y+17);
+      g.rotate(rand(.44)-.22);
+      const tint=['#224b51','#733522','#233453'][Math.floor(rand(3))];
+      box(-14,-11,37,31,'#30191896');
+      box(-18,-15,36,31,'#3d3027');
+      box(-16,-14,34,29,'#ceb98c');
+      box(-18,-16,35,29,tint);
+      line('#efe6bb6e',1,-16,-15,-16,12);
+      box(-12,-11,21,3,'#efcf96');
+      box(-12,-6,13,1,'#e7b76c');
+      box(-12,9,21,1,'#fbce9457');
+      g.restore();
+    } else if (book) {
+      g.save();
+      g.translate(x+43+rand(20),y+16);
+      g.rotate(rand(.36)-.18);
+      g.scale(.85,.88);
+      box(-24,-11,54,29,'#2b171065');
+      box(-27,-14,54,29,'#514334');
+      box(-26,-14,52,28,wash(-13,14,'#a88e67','#e6d2ac','#c8b28b'));
+      line('#eee2c0',.7,-25,13,25,13);
+      line('#a1845a',1,0,-13,-.6,13);
+      for (const side of [-24,3]) for (let i=0;i<7;i++) {
+        const a=side,b=-9+i*3;
+        line('#715b4869',.55,a,b,a+20,b);
+        if (i<6) line('#433b37a1',.7,a+rand(2),b-1,a+6+rand(12),b-1);
+      }
+      g.restore();
+      line('#36191490',3,x+92,y+28,x+110,y+11);
+      line('#7d2218',2,x+90,y+27,x+108,y+10);
+      line('#edd09a',1.25,x+89,y+28,x+86,y+31);
     }
   }
 
@@ -488,46 +600,78 @@
     oval(x, y - 25, 6, 2, light ? '#abc5ac' : '#535662');
   }
 
-  function classroom() {
-    box(0, 0, 960, 155, wash(0, 155, '#bcb7a6', '#f1e5ca', '#d5c9ad'));
-    box(0, 146, 960, 9, '#695449');
-    windowBay(4, 212, 'classroom');
-    box(0, 0, 960, 32, wash(0, 32, '#938d82', '#cec9bb', '#b6b3a8'));
-    box(0, 29, 960, 5, '#4d454252');
-    for (const x of [23, 233, 568]) {
-      box(x, 8, 151, 15, '#737472');
-      box(x + 1, 7, 149, 13, '#d9deda');
-      for (const y of [9, 15]) box(x + 6, y, 139, 4, '#fffef5');
+  function classroom(art, label) {
+    if (art) {
+      // Anchor the baseboard to the collision plane, regardless of the image's aspect.
+      const w=art.naturalWidth, h=art.naturalHeight, edge=Math.round(h*.30);
+      g.drawImage(art,0,0,w,edge,0,0,960,156);
+      g.drawImage(art,0,edge,w,h-edge,0,156,960,444);
+    } else {
+      // An undecoded image must never hide the floor, desk edges or door.
+      box(0,0,960,155,wash(0,155,'#bcb7a6','#f1e5ca','#d5c9ad'));
+      box(0,146,960,9,'#695449');
+      windowBay(4,212,'classroom');
+      box(0,0,960,32,wash(0,32,'#938d82','#cec9bb','#b6b3a8'));
+      box(0,29,960,5,'#4d454252');
+      for (const x of [23,233,568]) {
+        box(x,8,151,15,'#737472');
+        box(x+1,7,149,13,'#d9deda');
+        for (const y of [9,15]) box(x+6,y,139,4,'#fffef5');
+      }
+      clock(253,62);
+      parquetFloor();
+      sunlight();
     }
-    clock(253, 62);
-    box(691, 42, 33, 54, '#ffefc5');
-    box(692, 43, 31, 9, red);
-    for (let i = 0; i < 5; i++) box(695, 56 + i * 7, 24, 2, '#a98572');
-    parquetFloor();
-    g.save();
-    g.globalAlpha = .65;
-    sunlight();
-    g.restore();
-    // Closely packed rows stay behind the playable edge, including hanging bags.
-    for (let row = 0; row < 4; row++) {
-      const y = 163 + row * 96;
-      desk(-75, y, row !== 1);
-      desk(909, y, row !== 2);
-      if (row !== 2) satchel(44, y + 33, row !== 1);
-      if (row !== 0) satchel(916, y + 33, row === 2);
-      if (row === 1) pencilCase(22, y + 20, false);
-      if (row === 2) waterBottle(936, y + 21, false);
+    // Keep the same collection of books and satchels when revisiting a class.
+    for (const c of label) seed=(Math.imul(31,seed)+c.charCodeAt(0))>>>0;
+    // A week of chalk dust and loose exercises at the edge of the platform.
+    for (let i=0;i<136;i++) {
+      const x=294+rand(380), y=156+rand(11)*rand(2);
+      oval(x,y,rand(1.7),.56,'#fff7da66',rand(1)-.5);
     }
-    for (let col = 0; col < 7; col++) {
-      const x = 6 + 137 * col, y = 545 + rand(3);
-      desk(x, y, col !== 2 && col !== 5);
-      if (col % 2 === 0) satchel(x + 119, y + 32, col === 2);
-      if (col % 3 === 1) pencilCase(x + 44, y + 22, col === 4);
-      if (col === 2 || col === 5) {
-        pencilCase(x + 76, y + 17, col === 2);
-        waterBottle(x + 29, y + 28, col === 5);
+    for (const [x,y] of [[76,211],[92,493],[835,522],[875,334]]) {
+      g.save();
+      g.translate(x,y);
+      g.rotate(rand(1)-.5);
+      box(-8,-6,19,17,'#1e13166b');
+      poly(wash(-8,8,'#d6bb8c','#af9572'),-9,-8,9,-8,10,7,-10,7);
+      for (let i=0;i<5;i++) box(-6,-6+2*i,7+rand(6),.75,'#58412f91');
+      poly('#eddbad',6,7,10,4,10,7);
+      g.restore();
+    }
+    // Each furnishing stays outside the combat rectangle (x 65–895, y 161–544).
+    for (let i=0;i<5;i++) {
+      const y=174+i*75;
+      for (const right of [false,true]) {
+        g.save();
+        g.translate(right?901+rand(7):-33+rand(5),y+rand(8));
+        g.rotate(rand(.093)-.0465);
+        g.scale(.7,.83);
+        const prop=rand();
+        desk(0,0,prop<.28?'closed':prop<.6,art);
+        if (rand()<.57) satchel(right?21:98,35,rand()<.5);
+        if (prop>.87) waterBottle(right?43:96,20,rand()<.5);
+        else if (prop>=.6) pencilCase(right?26:75,18,false);
+        g.restore();
       }
     }
+    for (let i=0;i<10;i++) {
+      g.save();
+      g.translate(3+i*96+rand(3),553+rand(9));
+      g.rotate(rand(.094)-.047);
+      g.scale(.72,1.14);
+      const prop=rand();
+      desk(0,0,prop<.32?'closed':prop<.6,art);
+      if (i%2===0) satchel(119,32,i===4);
+      if (prop>=.69) pencilCase(44,21,rand()<.25);
+      if (prop>.84||prop<.16) waterBottle(97,24,rand()<.33);
+      g.restore();
+    }
+    box(0,527,960,73,wash(527,600,'#150c0a00','#1c12144c','#0d0c1577'));
+    const shade=g.createLinearGradient(816,0,960,0);
+    shade.addColorStop(0,'#0c0b1000');
+    shade.addColorStop(1,'#150e0e61');
+    box(816,156,144,444,shade);
   }
 
   function budoCeiling(kendo) {
@@ -615,10 +759,7 @@
       box(x, 201, 54, 9, '#b53632');
       box(x, 532, 54, 10, '#b53632');
     }
-    g.save();
-    g.globalAlpha = .28;
-    sunlight();
-    g.restore();
+
   }
 
   function kendoMatch() {
@@ -667,7 +808,7 @@
       const x = 480 + 186 * side;
       line('#fff9d6e0', 4, x - 35, 376, x + 35, 376);
     }
-    g.save();g.globalAlpha = .39;sunlight();g.restore();
+
   }
 
   // Interlocking foam squares. Rows get wider toward the camera in the album view.
@@ -738,9 +879,7 @@
     writing('高2D組', 480, 17, 15, 94, ink, true);
     parquetFloor();
     jointMats(80, [176, 241, 310, 385, 463, 545], .05);
-    g.save();
-    g.translate(960, 0);g.scale(-1, 1);
-    g.globalAlpha = .46;sunlight();g.restore();
+
     for (const y of [160, 257, 354, 451]) {
       desk(-77, y, false);
       desk(912, y, false);
@@ -1320,13 +1459,44 @@
     g.beginPath();
     g.rect(95, 212, 770, 313);
     g.clip();
-    for (let i = 0; i < 390; i++) {
-      const x = 90 + rand(775), y = 212 + rand(313), w = 8 + rand(48);
-      const wave = rand(12) - 6;
-      line(i % 3 ? '#e0fff42b' : '#aefffa52', rand(2.5),
-        x, y, x + w * .3, y + wave, x + w * .7, y + wave * .8, x + w, y + wave * 1.5);
+    // Refracted light on the pool floor. Adjacent cells share the same points.
+    let previous=[];
+    for (let row=0;row<26;row++) {
+      const current=[];
+      for (let col=0;col<31;col++) {
+        const x=55+col*28+rand(24)+(row%2)*12;
+        const y=188+row*14+rand(11)+4*Math.sin(col*.79+row*.27);
+        current.push([x,y]);
+        if (!row || !col) continue;
+        const [a,b]=current[col-1], [c,d]=previous[col];
+        const px=x+rand(16)-8, py=y+rand(10)-5;
+        const stroke=rand();
+        g.beginPath();
+        g.moveTo(a,b);
+        g.quadraticCurveTo((a+px)/2,py,x,y);
+        g.quadraticCurveTo(px,(d+py)/2,c,d);
+        g.lineWidth=.4+stroke*2;
+        g.strokeStyle='#b3fafb34';
+        g.stroke();
+        if (stroke>.3) {
+          g.lineWidth=.2+stroke*.73;
+          g.strokeStyle='#e1fff587';
+          g.stroke();
+        }
+      }
+      previous=current;
     }
-    for (let x = 40; x < 800; x += 123) poly('#e7ffdc18', x, 212, x + 108, 212, x + 414, 525, x + 306, 525);
+    for (let x=76;x<808;x+=114) {
+      for (let i=0;i<55;i++) {
+        const dy=rand(3)*rand(66), dx=rand(62)+dy*.52;
+        const y=212+dy;
+        const start=x+dx+rand(dy*.2), width=rand(53);
+        line(dy<64?'#e3ffff63':'#c4ffe639',.65+rand(2.2),start,y,start+width*.6,y-1.8,start+width,y);
+      }
+    }
+    box(95,212,770,34,wash(212,246,'#173344a9','#142c4500'));
+    box(95,511,770,14,wash(511,525,'#15363c00','#0b34459a'));
+    line('#f0fcecdb',1.3,96,524,864,524);
     g.restore();
     for (const y of [260, 360, 460]) {
       box(8, y, 52, 20, '#607a7e');
@@ -1343,7 +1513,7 @@
     }
   }
 
-  function turf(sport) {
+  function pitchBackground() {
     box(0, 0, 960, 155, wash(0, 155, '#91b2c1', '#e8e7d9'));
     for (let i = 0; i < 26; i++) oval(rand(960), 11 + rand(44), 14 + rand(53), 3 + rand(6), '#fffbe659');
 
@@ -1420,7 +1590,16 @@
       oval(x, y, length, 1.4, '#93522c30', angle);
       oval(x, y + 2, length * .9, .9, '#ffe3a944', angle);
     }
-    const paint = '#fff9ebeb';
+  }
+
+  function turf(sport, art) {
+    if (art) g.drawImage(art,0,0,960,600);
+    else pitchBackground();
+    const paint = g.createLinearGradient(0,150,960,580);
+    paint.addColorStop(0,'#ffeec689');
+    paint.addColorStop(.33,'#fff8daa8');
+    paint.addColorStop(.66,'#e7ddd397');
+    paint.addColorStop(1,'#e2dace56');
     if (sport === 'relay') {
       for (let i = 0; i < 7; i++) {
         const y = 177 + i * 65;
@@ -1455,15 +1634,22 @@
       const far = 480 - side * 434, near = 480 - side * 463;
       for (const y of [267, 484]) {
         const x = y === 267 ? far : near;
-        poly('#0d364452', x, y, x + 12, y, x + 136, y + 40, x + 119, y + 40);
-        box(x - 4, y - 204, 9, 204, '#e2d2b2');
-        box(x - 4, y - 204, 4, 204, paper);
-        box(x - 12, y - 60, 24, 60, '#133a50');
-        box(x - 9, y - 59, 13, 57, '#256078');
-        box(x - 12, y - 46, 24, 6, gold);
+        poly('#22171983',x-5,y,x+5,y,x+177,y+81,x+163,y+81);
+        const steel = g.createLinearGradient(x-4,0,x+5,0);
+        ['#87705b','#fbe6b2','#bd9c78','#635043'].forEach((c,i)=>steel.addColorStop(i/3,c));
+        box(x-4,y-204,9,204,steel);
+        oval(x,y-204,4.5,1.4,'#eace9a');
+        const pad = g.createLinearGradient(x-11,0,x+11,0);
+        ['#202224','#465864','#202c38','#131c22'].forEach((c,i)=>pad.addColorStop(i/3,c));
+        box(x-11,y-60,22,60,pad);
+        box(x-10,y-51,20,3,'#b69150');
+        box(x-10,y-46,20,.9,'#e7cc94');
+        writing('城',x,y-34,10,14,'#ecd2a0',true);
+        writing('北',x,y-22,10,14,'#ecd2a0',true);
       }
-      line('#e4d6ba', 7, far, 181, near, 397);
-      line(paper, 3, far - 2, 181, near - 2, 397);
+      line('#6c5034',7,far,181,near,397);
+      line('#dbc295',4,far-1,181,near-1,397);
+      line('#fff3c5',1,far-2,181,near-2,397);
     }
   }
 
@@ -1563,37 +1749,107 @@
     judoMatch: dojo, kendoMatch, shorinjiMatch, shorinji,
     judo: () => lesson(false), kendo: () => lesson(true) };
 
-  function paintScene(kind, label, year) {
-    seed = 1941;
-    box(0, 0, 960, 600, ink);
-    // The field is shared by three different school years.
-    const sport = kind === 'turf' && (year === 3 ? 'soccer' : year === 4 ? 'relay' : 'rugby');
-    rooms[kind](sport);
-    if (kind !== 'judo' && kind !== 'kendo' && kind !== 'shorinji') {
-      box(0, 155, 960, 71, wash(155, 226, '#21223969', '#23314400'));
-      board(kind, label, year, sport);
+  // A low, raking light from the long windows falls on the individual mat seams.
+  // It is painted into the background once, never recomputed during attacks.
+  function sideLight(kind) {
+    const water=kind==='pool';
+    g.save();
+    if (kind==='shorinjiMatch') {g.translate(960,0);g.scale(-1,1);}
+    const dark=g.createLinearGradient(140,34,894,578);
+    dark.addColorStop(0,water?'#758484':'#af8c68');
+    dark.addColorStop(.32,water?'#8aabc2':'#92775e');
+    dark.addColorStop(.67,water?'#54768e':'#62594e');
+    dark.addColorStop(1,water?'#24435b':'#35343d');
+    g.globalCompositeOperation='multiply';
+    box(0,0,960,600,dark);
+    for (const side of [0,960]) {
+      const falloff=g.createLinearGradient(side,0,side?805:155,0);
+      falloff.addColorStop(0,'#171925bb');
+      falloff.addColorStop(1,'#12152500');
+      box(side?805:0,0,155,600,falloff);
     }
-    const shade = g.createRadialGradient(465, 302, 240, 465, 302, 575);
-    shade.addColorStop(0, '#162a3e00');
-    shade.addColorStop(.76, '#16233918');
-    shade.addColorStop(1, '#1523387e');
-    box(0, 0, 960, 600, shade);
+    box(0,509,960,91,wash(509,600,'#312b2700','#241f2a95'));
+    box(0,155,960,46,wash(155,201,'#0b0908bd','#130f1100'));
+
+    g.globalCompositeOperation='screen';
+    const bloom=g.createRadialGradient(155,106,4,125,140,377);
+    bloom.addColorStop(0,'#fff5bd74');
+    bloom.addColorStop(.34,water?'#92f6f54a':'#ffc55d46');
+    bloom.addColorStop(1,'#eab58500');
+    box(0,0,570,540,bloom);
+    g.beginPath();g.rect(0,155,960,445);g.clip();
+    g.transform(1,water ? .50 : .37,-.28,1,water?155:105,water?96:76);
+    const rays=g.createLinearGradient(-70,0,763,0);
+    rays.addColorStop(0,water?'#b6e4d69b':'#fdca6b94');
+    rays.addColorStop(.33,water?'#d3ffea71':'#ffac4779');
+    rays.addColorStop(.8,water?'#cfeacf2d':'#ffbe5f39');
+    rays.addColorStop(1,'#efa96500');
+    // A wider, translucent second pass softens the edges of the recesses.
+    for (const base of [0,176,352]) {
+      for (const [col,width] of [[-128,263],[150,201],[359,188],[562,166]]) {
+        for (let i=0;i<3;i++) {
+          const y=base+i*52;
+          for (const spread of [4,1,-.5]) {
+            g.globalAlpha=spread===4 ? .18 : spread===1 ? .28 : .52;
+            box(col-spread,y-spread,width+2*spread,45+spread*2,rays);
+          }
+        }
+      }
+    }
+    g.restore();
+    // Surface nicks, cracks and soft fibres catch the light.
+    for (let i=0;i<9100;i++) {
+      const x=rand(960),y=rand(600);
+      box(x,y,rand(1.5)+.4,.5+rand(.7),i%3?'#291e1d29':'#fff6de25');
+    }
+  }
+
+  function paintScene(kind, label, year, art, open) {
+    seed = 1941;
+    box(0,0,960,600,ink);
+    const sport = kind === 'turf' && (year===3 ? 'soccer' : year===4 ? 'relay' : 'rugby');
+    if (sport) {
+      turf(sport,art);
+      scoreboard(label,sport);
+    } else if (art && ['judo','kendo','shorinji'].includes(kind)) {
+      const half=art.naturalHeight/2;
+      g.drawImage(art,0,(kind==='judo'?0:half)+2,art.naturalWidth,half-4,0,0,960,600);
+    } else {
+      rooms[kind](art,label);
+      if (!['judo','kendo','shorinji'].includes(kind)) {
+        if (kind!=='classroom' && kind!=='shorinjiMatch') hingedDoor(kind,open);
+        if (kind==='pool' || kind==='dojo' || kind.endsWith('Match') || kind==='classroom'&&!art) sideLight(kind);
+        box(0,155,960,57,wash(155,212,'#15121263','#18151800'));
+        board(kind,label,year,!!art);
+      }
+    }
+    const shade = g.createRadialGradient(462,288,210,483,323,562);
+    shade.addColorStop(0, '#15172000');
+    shade.addColorStop(.68, '#14131b24');
+    shade.addColorStop(1, '#131522b0');
+    box(0,0,960,600,shade);
   }
 
   function glints(kind, time) {
-    if (kind === 'pool') {
-      for (let i = 1; i < 95; i++) {
-        const x = 108 + (i * 187) % 735, y = 218 + (i * 97) % 297;
-        const phase = time * 1.6 + i * 4.5;
-        const w = 1 + Math.sin(phase);
-        oval(x + Math.sin(phase * .5) * 8, y, 4 * w, .7 * w, '#e1ffeb93');
+    if (kind==='pool') {
+      for (let i=1;i<73;i++) {
+        const x=108+(i*187)%735, y=218+(i*97)%297;
+        const phase=time*1.6+i*4.5, w=1+Math.sin(phase);
+        oval(x+Math.sin(phase*.5)*8, y,4*w,.57*w,'#dcfff696');
       }
     } else {
-      for (let i = 0; i < 30; i++) {
-        const x = 8 + i * 39 % 281 + Math.sin(time * .4 + i) * 12;
-        const y = 159 + (i * 61 + time * 5) % 430;
-        oval(x, y, 1.2, 1.2, '#ffffc381');
+      const mirrored=kind==='shorinjiMatch', field=kind==='turf';
+      for (let i=0;i<64;i++) {
+        const speed=.19+.03*(i%7);
+        const x=25+(i*289.51)%512+Math.sin(time*speed+i)*13;
+        const y=(i*139.43+time*(field?13:5))%540;
+        const brightness=(.32+.22*Math.sin(time*1.1+i))*(1-x/673);
+        const size=(.4+i%5*.23);
+        g.globalAlpha=brightness;
+        oval(mirrored?960-x:x,y,size*2,size*2,'#ffcf603e');
+        oval(mirrored?960-x:x,y,size,size,'#fff2bf');
       }
+      g.globalAlpha=1;
     }
   }
 
@@ -1605,21 +1861,25 @@
     }
     if (!Object.hasOwn(rooms, kind)) kind = 'classroom';
     label = label || names[kind];
-    const scene = kind + '/' + year + '/' + label;
+    const image = {classroom:'classroomArt',turf:'pitchArt',judo:'budoArt',kendo:'budoArt',shorinji:'clubsArt'}[kind];
+    const plate = image && document.getElementById(image);
+    const art = plate?.naturalWidth > 0 && plate.complete ? plate : null;
+    const scene = [kind,year,label,art?.naturalWidth,kind!=='classroom'&&open].join('/');
     if (!backdrop) {
       backdrop = document.createElement('canvas');
-      backdrop.width = 960;
-      backdrop.height = 600;
+      backdrop.width = 1920;
+      backdrop.height = 1200;
     }
     if (scene !== lastScene) {
       g = backdrop.getContext('2d');
-      paintScene(kind, label, year);
+      g.setTransform(2,0,0,2,0,0);
+      paintScene(kind,label,year,art,open);
       lastScene = scene;
     }
     g = ctx;
     g.save();
-    g.drawImage(backdrop, 0, 0);
-    if (kind !== 'judo' && kind !== 'kendo' && kind !== 'shorinji' && kind !== 'shorinjiMatch') door(kind, armed, open);
+    g.drawImage(backdrop,0,0,960,600);
+    if (kind==='classroom') classroomDoor(armed,open,art);
     glints(kind, time);
     g.restore();
   }

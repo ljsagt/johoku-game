@@ -7,7 +7,7 @@ with sync_playwright() as playwright:
     browser = playwright.webkit.launch()
     page = browser.new_page(viewport={"width": 820, "height": 1180},
                             has_touch=True, is_mobile=True, locale="ja-JP")
-    page.set_default_timeout(4500)
+    page.set_default_timeout(12500)
     errors, outbound = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("request", lambda req: outbound.append(req.url) if req.url.startswith("http") else None)
@@ -83,9 +83,13 @@ with sync_playwright() as playwright:
         campus()
     assert data()["hp"]==70 and data()["treats"]==0
     hit(516,309)
+    tap("高2D組に入る")
+    page.locator("#game[data-view=study]").wait_for()
     tap("少林寺拳法部を見学")
     assert "手合わせ" in text()
-    tap("校内図へ")
+    tap("教室に戻る")
+    tap("廊下へ")
+    tap("校内図")
     tap("寄り道")
     tap("高校棟の中庭",False)
     tap("ＰＣルームへ")

@@ -32,6 +32,13 @@ with sync_playwright() as playwright:
 
     tap("校内アルバム")
     location("校内全景")
+    tap("前へ")
+    location("先生たち")
+    assert covered()
+    page.locator("#field").tap()
+    assert "ドラッグ" in page.locator("#hint").inner_text()
+    tap("全景図")
+    location("校内全景")
     # The left building is the junior school on the same plan used for walking.
     rect = page.locator("#field").bounding_box()
     page.touchscreen.tap(rect["x"] + rect["width"] * 80 / 448,
@@ -78,14 +85,14 @@ with sync_playwright() as playwright:
     initial = save()
     tap("校内アルバム")
     visited = set()
-    for _ in range(21):
+    for _ in range(23):
         title = page.locator("#location").inner_text()
         assert title not in visited
         visited.add(title)
         assert covered(), title
         tap("次へ")
     location("校内全景")
-    assert {"文実の夏", "城北祭の朝", "物理の授業", "英語の授業", "ＰＣルーム", "少林寺拳法部", "売店"} <= visited
+    assert {"先生たち", "文実の夏", "城北祭の朝", "物理の授業", "理科の授業", "英語の授業", "ＰＣルーム", "少林寺拳法部", "売店"} <= visited
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
     page.keyboard.press("Escape")
     tap("続きから")

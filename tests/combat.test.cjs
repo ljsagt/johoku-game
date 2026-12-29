@@ -5,7 +5,7 @@ const { runInNewContext } = require('node:vm');
 const { join } = require('node:path');
 
 const source = readFileSync(join(__dirname, '../combat.js'), 'utf8');
-function fight(kind = 'classroom', year = 1, items = {}, practice = false) {
+function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomTag = '') {
   // Capture only what the renderer and the main game receive.
   const notices = [], actors = [], labels = [], sounds = [], numbers = [], rings = [];
   let room, origin, rotation, lane;
@@ -18,7 +18,8 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false) {
     hp: 100, maxHp: 100, chalk: 12, bento: 3, level: year, weapon: 1, bald: false,
     equipped: '', owned: [], ability: [0,0,0], money: 100, club: '', ...items
   };
-  const game = host.JohokuCombat.create({kind, year, label: '中1A組', profile, practice,
+  const game = host.JohokuCombat.create({kind, year, label: '中1A組', profile, practice, roomTag,
+    drawChief: () => labels.push('顧問の肖像'),
     onToast: text => notices.push(text), onSound: key => sounds.push(key) });
   const canvas = new Proxy({
     measureText(str) { return {width: str.length * 16}; },
@@ -45,6 +46,26 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false) {
   }
   return { game, profile, notices, run, view, sounds };
 }
+
+test('only a teacher encounter has the coach portrait, including during the countdown', () => {
+  for (const [kind,year,expected] of [['classroom',1,true],['dojo',2,true],['turf',6,true],
+    ['classroom',3,false],['relay',4,false],['pool',2,false],['kendoMatch',1,false]]) {
+    const {view,run}=fight(kind,year);
+    assert.equal(view().labels.includes('顧問の肖像'),expected,kind);
+    run(6.1);
+    assert.equal(view().labels.includes('顧問の肖像'),expected,kind);
+  }
+});
+
+test('the classroom roster determines uniform details in both practice and story, without changing the hero', () => {
+  for(const practice of [false,true]){
+    for(const tag of ['選抜クラス','普通教室','高入生']){
+      const {actors}=fight('classroom',3,{},practice,tag).view();
+      assert.ok(actors.some(a=>a.kind==='enemy'));
+      for(const a of actors)assert.equal(!!a.honors,tag==='選抜クラス'&&a.kind==='enemy');
+    }
+  }
+});
 
 test('the three club members take the floor themselves and cannot be dismissed with the lawyer', () => {
   for (const [style,name] of [['judo','柔道部'],['kendo','剣道部'],['shorinji','少林寺拳法部']]){
@@ -227,6 +248,16 @@ test('the rugby adviser appears under his one-character nickname without an inve
   const final=fight('turf',6);
   assert.ok(final.view().labels.includes('肉'));
   assert.ok(final.game.objective.startsWith('肉の'));
+});
+
+test('the three coaches keep their own silhouette in the fight, separate from patrol duty', () => {
+  for(const [kind,year,role,patrol] of [['classroom',1,'recruit'],['dojo',2,'dojo'],['turf',6,'turf'],['classroom',1,'',true]]){
+    const f=fight(kind,year,{},patrol);
+    f.run(6.3);
+    const actors=f.view().actors;
+    assert.equal(actors.find(a=>a.kind==='teacher').coach,role);
+    assert.ok(actors.every(a=>a.kind==='teacher'||!a.coach));
+  }
 });
 
 test('the squad takes the initiative, a shield stops one hit, and a loss is final', () => {

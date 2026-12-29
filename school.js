@@ -5,14 +5,14 @@
   const grade=['中１','中２','中３','高１','高２','高３'];
   const stages=[
     [
-      {kind:'classroom',name:'見学者名簿を取り返す',label:'中1A組',line:'オカが勝手に俺の名前を書いた。「見学だけ」なのに背番号の欄がある。腕章の生徒が先に仕掛けてくるぞ。顧問が来る前に右奥の扉へ！',drop:'shield'}
+      {kind:'classroom',name:'見学者名簿を取り返す',label:'中1A組',room:'中1A組',line:'オカが勝手に俺の名前を書いた。「見学だけ」なのに背番号の欄がある。腕章の生徒が先に仕掛けてくるぞ。顧問が来る前に右奥の扉へ！',drop:'shield'}
     ],
     [
       {kind:'pool',name:'プールの永久補習を消す',label:'共通棟・温水プール',line:'オカの後ろで委員長が白状した。「鳴ったの、俺のだ」。連帯責任で全員の予定表に「永久補習」。\n点検主任「点検の前に、前回の点検をしたか点検する！」\n視線の外で札を３枚回収し、掲示板の命令を消そう。人への攻撃はできない。',drop:'watch'},
       {kind:'dojo',name:'怒号の顧問と静座対決',label:'武道館・柔道場',line:'「静かにしろおおお！」 声が壁を一周して戻り、二度叱られた。床の輪を避けて、居残り命令を止めろ。',drop:'slipper'}
     ],
     [
-      {kind:'classroom',name:'手紙を開かずに返す',label:'中3F組　進学クラス',line:'中３の春。ヨウスケの机に模試の答案とデートの誘い文句が山積みだ。「みんなで行こう」ばかり。代筆屋の回覧を止めて手紙を取り返せ。',drop:'answer'},
+      {kind:'classroom',name:'手紙を開かずに返す',label:'中3F組　選抜クラス',room:'中3F組',line:'中３の春。ヨウスケの机に模試の答案とデートの誘い文句が山積みだ。「みんなで行こう」ばかり。代筆屋の回覧を止めて手紙を取り返せ。',drop:'answer'},
       {kind:'soccer',name:'十頁大将の漢字地獄',label:'校庭・サッカー部',line:'体育教師「一字間違えたら同じ字を十ページ！ 整列！ 右向け右！」 サッカー部顧問の号令は絶対だ。ヨウスケ「先生、命令書の『漢字』が『幹事』なんですが」',drop:'ruler'}
     ],
     [
@@ -20,10 +20,11 @@
       {kind:'festival',name:'自動改札の中に、友達がいる',label:'一度きりの城北祭',line:'男子校に他校からお客さんが来る日。今日は武器をしまって、少しだけ遠回りしよう。'}
     ],
     [
-      {kind:'classroom',name:'誤字を守れ',label:'高2C組',line:'正門の白い車の主は、ラグビー部顧問の体育教師。あだ名は「肉」。今日も赤いチョークで「パジェロ、糖結注意」と書いた。ヨウスケ「絶対に直すな」 校正委員長の赤ペン隊からこの一文字を守れ。',drop:'eraser'},
-      {kind:'sugar',name:'角砂糖の魔法',label:'高2C組　黒板',line:'体育科が書いた言葉は、誤字まで現実になる。'}
+      {kind:'classroom',name:'誤字を守れ',label:'高2C組',room:'高2C組',line:'正門の白い車の主は、ラグビー部顧問の体育教師。あだ名は「肉」。今日も赤いチョークで「パジェロ、糖結注意」と書いた。ヨウスケ「絶対に直すな」 校正委員長の赤ペン隊からこの一文字を守れ。',drop:'eraser'},
+      {kind:'sugar',name:'角砂糖の魔法',label:'高2C組　黒板',room:'高2C組',line:'体育科が書いた言葉は、誤字まで現実になる。'}
     ],
     [
+      {kind:'physics',name:'ハッタリ先生の特別授業',label:'高3I組　選抜クラス',room:'高3I組',line:'高校棟５階。中１のときに鏡を持ってきた先生が、放課後に特別授業を開く。'},
       {kind:'turf',name:'肉の無限点呼',label:'土のグラウンド',line:'得点板の「自主練は全員参加」に、ラグビー部顧問の体育教師が書き足した。「卒業生も含む」\n肉「17＋6は21だ！」\nヨウスケが高１のスポーツ大会のメモを開く。「また２人だ。先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
     ]
   ];
@@ -147,13 +148,19 @@
   function restore(data) {
     if(data?.version!==1||!Number.isInteger(data.year)||!stages[data.year-1]||
       !Number.isInteger(data.stage)||data.stage<0||data.stage>stages[data.year-1].length||
-      !['road','campus','sweets','north','nurse','graduation','ending'].includes(data.place)||
+      !['road','campus','walk','corridor','sweets','north','nurse','graduation','ending'].includes(data.place)||
       !['owned','evidence','ability','practiced'].every(k=>Array.isArray(data[k]))||
       !['hp','maxHp','level','m','money','side'].every(k=>Number.isFinite(data[k]))||
       (data.place==='nurse'&&!data.bag))return null;
     const p={...data,name:pupilName(data.name),practiced:[...new Set(data.practiced.map(homeroom))],
       sparred:Array.isArray(data.sparred)?data.sparred.filter(id=>Object.hasOwn(martial,id)):[],
       clothes:Array.isArray(data.clothes)?data.clothes.filter(id=>goods.counter.some(g=>g.id===id)):[]};
+    // The old sixth year went straight to the field. Keep its result and retries.
+    if(p.year===6){
+      if(p.place==='graduation'||p.place==='ending')p.stage=stages[5].length;
+      else if(p.bag?.kind==='turf')p.stage=1;
+    }
+    if(p.club==='study')p.ally='選抜クラス';
     for(const [id,team] of Object.entries(martial))if(p.ally===team.name)p.club=id;
     if(!wearable(p,p.outfit))p.outfit='standard';
     if(data.bag)p.bag={...data.bag,label:homeroom(data.bag.label)};
@@ -216,7 +223,8 @@
     const phone=p.phone==='visible',scolded=phone||!p.tidy||caught;
     if (scolded) p.scolded++;
     if (phone) p.phone='held';
-    p.m=R.length;p.side=0;p.place='campus';p.tidy=true;
+    p.m=R.length;p.side=0;p.place='walk';p.tidy=true;
+    delete p.outside;delete p.hall;
     evidence(p,'poster');
     return {scolded,phone,caught};
   }
@@ -240,9 +248,11 @@
   function win(p,kind) {
     const s=nextStage(p);
     if(!s||s.kind!==kind)return '';
+    p.stage++;p.place='campus';
+    if(kind==='physics')return '';
     if(kind==='pool')evidence(p,'witness');
     const item=award(p,s.drop);
-    p.stage++;p.won++;p.place='campus';p.money+=100;
+    p.won++;p.money+=100;
     if(kind!=='festival'&&kind!=='sugar'){p.level++;p.points++;}
     if(kind==='turf')p.place='graduation';
     return item;
@@ -265,6 +275,7 @@
   }
   function homeward(p) {
     p.place='road';p.m=R.length;p.side=0;p.direction=-1;p.trip++;
+    delete p.outside;delete p.hall;
     p.phone='hidden';rollEvent(p);
   }
   function nextYear(p) {

@@ -613,5 +613,278 @@
     g.restore();
   }
 
-  globalThis.JohokuBuildings={draw};
+  // Outdoor architecture has real elevations. The floor plans remain the hit
+  // geometry. Only the two sides facing the camera need windows and entrances.
+  const heights = {junior:258,senior:283,common:240,arts:165,budo:162,hall:180,archery:112,office:133};
+
+  function highWindow(x,y,w,h,sun) {
+    const frames=Math.max(2,Math.round(w/23));
+    const pitch=w/frames;
+    box(x-2,y-1,w+4,h+3,'#2d2926');
+    box(x,y,w,h,wash(y,y+h,'#283437','#3d5056',sun?'#667472':'#586664','#2a373c'));
+    for(let i=0;i<frames;i++){
+      const a=x+i*pitch,r=rand();
+      if(r<.24){
+        const u=r<.13?'#cbb79980':'#b6ad9870';
+        box(a,y+h*.27,pitch,h*.73,u);
+        for(let t=2;t<pitch;t+=3)box(a+t,y+h*.27,rand()*1.6,h*.7,'#28272345');
+      } else if(r<.52){
+        box(a,y,pitch,h,r<.34?'#1c242aba':'#29353786');
+        box(a+3,y+h*.43,pitch-5,1.7,sun?'#fff3c384':'#cae3db4e');
+        box(a+3,y+h*.43+2,pitch-5,2,'#fcdf945b');
+      } else {
+        poly('#bcd6d72c',a,y+h*.58,a+pitch*.4,y,a+pitch*.9,y,a+pitch*.23,y+h,a,y+h);
+        for(let j=0;j<5;j++){
+          const ht=rand()*h*.25;
+          box(a+j*pitch/5,y+h-ht,pitch/5+1,ht,'#1b292c4b');
+        }
+      }
+      box(a,y,2.8,h,'#131c1cc4');
+      box(a,y,1.7,h,sun?'#dbc9a6':'#a9b7b0');
+      if(r>.83)box(a+3,y+1,pitch-5,h-2,'#10202837');
+    }
+    box(x,y,w,h*.24,'#1d212c35');
+    box(x,y,w,3.5,'#0d141bb0');
+    box(x,y+h*.26,w,3,'#161b19');
+    box(x,y+h*.25,w,1.5,sun?'#d8cfbc':'#bdc0af');
+    box(x-3,y+h,w+6,5,'#3236378c');
+    box(x-3,y+h,w+6,1.5,sun?'#eee4bf':'#babbaf');
+  }
+  function doors(center,width,sun,red) {
+    const w=Math.min(143,width-23),x=center-w/2;
+    box(x-12,-77,w+24,78,'#282b2a');
+    box(x-7,-74,w+14,74,'#141d20');
+    highWindow(x,-67,w,59,false);
+    for(let i=0;i<5;i++){
+      const u=x+w*i/4;
+      box(u-2,-53,5,46,'#131c20');
+      box(u-1,-53,2,46,'#81867a');
+      if(i<4){
+        box(u+2,-50,w/4-3,42,i===2?'#10191bda':'#1d2629a1');
+        box(u+5,-22,w/4-10,12,'#2f3f3f');
+        box(u+5,-21,w/4-10,1,'#68726d');
+      }
+    }
+    for(const d of [-6,5]){
+      box(center+d,-33,3,11,'#151b1d');
+      box(center+d,-34,1.7,10,'#ddceaa');
+    }
+    for(const u of [x-11,x+w+3]){
+      box(u,-72,9,70,sun?'#dccdab':'#908771');
+      box(u+5,-72,4,70,'#4d504b');
+      box(u,-14,9,14,'#64635a');
+      box(u,-66,9,10,'#332e23');
+      box(u+1,-66,7,7,'#f6d080');
+      const lamp=g.createRadialGradient(u+4,-63,1,u+4,-63,30);
+      lamp.addColorStop(0,'#ffde977f');lamp.addColorStop(1,'#ffb25200');
+      box(u-26,-93,60,60,lamp);
+    }
+    for(let i=0;i<3;i++){
+      box(x-12-i*3,-11+4*i,w+24+i*6,4,'#494139');
+      box(x-12-i*3,-11+4*i,w+24+i*6,2.6,sun?'#d5c6ab':'#a39d88');
+    }
+    poly('#16212abc',x-9,-75,x+w+17,-75,x+w+26,-54,x+8,-54);
+    const far=x+w+21;
+    box(x-24,-81,w+45,10,red?'#593a29':'#52625c');
+    box(x-24,-81,w+45,2.6,sun?'#e4cf9e':'#bbbba7');
+    box(x-24,-74,w+45,1.5,'#202828');
+    for(const u of [x-19,far-6])box(u,-78,2,6,'#393a2e');
+    box(center-15,-67,30,4,'#b88549');
+    box(center-12,-67,24,2,'#ffe39c');
+  }
+
+  function noticeBoard(x){
+    box(x+5,-57,65,41,'#12171a75');
+    box(x,-61,66,42,'#392c22');
+    box(x+2,-58,62,37,'#4c5c4c');
+    for(let i=0;i<6;i++){
+      g.save();
+      g.translate(x+6+i%3*18,-55+Math.floor(i/3)*16);g.rotate((rand()-.5)*.14);
+      box(1,1,14,13,'#27201b');box(0,0,14,13,i%3?'#ccc1a3':'#ae997b');
+      box(2,2,9,2,i===3?'#a4372a':'#625645');
+      for(let j=0;j<3;j++)box(2,6+j*2,rand()*5+4,1,'#716655aa');
+      g.restore();
+    }
+    box(x-3,-63,72,3,'#aa9d80');
+    box(x,-61,66,3,'#201d1a99');
+  }
+
+
+  function elevation(name,w,h,door,sun) {
+    const red=name==='hall'||name==='office'||name==='archery';
+    const levels=red?2:name==='arts'?3:name==='budo'?2:4;
+    const bays=Math.max(2,Math.round(w/(red?63:81)));
+    const pitch=w/bays, row=(h-13)/levels;
+    if(red) brick(0,-h,w,h);
+    else box(0,-h,w,h,wash(-h,0,'#cdc4ad','#aaa590','#afa692','#736e62'));
+    for(let j=0;j<levels;j++){
+      const top=-h+5+j*row;
+      const windowH=row*(red ? .57 : .60);
+      const gap=red?pitch*.20:8;
+      if(!red)box(2,top+1,w-4,row-3,wash(top,top+row,'#878579','#c6c4b3','#b4ad97'));
+      for(let i=0;i<bays;i++){
+        const a=i*pitch;
+        if(name==='archery'&&j===1&&sun){
+          box(a,top,pitch,row,'#181e1b');
+          box(a,top,7,row,'#5f432b');
+          box(a+7,top,2,row,'#ba8c50');
+          box(a+9,top+row-5,pitch-9,5,'#876041');
+        } else {
+          highWindow(a+gap,top+8,pitch-2*gap,windowH,sun);
+        }
+        if(!red){
+          box(a+1,top,7,row,'#cac9b9');
+          box(a+1,top,1.8,row,'#e9e2c7');
+          box(a+7,top,4,row,'#21282a40');
+        } else{
+          box(a+3,top,3,row,'#421a164d');
+          box(a+1,top,1,row,'#dcad775e');
+        }
+        for(let k=0;k<6;k++){
+          const u=a+rand()*pitch;
+          box(u,top+row*.75,1+3*rand(),rand()*15,'#241b180e');
+        }
+      }
+      box(0,top,w,6,'#23282a68');
+      box(0,top,w,2,'#1c1e26a3');
+      if(!red)box(0,top-3,w,3,sun?'#f3e5c3':'#ddd7c5');
+      if(name==='junior' && j<levels-1){
+        box(0,top+row-5,w,4,'#586560');
+        box(0,top+row-6,w,2,'#f0dfba');
+        for(let u=4;u<w;u+=13)box(u,top+row-19,1.5,13,'#e2dfc6');
+        box(0,top+row-20,w,1.9,'#455459');
+        box(1,top+row-21,w-2,.9,'#fff3d1');
+      }
+    }
+    box(0,-h,w,6,'#35403e');
+    box(0,-h,w,2.5,sun?'#ded5ba':'#bac3bd');
+    for(let u=4;u<w-3;u+=pitch*3){
+      box(u,-h+6,7,h-6,'#181f2358');
+      box(u,-h+4,4,h-4,'#6c6d5f');
+      box(u,-h+4,1.5,h-4,'#d9d0b2');
+      for(let z=-h+37;z<0;z+=65)box(u-2,z,8,3,'#44453d');
+    }
+    box(0,-11,w,11,'#363633');
+    box(1,-11,w-2,1,'#989481');
+    box(0,-h,w,h,wash(-h,0,'#141e2b00','#17233323','#0f191f5e'));
+    if(!sun)box(0,-h,w,h,'#14243251');
+    if(door){
+      doors(door,w,sun,red);
+      if(door>200)noticeBoard(door-178);
+      else if(name!=='senior')noticeBoard(door+111);
+    }
+    if(name==='common'&&door){
+      g.save();g.translate(60,0);g.scale(1.66,1.66);
+      vending(0,-38,'#98331a');vending(23,-38,'#435472');
+      g.restore();
+    }
+    if(name==='senior'&&door){
+      g.save();g.translate(282,0);g.scale(1.34,1.60);
+      tower(0,0);g.restore();
+    }
+  }
+
+  function roofDetail(name,w,h){
+    const hall=name==='hall'||name==='budo'||name==='archery';
+    roof(w,h,hall?'#8e8270':'#818883');
+    if(name==='junior'||name==='senior'){
+      const junior=name==='junior';
+      court(w*.14,h*.12,w*.72,h*.63,junior);
+      stairwell(20,21,59,55);vent(w-154,17,4);
+      vent(26,h-54,3);vent(w-141,h-56,3);
+    }else if(hall){
+      const mid=w*.47;
+      box(4,4,mid-4,h-8,'#888772');box(mid,4,w-mid-4,h-8,'#555c59');
+      for(let v=10;v<h-14;v+=12){
+        line('#35362e85',3,4,v,mid,v-8,w-4,v);
+        line('#e6d7bba6',1.4,4,v-2,mid,v-10,w-4,v-2);
+      }
+      box(mid-6,3,8,h-6,'#b0aa94');box(mid+2,3,6,h-6,'#4b4f49');
+    }else{
+      stairwell(23,26,72,62);vent(w-138,22,3);
+      for(let i=0;i<3;i++){
+        const y=h*.4+i*h*.18;
+        box(44,y+7,w-68,34,'#202b3057');
+        box(37,y,w-68,26,'#bbb6a1');
+        highWindow(40,y+3,w-75,17,true);
+      }
+    }
+    box(0,0,w,h,'#25293126');
+  }
+
+  // Use the projected footprint, rather than a rectangular sprite, for tap and
+  // cutaway tests. The visible near eave is a pair of linear segments.
+  function boundsAt(foot,x){
+    let high=Infinity,low=-Infinity;
+    foot.forEach(([a,b],i)=>{
+      const [u,v]=foot[(i+1)%foot.length];
+      if(x<Math.min(a,u)||x>Math.max(a,u)||a===u)return;
+      const y=b+(v-b)*(x-a)/(u-a);
+      low=Math.max(low,y);high=Math.min(high,y);
+    });
+    return [high,low];
+  }
+
+  function volumes(doc,site,project,grain){
+    const shapes={...site.buildings,office:{}};
+    const volumes=[];
+    seed=1941;
+    for(const [name,rect] of Object.entries(shapes)){
+      const h=heights[name];
+      const {x,y,w:dx,h:dy}=rect;
+      const corners=name==='office'?site.office:[[x,y],[x+dx,y],[x+dx,y+dy],[x,y+dy]];
+      const foot=corners.map(([a,b])=>project(a*6,b*4));
+      const left=Math.floor(Math.min(...foot.map(p=>p[0])))-2;
+      const right=Math.ceil(Math.max(...foot.map(p=>p[0])))+2;
+      const top=Math.floor(Math.min(...foot.map(p=>p[1])))-h-4;
+      const bottom=Math.ceil(Math.max(...foot.map(p=>p[1])))+4;
+      const surface=doc.createElement('canvas');
+      surface.width=right-left;surface.height=bottom-top;
+      g=surface.getContext('2d');
+      g.lineJoin='round';g.lineCap='round';
+      g.translate(-left,-top);
+      // Use the school dimensions to measure the true width of a bay, then
+      // project the roof and the two exterior walls from the same corner.
+      const width=(a,b)=>Math.hypot((a[0]-b[0])*6,(a[1]-b[1])*6);
+      const w=width(corners[1],corners[0]),depth=width(corners[3],corners[0])*2/3;
+      const [a,b]=foot[0];
+      g.save();
+      g.transform((foot[1][0]-a)/w,(foot[1][1]-b)/w,(foot[3][0]-a)/depth,(foot[3][1]-b)/depth,a,b-h);
+      roofDetail(name,w,depth);
+      g.restore();
+      for(let i=0;i<foot.length;i++){
+        const j=(i+1)%foot.length;
+        const [u,v]=foot[i], [l,m]=foot[j];
+        if(u<=l)continue;
+        const length=width(corners[i],corners[j]);
+        g.save();
+        g.transform((u-l)/length,(v-m)/length,0,1,l,m);
+        const spot=JohokuWalk.spots.find(s=>s.id===name);
+        let door=0;
+        if(i===2&&['junior','senior','common','budo'].includes(name))door=(spot.x-x)*6;
+        if(i===3&&name==='hall')door=(spot.y-y)*6;
+        if(i===1&&name==='office')door=length*.5;
+        elevation(name,length,h,door,i===3);
+        g.restore();
+      }
+      g.globalCompositeOperation='source-atop';
+      box(left,top,right-left,bottom-top,grain);
+      g.globalCompositeOperation='source-over';
+      volumes.push({
+        name:name==='arts'?'common':name,surface,left,right,top,bottom,
+        covers(x,y){
+          const [hi,lo]=boundsAt(foot,x);
+          return y>=hi-h && y<=lo;
+        },
+        opacity(x,y){
+          const [hi,lo]=boundsAt(foot,x);
+          const margin=Math.min(x-left,right-x,lo+6-y,y-hi+h+54);
+          return 1-.88*Math.min(1,Math.max(0,margin/42));
+        }
+      });
+    }
+    return volumes.sort((a,b)=>a.bottom-b.bottom);
+  }
+
+  globalThis.JohokuBuildings={draw,volumes,heights};
 })();

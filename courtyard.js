@@ -740,33 +740,45 @@
   function draw(ctx, kind, time=0) {
     if (!['clock','passage','preparation','arch','plaza'].includes(kind)) return;
     const k=Math.max(1,Math.min(2,Math.ceil(Math.abs(ctx.getTransform().a))));
-    if (!backdrop || lastKind!==kind || backdrop.width!==960*k) {
+    const plate=document.getElementById(kind==='arch'?'clubsArt':
+      (kind==='clock'||kind==='plaza')?'seasonsArt':'summerArt');
+    const art=plate?.complete&&plate.naturalWidth?plate:null;
+    const scene=kind+(art?.naturalWidth||0);
+    if (!backdrop || lastKind!==scene || backdrop.width!==960*k) {
       backdrop = ctx.canvas.ownerDocument.createElement('canvas');
       backdrop.width=960*k;backdrop.height=600*k;
       g=backdrop.getContext('2d');
       g.scale(k,k);
       g.lineJoin='round';
       seed=23714;
-      if (kind==='clock') winter();
+      if (art) {
+        const half=art.naturalHeight/2;
+        const y=kind==='clock'||kind==='preparation'?half:0;
+        g.drawImage(art,0,y+2,art.naturalWidth,half-4,0,0,960,600);
+      }
+      else if (kind==='clock') winter();
       else if (kind==='plaza') plaza();
       else if (kind==='preparation') festivalPrep();
       else if (kind==='arch') festivalGate();
       else coveredWalk();
-      lastKind=kind;
+      lastKind=scene;
     }
     g=ctx;
     g.save();
     g.drawImage(backdrop,0,0,960,600);
     if (kind==='clock'){
       const t=Math.min(10,time), moving=t<10;
-      for(const [index,x,y,h] of [[2,571,397,88],[1,755,411,101]]) {
+      for(const [index,x,y,h] of [[2,571,461,88],[1,755,478,101]]) {
         const cx=x-t*19, cy=y-t*4, size=h-t*3.8;
         poly('#3139507a',cx-9,cy,cx+7,cy-2,cx+size*2.3,cy+size*.82,cx+size*2.05,cy+size*.86);
         JohokuPeople.draw(ctx,cx,cy,{height:size,variant:index,dir:-2.3,moving,phase:t*5.6+index,t:time});
       }
     }else if(kind==='arch'){
-      JohokuPeople.draw(g,388,371,{kind:'hero',dir:-.23,height:90,t:time});
-      JohokuPeople.draw(g,575,372,{kind:'visitor',dir:2.82,height:91,t:time});
+      for(const [x,y,kind,dir] of [[406,462,'hero',-.23],[538,464,'visitor',2.82]]){
+        poly('#1a181778',x-10,y-3,x+8,y-2,x-35,y+31,x-64,y+30);
+        oval('#180e0ba8',x,y,18,4);
+        JohokuPeople.draw(g,x,y,{kind,dir,height:99,t:time});
+      }
     }else if(kind==='passage'){
       const f=1-Math.exp(-time*1.1);
       const x=478-111*f, y=330+107*f, r=4+11*f;

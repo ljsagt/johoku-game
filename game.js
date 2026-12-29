@@ -2,7 +2,7 @@
 // A fight reopens at its entrance so a discarded tab never spends a one-use command.
 (() => {
   'use strict';
-  const R=JohokuRoute, S=JohokuSchool, icon=JohokuIcon;
+  const R=JohokuRoute, S=JohokuSchool, H=JohokuHall;
   const byId=id=>document.getElementById(id);
   const game=byId('game'),field=byId('field'),frame=byId('frame'),dock=byId('dock');
   const ctx=field.getContext('2d'),sheet=byId('sheet');
@@ -15,6 +15,9 @@
   let p=restore(),view='title',selected=p.year;
   let mapPanel='all',mapLeft=0;
   let wide=960,high=600,now=0,since=0,prev=0,nextSave=0,noticeUntil=0;
+  let hall=null,inside=null;
+  const lens=byId('lens');
+  let sceneLeft=0,fullScene=false;
   let beforeLoss=null,trip=null,fight=null,practice='',stage=null,arcade=null,sceneStep=0;
   let auto=0,waypoint=null,fireFinger=null,finger=null,aim=null,axis=null,fireTap=false;
   let menuItems=[],back=null,subtitle='',dockState='',faceState='',lastHud=-1,shownChalk=-1;
@@ -61,6 +64,8 @@
         tell('別のタブに新しい記録があります。上書きを止めました。',6);
         return;
       }
+      if(view==='walk'&&trip)p.outside={x:trip.actor.x,y:trip.actor.y};
+      if(view==='corridor'&&hall)p.hall=hall.position;
       const data=JSON.stringify(p);
       if(lastSave!==data)localStorage.setItem(key,data);
       lastSave=data;saved=true;
@@ -72,22 +77,35 @@
   function stopInput(){
     if(view==='fight')fight?.act('cancel');
     if(view==='walk')trip?.stop();
+    if(view==='corridor')hall?.stop();
+    if(view==='study')inside?.stop();
     keys.clear();fireTap=false;waypoint=aim=finger=fireFinger=axis=null;
     hero.moving=false;auto=0;hero.goal=null;pan=null;
   }
   function resize(){
     const {width:w,height:h}=frame.getBoundingClientRect();
     const outdoor=['road','sweets','north','walk'].includes(view);
-    mapLeft=0;
+    mapLeft=sceneLeft=0;
+    lens.hidden=true;
     let scale;
     if(view==='title'){
       wide=w;high=h;scale=1;
+    } else if(view==='corridor'){
+      scale=Math.max(Math.min(w/965,h/565),w/1450,h/858,.54);
+      wide=w/scale;high=h/scale;
     } else if(outdoor) {
       scale=clamp(Math.max(Math.min(w/1100,h/655),w/1480,h/1100),.64,2);
       wide=w/scale;high=h/scale;
     } else {
       wide=view==='arcade'?480:960;
       high=view==='arcade'?400:600;
+      if(view==='study'||view==='fight'){
+        // Fill the phone vertically, but keep the entire room one tap away.
+        const crop=Math.max(520,(w-14)*600/Math.max(60,h-6));
+        lens.hidden=crop>=884;
+        lens.textContent=fullScene?'追従':'全景';
+        if(!lens.hidden&&!fullScene)wide=crop;
+      }
       if(view==='album'&&albumPage===0){
         wide=JohokuWalkArt.overview.width;high=JohokuWalkArt.overview.height;
       }
@@ -115,6 +133,7 @@
     ctx.setTransform(field.width/wide,0,0,field.height/high,0,0);
   }
   function enter(name,persistent=false) {
+    if(view!==name&&(view==='walk'||view==='corridor'))save();
     stopInput();view=name;since=now;game.dataset.view=name;
     photoZoom=null;
     game.removeAttribute('data-zoom');
@@ -122,11 +141,53 @@
     hero.plazaX=0;hero.plazaY=78;hero.dir=name==='road'?(p.direction===1?1.24:-1.58):-1.67;
     hero.message='';dockState='';byId('toast').textContent='';
     resize();hud();paint();
+    if(['study','fight','result'].includes(view)){
+      // A small static colour wash under the arena, refreshed only on entry.
+      byId('ambience').getContext('2d').drawImage(field,0,0,240,150);
+    }
   }
-  function portrait(el,kind,bald=false,variant=0) {
+  const faces=byId('facesArt');
+  const staff=[byId('staffArt'),byId('staffRightArt')];
+  const faculty={recruit:16,dojo:17,turf:18,physics:19};
+  function teacherFace(lesson) {
+    if(lesson?.room==='中1A組')return faculty.recruit;
+    return faculty[lesson?.kind]??12;
+  }
+  function paintFace(g,index,x,y,w,h){
+    const teacher=index>=16, atlas=teacher?staff[index%2]:faces;
+    if(!atlas.naturalWidth)return;
+    const cols=teacher?1:4, id=teacher?Math.floor((index-16)/2):index;
+    const cell=atlas.naturalWidth/cols,height=cell-4,width=height*w/h;
+    g.drawImage(atlas,(id%cols+.5)*cell-width/2,Math.floor(id/cols)*cell+2,width,height,x,y,w,h);
+  }
+  function portrait(el,kind,pupil=p,lesson=practice?null:stage) {
     const g=el.getContext('2d');
     g.clearRect(0,0,el.width,el.height);
-    JohokuPeople.draw(g,el.width/2,kind==='hero'?166:120,{height:kind==='hero'?153:116,kind,bald:kind==='hero'&&bald,hasBag:!p.bag,variant,t:1.24,untidy:kind==='hero'&&!p.tidy,outfit:p.outfit});
+    // The first two rows are the same pupil before and after high school entry.
+    const open=!pupil.tidy||pupil.outfit!=='standard';
+    const index=kind==='hero'?(pupil.year>=4?4:0)+(pupil.bald?2:0)+(open?1:0):
+      {student:8,yosuke:9,visitor:10,rival:11,teacher:teacherFace(lesson),passer:14,clerk:15,physics:faculty.physics}[kind];
+    if(faces.naturalWidth&&index!=null){
+      paintFace(g,index,0,0,el.width,el.height);
+    }else{
+      JohokuPeople.draw(g,el.width/2,kind==='hero'?166:120,{height:kind==='hero'?153:116,
+        kind:kind==='yosuke'||kind==='physics'?'student':kind,variant:kind==='yosuke'?1:0,bald:kind==='hero'&&pupil.bald,
+        hasBag:!pupil.bag,t:1.24,untidy:kind==='hero'&&!pupil.tidy,outfit:pupil.outfit});
+    }
+  }
+  // Four-by-four painted inventory sheet. Specialty equipment uses its own drawing.
+  const items=['chalk','sling','wipe','bento','board','door','answer','lawyer',
+    null,'map','walk','school','uniform','arcade','train','book'];
+  const bags=byId('bagsArt');
+  game.style.setProperty('--bags','url("'+bags.src+'")');
+  const bagStyle=(outfit=p.outfit)=>JohokuPeople.bagStyle({kind:'hero',outfit});
+  const bagName=outfit=>bagStyle(outfit)==='satchel'?'スクールバッグ':'黒いリュック';
+  function icon(id){
+    if(id==='bag')return '<i aria-hidden="true" class="item '+bagStyle()+'"></i>';
+    const i=items.indexOf(id);
+    if(i<0)return JohokuIcon(id);
+    return '<i aria-hidden="true" class="item" style="background-position:'+
+      (i%4*100/3)+'% '+(Math.floor(i/4)*100/3)+'%"></i>';
   }
   function keyButton(action,id,text,binding='',style='',small='') {
     return '<button type="button" data-do="'+action+'" aria-label="'+text+'" class="key '+style+'">'+icon(id)
@@ -135,12 +196,14 @@
   function refreshDock(){
     const next=S.nextStage(p);
     const close=p.m<=16,nearShop=Math.abs(p.m-R.shopTurn)<20;
-    const state=[view,close,nearShop,auto,p.tidy,p.phone,p.direction,p.points,p.stage,p.weapon,p.chalk,p.bento,
-      p.lawUsed,fight?.canLawyer,fight?.canObject,fight?.objected,arcade?.status,p.bag?.kind,p.year].join('/');
+    const state=[view,close,nearShop,auto,p.tidy,p.outfit,p.phone,p.direction,p.points,p.stage,p.weapon,p.chalk,p.bento,
+      p.lawUsed,fight?.canLawyer,fight?.canObject,fight?.objected,arcade?.status,p.bag?.kind,p.year,trip?.near?.id,trip?.goal?.id,hall?.near?.label,hall?.goal?.action?.label].join('/');
     if(dockState===state)return;
     dockState=state;
     const b=keyButton, bag=b('bag','bag','カバン','B','',p.points?'成長 ＋'+p.points:'');
     const walk=b('auto','walk',auto?'立ち止まる':p.direction===1?'学校へ歩く':'駅へ歩く','G','primary');
+    const destination=next&&(next.room||venue[next.kind]);
+    const route=next?b('guide','walk',destination+'前へ','F','primary'):b('return','train','下校する','F','primary');
     let html='';
     if(view==='album'){
       html=b('previous','prev','前へ','←')+b('overview','map','全景図','M')+b('index','board','風景一覧','G','emerald')+
@@ -154,11 +217,22 @@
       else html+=walk;
       if(auto!==2&&!(close&&p.direction<0))html+=b('fast','train','早送り','F');
     }else if(view==='campus'){
-      html=b('stroll','walk','校内散策','G','emerald')+bag+b('club','uniform','連絡網','C')+b('places','school','寄り道','O')+b('practice','board','教室一覧','M')+
-        (next?b('stage','school','物語を進める','E','primary'):b('return','walk','下校する','E','primary'));
+      html=b('stroll','walk',hall?'廊下へ':'校内散策','G','emerald')+bag+b('club','uniform','連絡網','C')+
+        b('places','school','寄り道','O')+b('practice','book','教室一覧','M')+route;
     }else if(view==='walk'){
-      html=b('map','map','校内図','M')+b('directions','walk','行き先','G')+b('use','school','調べる','E','emerald')+
-        (next?b('stage','board','物語を進める','F','primary'):b('return','train','下校する','F','primary'));
+      const spot=trip.near;
+      const use=spot&&(spot.id==='junior'||spot.id==='senior')?spot.name+'に入る':'調べる';
+      html=b('map','map','校内図','M')+bag+b('directions','walk','行き先','G')+
+        b('use','school',use,'E','emerald')+(atVenue()?b('venue','door',destination+'に入る','F','primary'):route);
+    }else if(view==='corridor'){
+      const near=hall.near;
+      const use=near?.link==='stairs'?near.label+'を使う':near?.label+'に入る';
+      html=b('road','walk','屋外へ','Q')+b('map','map','校内図','M')+bag+b('practice','book','教室一覧','G')+
+        (near&&near.label===destination?'':route)+(near?b('use','door',use,'E',near.label===destination?'primary':'emerald'):'');
+    }else if(view==='study'){
+      html=b('road','door','廊下へ','Q')+bag+b('board','board','黒板を調べる','R','emerald')+
+        (inside.label==='高2D組'?b('shorinji','shorinji','少林寺拳法部を見学','J'):'')+
+        b('practice','chalk','模擬戦','T','primary');
     }else if(view==='north'){
       html=b('road','train','南口へ戻る','Q')+b('play','arcade','遊ぶ','E','primary','100円');
     }else if(view==='sweets'){
@@ -187,9 +261,9 @@
     if(view==='title')return;
     // A lost fight saves tomorrow immediately. Keep today's uniform and status through the apology.
     const present=view==='bow'?beforeLoss:p;
-    const face=[present.bald,present.tidy,present.outfit,!!present.bag].join('/');
+    const face=[present.year,present.bald,present.tidy,present.outfit,!!present.bag,faces.naturalWidth].join('/');
     if(faceState!==face){
-      portrait(byId('face'),'hero',present.bald);faceState=face;
+      portrait(byId('face'),'hero',present);faceState=face;
     }
     byId('grade').textContent=S.grade[present.year-1];
     if(byId('pupilName').textContent!==present.name)byId('pupilName').textContent=present.name;
@@ -222,11 +296,28 @@
     } else if(view==='campus'){
       title=next?.name||'終礼のチャイム';
       line=next?.label||'帰宅部の本領発揮。上板橋駅へ帰ろう。';
-      hint=(next?'赤い旗で本編へ':'下校して上板橋駅へ')+'　・　正門から散策　・　右の教室で模擬戦';
+      hint=next?'赤い旗と教室名を押すと入口まで案内します。':'駅まで帰って進級しよう。';
     } else if(view==='walk'){
+      const target=H.room(next?.room);
       title=trip.goal?.name?trip.goal.name+'へ移動中':trip.near?.name||'校内散策';
-      line=trip.near?'調べると中の様子がわかる':'行き先から建物を選べる';
-      hint='看板を押して建物へ　・　タップか矢印で歩く　・　校内図で戻る';
+      line=!next?'帰りのチャイムが鳴った。':target?
+        H.wingName(target.wing)+' '+target.floor+'階　'+target.label:'行き先　'+venue[next.kind];
+      hint=trip.goal?'道を押すと行き先を変更　・　矢印キーで自由に移動':
+        (atVenue()?'ここが次の会場です。入るまでは自由に散策できます。':'地面を押して歩く　・　看板で建物へ　・　Shift で走る');
+    } else if(view==='corridor'){
+      const near=hall.near,door=H.room(next?.room);
+      tag=H.wingName(hall.anchor.wing)+'　'+hall.anchor.floor+'階';
+      title=near?near.label+' 前':'教室前の廊下';
+      line=near?.link==='stairs'?'階段で別の階に移動できます。':near?.link==='computer'?'放送部のフロッピーを探そう。':
+        near&&near.label===door?.label?'ここが次の教室です。':near?.tag||'← Ａ階段　　　Ｂ階段 →';
+      hint=near?.link==='stairs'?'階段をタップ　・　↑ または E で階を選ぶ':
+        '扉をタップして入室　・　↑ または E　・　廊下の両端に階段';
+    } else if(view==='study'){
+      const room=H.room(inside.label);
+      title=inside.label;
+      line=sheet.open&&sheet.classList.contains('scene')?'入室　／　'+H.wingName(room.wing)+' '+room.floor+'階':
+        (room.tag==='普通教室'?'教室を見学中':room.tag)+'　／　チョーク '+p.chalk+'本';
+      hint='黒板を調べて補給　・　右奥の扉から廊下へ　・　模擬戦は自由参加';
     } else if(view==='fight'){
       shownChalk=p.chalk;
       title=fight.objective;line=stage.label+'　｜　チョーク '+shownChalk+'本';
@@ -270,7 +361,7 @@
       '</div><div class="sheetText">'+body+'</div><div class="choices">'+itemHtml+'</div>';
     // A nickname is always inserted as text, including in dialogue and on the diploma.
     for(const node of sheet.querySelectorAll('[data-pupil]'))node.textContent=p.name;
-    if(opt.who)portrait(byId('actor'),opt.who==='yosuke'?'student':opt.who,p.bald,opt.who==='yosuke'?1:opt.variant||0);
+    if(opt.who)portrait(byId('actor'),opt.who,opt.pupil,opt.lesson);
     if(!sheet.open)sheet.showModal();
     sheet.scrollTop=0;
     const focus=sheet.querySelector('.choices button.primary:not(:disabled)')||sheet.querySelector('button');
@@ -321,11 +412,16 @@
       lastSave&&!hasRecord?'以前の記録が読めません。新しい入学届を出すと置き換わります。':'このブラウザでは記録を保存できません。';
     field.tabIndex=-1;
     field.setAttribute('aria-label','枯れかけの木が並ぶ昼の城北学園');
-    trip=null;enter('title');
+    trip=hall=inside=null;enter('title');
   }
   function resume(){
     field.tabIndex=0;
-    if(p.place==='graduation')graduation(0);
+    if(p.place==='walk')freeWalk();
+    else if(p.place==='corridor'){
+      trip=JohokuWalk.create(p.outside);
+      if(H.room(p.hall?.label))openHall(p.hall.label,p.hall);
+      else freeWalk();
+    }else if(p.place==='graduation')graduation(0);
     else if(p.place==='nurse')nurse();
     else enter(p.place);
     if(!saved)tell('このブラウザでは記録が保存されません。',5);
@@ -350,7 +446,7 @@
           save();
           if(rename)tell('生徒手帳の名前を変更した。');
         },'primary']
-      ],{style:'admission',back:cancel,who:'hero'});
+      ],{style:'admission',back:cancel,who:'hero',pupil:mode==='new'?{year:1,outfit:'standard',tidy:true}:p});
     const input=byId('pupilInput'),submit=sheet.querySelector('button.primary');
     function validate(){
       submit.disabled=!S.pupilName(input.value);
@@ -380,24 +476,26 @@
   function howto(){
     show('生徒手帳　／　操作','帰宅部のしおり',
       '<h3>上板橋から学校へ</h3><p>道をタップ、または矢印キー・WASD で移動。Shift で走る。G で道なりに歩く。F で早送り。M は地図、B はカバン。校門前に U で身支度。南口で N を押すと北口へ。</p>'+
-      '<h3>校内図の寄り道</h3><p>正門か「校内散策」（G）で歩ける。散策中は G で行き先を選び、M で校内図に戻る。武道館（J・I）、体育館（Y）、図書館（K）、講堂（H）、土のグラウンド（P）。「寄り道」（O）で売店と食堂、武道３部との手合わせ、ＰＣルーム（X）を選べる。飲み物は中庭の自販機で。「背景を見る」で会話を隠して絵を眺められる。城北祭の日だけ、講堂はお祭りの会場。</p>'+
+      '<h3>校門から教室へ</h3><p>正門を通ったら自由時間。地面を押して歩き、建物の看板か「行き先」（G）から校舎へ。左右に歩けば別の教室、両端には階段。扉をタップするか、扉の前で ↑ または E で入室。廊下に戻るときは Q。</p>'+
+      '<p>赤い印が本編の行き先。F は入口までの案内。途中で矢印キーを押せば寄り道できます。最初の事件は中学棟３階、中1A組。ほかの教室では日直の伝言や模擬戦を楽しめます。</p>'+
+      '<h3>校内図の寄り道</h3><p>散策中は M で校内図、もう一度 M で教室一覧。武道館（J・I）、体育館（Y）、図書館（K）、講堂（H）、土のグラウンド（P）。「寄り道」（O）で売店と食堂、武道３部との手合わせ、ＰＣルーム（X）を選べる。飲み物は中庭の自販機で。「背景を見る」で会話を隠して絵を眺められる。城北祭の日だけ、講堂はお祭りの会場。</p>'+
       '<h3>放課後の戦闘</h3><p>床をタップして移動。敵を選ぶと、届くところまで近づいて一撃。長押しで連射。右クリックは狙い撃ち。「攻撃」か Space でも近くの相手を狙える。威勢を削りきれば降参だ。</p>'+
       '<p>１ チョーク投げ　２ パチンコ　３ 黒板消し　４ 弁当<br>R 黒板で補給　T 教室の扉に黒板消しを設置　E 調べる<br>V 体育教師の号令の矛盾を突く　L 弁護士を呼ぶ　Esc メニュー・一時停止</p>'+
-      '<h3>卒業の条件</h3><p>赤い旗の事件を解決し、駅まで帰って進級しよう。黄色い印は主人公。教室の模擬戦は任意。負けたら保健室から出発し、カバンを取り戻そう。スマホで教室を広く見たいときは横向きでも遊べます。</p>',
+      '<h3>卒業の条件</h3><p>赤い旗の事件を解決し、駅まで帰って進級しよう。黄色い印は主人公。教室の模擬戦は任意。負けたら保健室から出発し、カバンを取り戻そう。縦画面の「全景」で部屋全体を表示。「追従」で主人公を中心に拡大します。</p>',
       view==='title'?[['タイトルへ',leave,'primary']]:[['メニューへ',menu],['ゲームに戻る',leave,'primary']],{back:view==='title'?leave:menu});
   }
   function credits(){
     show('制作メモ','思い出と創作の境目',
       '<p>卒業生の記憶から生まれた創作ゲームです。1998年４月に入学し、2004年３月に卒業。土のグラウンドと当時の売店に、近年の城北祭の教室図と公式写真を重ねました。学校の公式作品ではありません。</p>'+
       '<p class="note">タイトルの<a href="https://www.johoku.ac.jp/introduction/school_song/" target="_blank" rel="noopener">城北学園の校章</a>は、白黒を反転して表示しています。</p>'+
-      '<p>登場人物は架空です。指導、校則、通学路での出来事はゲーム内の風刺です。現実の人物や学校の行為を示すものではありません。</p>'+
+      '<p>先生たちの絵は、資料を参考に当時の姿を想像して描いています。役柄やせりふ、指導、校則、通学路での出来事はゲームのための創作です。</p>'+
       '<p class="note">公道の線形は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> の道路データを加工（ODbL 1.0）。街並みと建物は描き起こし。川島商店・旧ローソンの位置と外観は記憶をもとにした概略です。現地案内には使えません。</p>'+
       '<p class="note">主人公の名前と進行は、お使いのブラウザ内に保存します。端末の間で記録は共有されません。</p>',
       [['戻る',menu,'primary']],{back:menu});
   }
   const chronicle=[
     'オカと帰宅部を結成。名簿の裏に最初の下校時刻を記した。','仲間を呼ぶ校内放送が開通。「笛をしまう先生」が扉を開けてくれた。',
-    '手紙を返した。ヨウスケの検算と進学クラスの連絡網が味方になった。','高入生のゾノと当番表を作った。城北祭で録った49脚の音を、澪が置いていった。',
+    '手紙を返した。ヨウスケの検算と選抜クラスの連絡網が味方になった。','高入生のゾノと当番表を作った。城北祭で録った49脚の音を、澪が置いていった。',
     '「糖結」で自由下校に成功。車を降りた肉は階段を上がれる。','得点板から「全員参加」が消えた。次の放課後は、一人ずつが決められる。'
   ];
   function journal(){
@@ -439,7 +537,7 @@
   function badge(id,text){return '<span class="badge">'+icon(id)+text+'</span>';}
   function evidenceText(){
     return '<p>'+Object.entries(S.proof).map(([id,name])=>(p.evidence.includes(id)?'☑ ':'□ ')+name).join('　')+
-      '</p><p class="note">掲示は校門、証言はプール、指示書はサッカー部で入手。３点そろうと進学クラスのヨウスケが弁護士の親に連絡。体育教師の理不尽な命令を一度だけ撤回できる。肉は最初の計算ミス後、威勢が半分以下のとき。'+(p.lawUsed?'<strong>使用済み</strong>':'')+'</p>';
+      '</p><p class="note">掲示は校門、証言はプール、指示書はサッカー部で入手。３点そろうと選抜クラスのヨウスケが弁護士の親に連絡。体育教師の理不尽な命令を一度だけ撤回できる。肉は最初の計算ミス後、威勢が半分以下のとき。'+(p.lawUsed?'<strong>使用済み</strong>':'')+'</p>';
   }
   function wardrobe(){
     const actions=[],resume=auto,shops=toShop;
@@ -451,12 +549,12 @@
         S.prepare(p,id);save();
         tell(name+'　携帯を収納。'+(favor?'　好感度＋'+favor:'　服装検査も安心。'));
         if(resume)startWalk(resume,shops);
-      },'<canvas id="fit-'+id+'" width="160" height="212"></canvas><span>'+name+'</span><small>好感度 ＋'+favor+'</small><small>発見率 '+Math.round(risk*100)+'％</small>',id===p.outfit&&p.tidy,'paper');
+      },'<canvas id="fit-'+id+'" width="160" height="212"></canvas><span>'+name+'</span><small>'+bagName(id)+'</small><small>好感度 ＋'+favor+'</small><small>発見率 '+Math.round(risk*100)+'％</small>',id===p.outfit&&p.tidy,'paper');
     }
     custom('第一ボタン、よし。　／　身支度','学ランの着こなし',
       body+'</div><p class="note">好感度は高１の城北祭で澪との会話を変えます。発見率は校門で体育教師に指定外の服を注意される確率です。着替えを繰り返しても加算されません。</p>',actions);
     for(const id of choices){
-      JohokuPeople.draw(byId('fit-'+id).getContext('2d'),80,202,{kind:'hero',height:191,outfit:id,bald:p.bald,t:1});
+      JohokuPeople.draw(byId('fit-'+id).getContext('2d'),80,202,{kind:'hero',height:191,dir:Math.PI*.75,outfit:id,bald:p.bald,t:1});
     }
   }
   function listButton(actions,fn,body,active=false,style='gear'){
@@ -491,7 +589,7 @@
     }
     if(!p.owned.length)content+='<small>校内の戦利品をここにしまう。</small>';
     content+='</div><h3>弁護士を呼ぶ　'+(p.lawUsed?'使用済み':p.evidence.length+' / 3')+'</h3>'+evidenceText();
-    custom('帰宅部　／　Lv.'+p.level,'<span data-pupil></span>の通学カバン',content,actions);
+    custom('帰宅部　／　Lv.'+p.level,'<span data-pupil></span>の'+bagName(),content,actions);
   }
   const teams=[
     [1,'陸上部','track','走る前に帰りの電車を調べてくれた。'],
@@ -499,7 +597,7 @@
     [2,'柔道部','judo','畳の外まで受け身を教えに来た。'],
     [2,'剣道部','kendo','号令よりでかい「メーン！」が響く。'],
     [2,'少林寺拳法部','shorinji','手を貸してくれと頼んだら、両手が来た。'],
-    [3,'進学クラス','study','走るのは苦手。数字が違うと最前列に来る。'],
+    [3,'選抜クラス','study','走るのは苦手。数字が違うと最前列に来る。'],
     [4,'サッカー部','soccer','居残り命令ごとオフサイドにする。'],
     [4,'アメフト部','rugby','高入生のゾノを先頭に壁を作る。'],
     [4,'ハンドボール部','hand','号令が出る前に笛を弾く。'],
@@ -517,19 +615,20 @@
         (S.martial[id]?icon(id==='shorinji'?id:id+'Gi'):'')+'<span>'+name+(ready?(p.ally===name?'　同行中':''):'　'+S.grade[year-1]+'〜')+'<small>'+support[id]+'</small><em>'+quote+'</em></span>',p.ally===name);
     }
     body+=listButton(actions,()=>{p.club=p.ally='';save();tell('今日は帰宅部だけで出発');},'応援なし',!p.club);
-    custom('見学者名簿の裏　／　部活と進学クラス','帰宅部の連絡網',body+'</div>',actions);
+    custom('見学者名簿の裏　／　部活と選抜クラス','帰宅部の連絡網',body+'</div>',actions);
   }
   function practiceMenu(){
     const actions=[];
-    let body='<p class="note">組を選んで模擬戦へ。どの教室にも黒板と扉がある。印のついた教室は攻略済み。</p><div class="keyGrid">';
+    let body='<p class="note">教室を選ぶと扉の前まで案内します。赤い印が次の目的地。入るまでは自由に歩けます。</p><div class="keyGrid">';
     for(let j=1;j<=6;j++)body+=listButton(actions,()=>{selected=j;practiceMenu();},S.grade[j-1],j===selected,'paper');
     body+='</div><div class="keyGrid">';
     for(let j=1;j<=(selected<=3?6:9);j++){
       const label=JohokuCampus.label(selected,j);
       const type=JohokuCampus.tag(selected,j);
-      body+=listButton(actions,()=>stageIntro(label),label+'<small>'+(p.practiced.includes(label)?'✓ ':'')+type+'</small>',false,'paper');
+      const marked=label===S.nextStage(p)?.room;
+      body+=listButton(actions,()=>goToRoom(label),label+'<small>'+(marked?'◆ ':p.practiced.includes(label)?'✓ ':'')+H.room(label).floor+'階　'+type+'</small>',marked,'paper');
     }
-    custom('校内図　／　全45クラス','教室で模擬戦',body+'</div>',actions);
+    custom('校内図　／　全45クラス','どの教室を見に行く？',body+'</div>',actions);
   }
   function facilities(){
     const actions=[];
@@ -634,17 +733,14 @@
   }
   function gate(){
     const a=S.inspect(p);
-    const alert=p.scolded>0&&p.scolded%3===0&&a.scolded;
-    if(alert){p.bald=true;p.baldDays=3;p.shaves++;}
-    subtitle='学ラン・携帯の検査';enter('gate');save();
-    const line=a.scolded?(a.caught?'体育教師「おい、その'+S.styles[p.outfit].name+'、遠くからでも分かるぞ！」<br>オカ「おしゃれって、そういうことじゃない？」<br>':
-      '体育教師「止まれ！ 第一ボタン！'+(a.phone?' そこの携帯も出せ！':'')+'」<br>')+
-      (a.phone?'<strong>携帯を没収された。</strong> 帰りの会まで紙の連絡網が頼りだ。':a.caught?'校門でお説教を受けた。':'学ランを直すまで三度やり直し。')+
-      (alert?'<br>先生「お説教３回で坊主だ。ちゃんと数えてるぞ」<br>オカ「出席日数もそれだけ丁寧につけてほしい」':''):
-      '体育教師「第一ボタン、よし。携帯……よし。自主性を持って、全員同じ格好をしろ！」';
-    const intro=p.year===1?'<br>白いパジェロの窓に、新品の学ランが映る。正門の掲示には「自主練は全員参加」。帰宅部まで対象だ。':'';
-    scene(a.scolded?'校門で呼び止められた':'校門の検査を通過',line+intro,[['校内へ',campus,'primary','school']],
-      'teacher','城北学園 正門　／　登校指導');
+    const shaved=a.scolded&&p.scolded%3===0;
+    if(shaved){p.bald=true;p.baldDays=3;p.shaves++;}
+    trip=hall=inside=null;
+    freeWalk();
+    const line=a.phone?'体育教師「おい、そのポケット」　携帯を没収された。':
+      a.caught?'指定外の服が見つかった。校門でお説教。':
+      a.scolded?'第一ボタンを直して、校門を通過。':'「第一ボタン、よし！」　校門を通過した。';
+    tell(line+(shaved?'　お説教３回で坊主に。':''),3.8);
   }
   function rival(){
     const resume=auto,shops=toShop;
@@ -715,17 +811,98 @@
     }
   }
   function campus(){
-    trip=fight=arcade=null;stage=null;practice='';selected=p.year;mapPanel='all';enter('campus',true);
+    fight=arcade=stage=inside=null;practice='';selected=hall?.near?.year||p.year;mapPanel='all';enter('campus',true);
   }
   function freeWalk(){
-    if(!trip)trip=JohokuWalk.create();
-    enter('walk');
+    if(!trip)trip=JohokuWalk.create(p.outside);
+    enter('walk',true);
+    hall=inside=null;
   }
   function walkObjective(){
     const next=S.nextStage(p);
     if(!next)return 'gate';
-    return {pool:'common',festival:'hall',dojo:'budo',relay:'field',turf:'field',soccer:'field',sugar:'car'}[next.kind]||
-      (p.year<3?'junior':'senior');
+    return next.room?H.room(next.room).wing:
+      {pool:'common',festival:'hall',dojo:'budo',relay:'field',turf:'field',soccer:'field'}[next.kind];
+  }
+  const venue={pool:'温水プール',festival:'講堂',dojo:'柔道場',relay:'グラウンド',turf:'グラウンド',soccer:'グラウンド'};
+  function atVenue(){
+    const next=S.nextStage(p);
+    return view==='walk' && next && !next.room && trip.near?.id===walkObjective();
+  }
+  function openHall(label,pos){
+    hall=H.create(label,pos);inside=null;
+    selected=hall.anchor.year;
+    enter('corridor',true);
+  }
+  function goToRoom(label){
+    const room=H.room(label);
+    if(!room)return;
+    if(hall?.anchor.wing===room.wing&&hall.anchor.floor===room.floor){
+      inside=null;
+      enter('corridor',true);hall.approach(label,false);
+      return;
+    }
+    freeWalk();
+    if(trip.near?.id===room.wing){openHall(label);return;}
+    // An address is attached to this single route. A tap elsewhere or manual input
+    // cancels it with the path itself, so the next building is always a free choice.
+    trip.go({...JohokuWalk.spots.find(s=>s.id===room.wing),room:label});
+  }
+  function guide(){
+    const next=S.nextStage(p);
+    if(!next)return;
+    if(next.room){goToRoom(next.room);return;}
+    freeWalk();
+    trip.go({...JohokuWalk.spots.find(s=>s.id===walkObjective()),guide:true});
+  }
+  function leaveRoom(){
+    inside=null;
+    enter('corridor',true);
+  }
+  function staircase(door){
+    const moves=[];
+    for(const delta of [1,-1]){
+      const pos=H.landing(door,delta);
+      if(!pos)continue;
+      const floor=door.floor+delta;
+      moves.push([floor+'階へ'+(delta>0?'上がる':'下りる'),()=>{sound('tap');openHall(pos.label,pos);}]);
+    }
+    const lead=H.wingName(door.wing)+'　'+door.floor+'階';
+    const note=door.wing==='junior'?'２階　中2A〜C組・中1F組<br>３階　中1A〜E組・中2D〜F組':
+      '２階　中3A〜F組<br>３階　高1A〜I組・高2A〜D組<br>４階　高2E〜I組・高3A〜G組<br>５階　ＰＣルーム・高3H〜I組';
+    show(lead,door.label,'<p>'+note+'</p>',[
+      ['廊下に戻る',leave],...moves,['１階から外へ',freeWalk]
+    ],{back:leave});
+  }
+  function enterRoom(door){
+    // Reopening a tab or cancelling the introduction puts us outside the threshold.
+    hall.stop();hall.actor.x=door.x;hall.actor.y=103;hall.actor.dir=-Math.PI/2;
+    save();
+    if(door.link==='stairs'){staircase(door);return;}
+    if(door.link){detour(door.link);return;}
+    inside=H.study(door.label);
+    enter('study');
+    sound('tap');
+    if(S.nextStage(p)?.room===door.label)stageIntro();
+  }
+  function blackboard(){
+    const room=H.room(inside.label);
+    const notices=[
+      ['本日の目標　自分で考えて行動する。','※行動する前に、必ず先生の指示を待つこと。'],
+      ['ケータイを拾った人は職員室まで。','届けた人の携帯もついでに没収されました。'],
+      ['体育館のモップがけ当番、募集終了。','先着１クラス。うちのクラスは昨日申し込まれたらしい。'],
+      ['図書館で自習中。話しかけないでください。','追伸　この貼り紙を持ってくるのに、三人で来ました。'],
+      ['【服装検査】本日は抜き打ちです。','先週から書いてある。消すと当番が怒られる。'],
+      ['「自主・勤勉・着実」を漢字で十ページ。','一行目の「自主」で、全員の手が止まった。'],
+      ['食堂の大盛り券、残り一枚。','今これを見てるお前、もう遅い。'],
+      ['体育祭、アンカーを決めておくように。','多数決の結果、全員がアンカーになりました。'],
+      ['帰宅部の部員は、放課後ここに集合。','出席者　０人。顧問所見　たいへんよくできました。']
+    ];
+    const [line,reply]=room.tag==='選抜クラス'?['廊下を走るな。','ヨウスケ「そもそも走る予定がない」']:notices[(room.n+room.year-2)%notices.length];
+    const count=12-p.chalk;p.chalk=12;save();sound('tap');
+    show(room.label+'　／　日直の伝言',line,'<p>'+reply+'</p><p class="note">'+
+      (count?'黒板の溝からチョークを'+count+'本補給した。':'チョークはすでに12本。')+'</p>',
+      [['教室に戻る',leave,'primary']],{back:leave});
   }
   function walkMenu(){
     const actions=[];
@@ -737,6 +914,11 @@
   }
   function walkVisit(id){
     const next=S.nextStage(p);
+    if(id==='junior'||id==='senior'){
+      const year=id==='junior'?(p.year<3?p.year:1):(p.year>=3?p.year:3);
+      openHall(H.room(next?.room)?.wing===id?next.room:JohokuCampus.label(year,1));
+      return;
+    }
     if(id==='common'){
       const rows=[['図書館',()=>detour('library')],['保健室',infirmary],['バスケットコート',()=>detour('gym')],
         ['売店',()=>detour('counter')],['食堂',()=>detour('canteen')]];
@@ -748,13 +930,14 @@
     }
     if(id==='gate'){
       scene('帰宅部の集合場所','オカ「集合場所を正門にしたの、天才だな。解散と同時に活動開始だ」',
-        [['散策を続ける',leave],['校内図へ',campus],next?['本編へ',()=>stageIntro(),'primary']:['下校する',startReturn,'primary']]);return;
+        [['散策を続ける',leave],['校内図へ',campus],next?['目的地を示す',guide,'primary']:['下校する',startReturn,'primary']]);return;
     }
     if(id==='car'){
       const frozen=p.year===5&&!next;
+      subtitle='正門脇　／　駐車場';enter('gate');
       scene('白いパジェロ',frozen?'車の窓に「糖結中」の札が貼ってある。チャイムまで、あと少し。':
-        '窓を鏡代わりにして、第一ボタンを確認する。オカもその隣で、さっき食べた焼きそばの青のりを確認している。',
-        [['散策に戻る',leave],...(next?.kind==='sugar'?[['黒板を見に行く',()=>stageIntro(),'primary']]:[])]);
+        '窓に学ラン姿が一人だけ映った。第一ボタンを留めてみる。<br>オカ「そっちじゃない。先生が見てるの、靴下」',
+        [['散策に戻る',freeWalk],...(next?.kind==='sugar'?[['高2C組の前へ',guide,'primary']]:[])]);
       return;
     }
     const stops={
@@ -785,7 +968,8 @@
     senior:['高校棟の中庭','中３〜高３　／　木の下のベンチ'],
     canteen:['食堂','昼休み　／　あと４分'],
     counter:['売店','共通棟３階　／　Ｋ３１２'],
-    physics:['物理の授業','中１の夏　／　最後列の席'],
+    science:['理科の授業','中１の夏　／　鏡と光'],
+    physics:['物理の授業','高３の秋　／　高3I組の放課後'],
     english:['英語の授業','中１の夏　／　英仏海峡'],
     preparation:['垂れ幕作り','文実　／　夏の放課後']
   };
@@ -796,7 +980,7 @@
     ['plaza','管理棟からの前庭','赤い煉瓦の講堂と、四角い植え枡に並ぶ細い木。'],
     ['junior','中学棟の中庭','丸いガラスの向こうは満席。自販機の下に十円。'],
     ['senior','高校棟の中庭','「1989」の数字は、こっちの入口にもある。'],
-    ['physics','物理の授業','７列、７人。最後列からでも、足りない一文字が見える。'],
+    ['science','理科の授業','中１の夏。鏡を傾けると、一番後ろのオカの顔が見えた。'],
     ['english','英語の授業','先生のチョークは今日も英仏海峡を渡る。'],
     ['library','図書館','実力試験の前日。回転棚の裏に、一人ぶんの空席。'],
     ['computer','ＰＣルーム','奥行きのあるWindowsのデスクトップ機。１台だけ、画面が赤い。'],
@@ -812,8 +996,37 @@
     ['preparation','文実の夏','鞄を端に寄せ、ブルーシートの上で月を塗る。'],
     ['arch','城北祭の朝','塗り終えた月が玄関の上に。上板橋まで、片道で。'],
     ['hall','講堂','高１の秋。長机の向こうに、創立六十周年の文字。'],
-    ['clock','２月の丸時計','まだ雪の残る朝。今日は高校入試の日だ。']
+    ['clock','２月の丸時計','まだ雪の残る朝。今日は高校入試の日だ。'],
+    ['physics','物理の授業','高３の秋。数学Ⅲを使う特別授業。最後列からでも、足りない一文字が見える。'],
+    ['faculty','先生たち','帰宅部の記憶に残った、四人の先生。']
   ];
+  function facultyPage(){
+    const gold='#dfbb79',paper='#ffedc7',serif='"Hiragino Mincho ProN","Yu Mincho",serif';
+    const bg=ctx.createRadialGradient(480,250,10,480,300,572);
+    bg.addColorStop(0,'#423327');bg.addColorStop(.62,'#231f1a');bg.addColorStop(1,'#0f1013');
+    ctx.fillStyle=bg;ctx.fillRect(0,0,960,600);
+    ctx.strokeStyle='#806440';ctx.lineWidth=1.5;
+    for(const d of [14,20])ctx.strokeRect(d,d,960-d*2,600-d*2);
+    ctx.fillStyle=gold;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='bold 33px '+serif;ctx.fillText('先生たち',480,72);
+    for(const x of [70,590])ctx.fillRect(x,71,300,1);
+    const people=[
+      [faculty.recruit,'仮入部主任','「見学は自由だ」'],
+      [faculty.dojo,'怒号の顧問','「静かにしろおおお！」'],
+      [faculty.turf,'肉','「最後にもう一本」'],
+      [faculty.physics,'ハッタリ','「ここからは大学の話だ」']
+    ];
+    people.forEach(([face,name,quote],i)=>{
+      const x=56+i*218;
+      ctx.fillStyle='#100d0a';ctx.fillRect(x-5,126,224,270);
+      ctx.strokeStyle='#bd965d';ctx.strokeRect(x-3,128,212,258);
+      paintFace(ctx,face,x,131,206,252);
+      ctx.fillStyle=paper;ctx.font='bold 27px '+serif;ctx.fillText(name,x+103,437,205);
+      ctx.fillStyle=gold;ctx.font='17px '+serif;ctx.fillText(quote,x+103,478,209);
+    });
+    ctx.fillStyle='#95724a';ctx.fillRect(70,524,820,1);
+    ctx.fillStyle='#ceb68f';ctx.font='16px '+serif;ctx.fillText('城北学園　　帰宅部の卒業アルバム　　平成十年 〜 平成十六年',480,552);
+  }
   function openPhoto(index){
     if(view!=='album')trip=JohokuWalk.create();
     albumPage=(index+album.length)%album.length;
@@ -846,11 +1059,15 @@
     else albumIndex();
   }
   function detour(kind,atFlag=false){
-    if(kind==='hall'&&S.nextStage(p)?.kind==='festival'){stageIntro();return;}
+    if(kind==='hall'&&S.nextStage(p)?.kind==='festival'){
+      if(atVenue())stageIntro();else guide();
+      return;
+    }
     subtitle=sights[kind][1];
     enter(kind);
-    const exit=trip?['散策に戻る',freeWalk]:['校内図へ',campus];
-    const mission=atFlag?[['本編へ',()=>{freeWalk();stageIntro();},'primary']]:[];
+    const exit=p.place==='walk'?['散策に戻る',freeWalk]:
+      p.place==='corridor'?(inside?['教室に戻る',()=>enter('study')]:['廊下へ',leaveRoom]):['校内図へ',campus];
+    const mission=atFlag?[[venue[S.nextStage(p).kind]+'に入る',()=>{freeWalk();stageIntro();},'primary']]:[];
     const shop=place=>purchase(place,exit[1]);
     const vending=['自販機で飲む',()=>shop('vending')];
     const duel=['手合わせ',()=>sparring(kind),atFlag?'':'primary'];
@@ -996,6 +1213,9 @@
     const lesson=room?{kind:'classroom',name:'放課後の模擬戦',label:room,
       line:'巡回中の体育顧問と腕章の当番たちが来る。教室の黒板で補給して、右奥の扉で黒板消しを試そう。学年の本編は進まない。'}:S.nextStage(p);
     if(!lesson)return;
+    if(room||lesson.room){
+      if(view!=='study'||inside?.label!==(room||lesson.room))return;
+    }else if(!atVenue())return;
     if(lesson.kind==='festival'){
       subtitle=sights.preparation[1];enter('preparation');
       info('夏休み。校舎の下で、月を塗る。',
@@ -1004,6 +1224,20 @@
       return;
     }
     if(lesson.kind==='sugar'){sugar(0);return;}
+    if(lesson.kind==='physics'){
+      subtitle=sights.physics[1];enter('physics');
+      scene('ハッタリ先生',
+        '「今日はアインシュタインの話だ」　黒板には <strong>ENSTEIN</strong>。<br>ヨウスケが最初の <strong>I</strong> を足す。<strong>EINSTEIN</strong>。城北祭で俺も手こずった一文字だ。<br>'+
+        '「じゃあ、まず数学Ⅲの復習。λ は正の定数。微分すると？」'+
+        '<span class="integral" role="math" aria-label="e のマイナスラムダ t 乗を t で微分すると、マイナスラムダかける e のマイナスラムダ t 乗">'+
+        '<span>d(e<sup>−λt</sup>) / dt ＝ −λe<sup>−λt</sup></span></span>'+
+        '「次は積分だ。上限の T は固定する」'+
+        '<span class="integral" role="math" aria-label="ゼロから T まで、e のマイナスラムダ t 乗を t で積分すると、1 引く e のマイナスラムダ T 乗をラムダで割ったもの">'+
+        '<span class="sign">∫</span><span class="limits">T<br>0</span><span>e<sup>−λt</sup> dt ＝ (1 − e<sup>−λT</sup>) / λ</span></span>'+
+        '<span data-pupil></span>「T はチャイムまで。そこだけは延長しないでください」',
+        [['授業を終える',()=>{S.win(p,'physics');campus();},'primary']],'physics','高３　理系の特別授業');
+      return;
+    }
     const pool=lesson.kind==='pool';
     const pe=!!room||['soccer','turf','dojo'].includes(lesson.kind)||(lesson.kind==='classroom'&&p.year===1);
     const basic=pool?'床をタップして移動。点検の光から離れよう。「札・掲示板へ」で札を拾いに行く。':
@@ -1012,22 +1246,25 @@
       (lesson.kind==='turf'?' 弁護士を呼ぶには、計算ミスを見届けて威勢を半分まで削ろう。':'')+'</p>':'';
     show(lesson.label,lesson.name,'<p>'+lesson.line+'</p>'+alt+'<p class="note">'+basic+
       (p.ally?'<br>同行　'+p.ally+'　'+support[p.club]:'')+'</p>',[
-        [view==='walk'?'散策に戻る':'校内図へ',leave],
-        ...(room==='高2D組'?[['少林寺拳法部を見学',()=>detour('shorinji')]]:[]),
+        [room?'教室に戻る':lesson.room?'廊下に戻る':'散策に戻る',lesson.room?leaveRoom:leave],
         ['開始する',()=>startFight(lesson,room),'primary']
-      ],{back:leave,who:lesson.kind==='soccer'||lesson.kind==='turf'?'yosuke':pe?'teacher':'student'});
+      ],{style:'scene',back:lesson.room?leaveRoom:leave,lesson,
+        who:lesson.kind==='soccer'||lesson.room==='中3F組'?'yosuke':pe?'teacher':'student'});
   }
   function startFight(lesson,room){
     if(p.bag){retrieve();return;}
     stage=lesson;practice=room;
     S.begin(p,lesson.kind);checkpoint=JSON.stringify(p);save();
-    fight=JohokuCombat.create({kind:lesson.kind,year:p.year,label:lesson.label,profile:p,practice:!!room,onToast:tell,onSound:sound});
+    const roomTag=H.room(room||lesson.room)?.tag;
+    const chief=teacherFace(lesson);
+    fight=JohokuCombat.create({kind:lesson.kind,year:p.year,label:lesson.label,profile:p,practice:!!room,roomTag,
+      drawChief:(g,x,y,w,h)=>paintFace(g,chief,x,y,w,h),onToast:tell,onSound:sound});
     enter('fight');
   }
   function retryFight(){
     show('一時停止　／　再挑戦','戦闘の入口に戻る？',
       '<p>この戦闘で使った品と拾った戦利品を開始時に戻します。敗北回数は増えません。</p>',
-      [['続ける',leave,'primary'],['入口へ',()=>{p=JSON.parse(checkpoint);campus();}]],{back:leave});
+      [['続ける',leave,'primary'],['入口へ',()=>{p=JSON.parse(checkpoint);stage=fight=null;practice='';resume();}]],{back:leave});
   }
   function challenge(){
     if(!fight.isTeacher){tell('心理戦は体育教師の号令にだけ使える。');return;}
@@ -1053,10 +1290,10 @@
     const problem=p.lawUsed?'もう相談済み。六年間で一度だけだ。':!fight.isTeacher?'生徒や点検の札は対象外だ。':
       p.evidence.length<3?'まだ記録が足りない。':!fight.canLawyer?(stage.kind==='turf'?'肉が一度計算を間違え、威勢が半分以下になるまで待とう。':'体育教師の入場を待とう。'):'';
     if(!permitted){
-      show('進学クラスのヨウスケ　／　眼鏡の奥の切り札','弁護士を呼ぶ','<p>'+problem+'</p>'+evidenceText(),
+      show('選抜クラスのヨウスケ　／　眼鏡の奥の切り札','弁護士を呼ぶ','<p>'+problem+'</p>'+evidenceText(),
         [['戦闘に戻る',leave,'primary']],{who:'yosuke',back:leave});return;
     }
-    show('進学クラスのヨウスケ　／　残り１回','本当に弁護士を呼ぶ？',
+    show('選抜クラスのヨウスケ　／　残り１回','本当に弁護士を呼ぶ？',
       '<p>ヨウスケは眼鏡を押し上げた。「うちの親、弁護士なんだ。掲示と証言、それからこの指示書。今なら説明できる」</p>'+
       '<p>「'+(p.phone==='held'?'携帯は没収中？　大丈夫、職員室の電話を借りた。':'僕から電話するよ。')+'」</p>'+
       '<p><strong>６年間で一度だけ。</strong> この対決の指導命令を撤回させます。'+(practice?'模擬戦でも１回を使います。':'')+'</p>',[
@@ -1065,20 +1302,20 @@
   }
   function afterBattle(kind,year){
     if(kind==='classroom'&&year===1){
-      subtitle=sights.physics[1];enter('physics');
-      info('夏。13歳になった。',
-        '物理の「ハッタリ」先生が黒板に <strong>ENSTEIN　γ = 1 / √(1 − v²/c²)</strong> と書いた。<br>ヨウスケ「先生、最初の I がありません」<br>「よし、前に来て直してくれ」　ヨウスケが EINSTEIN と直すと、先生は本当に大学の授業を始めた。',()=>{
+      subtitle=sights.science[1];enter('science');
+      info('中１の夏。13歳になった。',
+        '理科の「ハッタリ」先生が鏡に光を当てた。<br>「鏡に垂直な線から角度を測る。ほら、<strong>入射角＝反射角</strong>だ」<br>オカ「正門のパジェロの窓に先生が映ったら、向こうからも俺が見えるんですか」<br>「今朝は第一ボタンまでよく見えたぞ」',()=>{
           subtitle=sights.english[1];enter('english');
           info('英語の「イギリス最高」先生、47歳',
-            '夏はひと月ほど英仏で暮らす。フランスの話が止まらない。<br>「先生、イギリスのどこが最高なんですか？」<br>「電車でパリに行ける」',campus,'passer','終礼へ');
-        },'yosuke','次の授業へ');
+            '黒板の I と We を指して「<strong>I am</strong>、<strong>We are</strong>」。夏はひと月ほど英仏で暮らす先生、もうパリの話をしている。<br>「先生、イギリスのどこが最高なんですか？」<br>「電車でパリに行ける」',campus,'passer','終礼へ');
+        },'physics','次の授業へ');
     }else if(kind==='classroom'&&year===3){
       info('ヨウスケが眼鏡を外した',
         '「うちの親、弁護士なんだ。こういうとき、残しておくといいって」<br>見学者名簿の裏に、全員参加の掲示と部員の証言を並べる。「あとは先生自身が書いた指示書だ。親に頼めるのは一度だけだからな」',
         campus,'yosuke','指示書を探す');
     }else if(kind==='soccer'){
       info('主語が、一つ足りない',
-        '英語の先生が「みんなで行こう」の「みんな」に線を引いた。<br>「君が誘いたいんだろ。だったら主語は <strong>I</strong> だ」<br>物理のノートの最初のページを、ヨウスケがそっと開いた。',campus,'yosuke','終礼へ');
+        '英語の先生が「みんなで行こう」の「みんな」に線を引いた。<br>「君が誘いたいんだろ。だったら主語は <strong>I</strong> だ」<br>ヨウスケが中１の英語のノートを開く。「We だと二文字。I なら、この欄に入るぞ」',campus,'yosuke','終礼へ');
     }else if(kind==='turf')graduation(0);
     else campus();
   }
@@ -1125,7 +1362,7 @@
       relay:'ゾノが腕章の裏を読んだ。「当番は卒業まで自動更新」　初めて本気で走った。向かった先は職員室。秋の当番表を一緒に作り直す。',
       turf:'ラグビー部の「笛をしまう先生」が主将に笛を渡す。ノーサイド。得点板に残った文字は「自主練」。残りたい生徒だけが、ボールを拾った。',
       classroom:y===1?'オカ「俺も見学者だったんだけど」　名簿を裏返し、二人で最初の下校時刻を書いた。帰宅部、部員２名。顧問不在。<br>「礼」の「れ」で49脚が鳴った。オカ「うち、陸上部より速くない？」':
-        y===3?'取り返した手紙は開けずに返した。進学クラスのヨウスケが、号令の中で数字の合わない箇所を見つける「検算」を教えてくれた。':
+        y===3?'取り返した手紙は開けずに返した。選抜クラスのヨウスケが、号令の中で数字の合わない箇所を見つける「検算」を教えてくれた。':
         '赤い「糖」の字だけが残った。化学部が呪われた角砂糖を運んでくる。'
     };
     const pre=how==='mind'?'「全員、自由に整列！　やっぱり整列は自由だ！　自由に……ええい、解散！」　自分の号令を自分で取り消した。<br>':
@@ -1139,15 +1376,16 @@
   function nurse(cost=0) {
     subtitle='共通棟２階';enter('nurse',true);
     info('髪の毛だけ、セーブされていない。',
-      '翌朝。鏡の中の<span data-pupil></span>は坊主だった。'+(cost?'お小遣いも'+cost+'円減った。':'')+'<br>体力とチョークは全回復。レベル、装備、同盟、証拠は残った。通学カバンと弁当は昨日の場所だ。',
+      '翌朝。鏡の中の<span data-pupil></span>は坊主だった。'+(cost?'お小遣いも'+cost+'円減った。':'')+'<br>体力とチョークは全回復。レベル、装備、同盟、証拠は残った。'+bagName()+'と弁当は昨日の場所だ。',
       retrieve,'hero','カバンを取りに行く');
   }
   function retrieve(){
     if(!p.bag){campus();return;}
     const b=p.bag,where=b.label||S.nextStage(p)?.label||'教室';
     stage={kind:b.kind,label:where};subtitle=where;enter('retrieve');
-    info('通学カバンを発見',where+'にいた仲間が見張っていた。「カバンも坊主にされるかと思った」<br>弁当 ×'+b.food+' を回収。もう一度挑戦できる。',()=>{
-      S.recover(p);campus();stageIntro(b.label);
+    info(bagName()+'を発見',where+'にいた仲間が見張っていた。「カバンも坊主にされるかと思った」<br>弁当 ×'+b.food+' を回収。もう一度挑戦できる。',()=>{
+      S.recover(p);campus();
+      if(b.label)goToRoom(b.label);else guide();
     },'student','受け取る');
   }
   function festival(step,outcome=''){
@@ -1163,7 +1401,7 @@
         '澪「そのシャツいいね。私の学校の制服も水色なんだ。……それで、さっき何を言いかけたの？」',
         '澪「その赤いセーター、遠くからすぐ分かった。私、<span data-pupil></span>と二人で回りたいな」<br><span data-pupil></span>「……主語、そっちから来た」'
       ];
-      scene('物理で消えた、あの一文字',
+      scene('英語のノートの、あの一文字',
         '「みんなで行こう」の「みんな」に線を引く。<strong>I、つまり俺。</strong><br>'+replies[favor],
         [['友達と録音を手伝う',()=>festival(3,'friends')],[favor===2?'澪の誘いに応じる':'二人で回ろうと誘う',()=>festival(2),'primary']],'visitor','城北祭　／　昼　　好感度 ＋'+favor);
     }else if(step===2){
@@ -1185,11 +1423,11 @@
     }
   }
   function sugar(step){
-    sceneStep=step;subtitle='進学クラス × 化学部';enter('sugar');
+    sceneStep=step;subtitle='選抜クラス × 化学部';enter('sugar');
     if(!step){
       scene('パジェロ、糖結注意',
-        '物理のノートを開いたヨウスケが笑った。「体育科が赤いチョークで書いた命令は、誤字まで現実になる」<br>黒板に、角砂糖１個ぶんのくぼみがある。どの字を守る？',
-        [['凍に直す',()=>info('ヨウスケ「直すなって！」','ノートには ENSTEIN とある。たった一文字で、意味が変わる。',()=>sugar(0),'yosuke','黒板に戻る')],
+        '中３の指示書を広げてヨウスケが笑った。「体育科が赤いチョークで書いた命令は、誤字まで現実になる」<br>黒板に、角砂糖１個ぶんのくぼみがある。どの字を守る？',
+        [['凍に直す',()=>info('ヨウスケ「直すなって！」','「漢字を十ページ」が「幹事を十ページ」になったとき、先生は宴会の席順を十ページも書いた。今度も誤字を守ろう。',()=>sugar(0),'yosuke','黒板に戻る')],
          ['「糖」に魔法の角砂糖をはめる',()=>sugar(1),'primary','candy']],'yosuke');
     }else{
       S.win(p,'sugar');save();
@@ -1211,7 +1449,7 @@
     }else if(step===2) {
       sound('chairs',1);
       info('卒業、おめでとう。',
-        '入学の日と同じ白いパジェロ。あのとき<span data-pupil></span>が一人だけ映った窓に、今は肩を組んだ仲間が映っている。<br>新任の体育教師が、記念撮影を手伝う後輩15人を見て笛を持ち上げた。',
+        '入学の日と同じ白いパジェロ。入射角も反射角も、あのときと同じ。<span data-pupil></span>が一人だけ映った窓に、今は肩を組んだ仲間が映っている。<br>新任の体育教師が、記念撮影を手伝う後輩15人を見て笛を持ち上げた。',
         ()=>graduation(3),'hero','最後の点呼');
     }else {
       info('新任「２人組を７組。」','「余った１人は笛を持ってくれ」<br><br><strong>ヨウスケ「……まずい。今度のは、算数ができる。」</strong>',
@@ -1244,6 +1482,7 @@
       if(cmd==='following'||cmd==='use')openPhoto(albumPage+1);
       return;
     }
+    if(cmd==='lens'&&!lens.hidden){fullScene=!fullScene;resize();paint();return;}
     if(cmd==='menu'){menu();return;}
     if(view==='road') {
       if(cmd==='map')routeMap();
@@ -1263,20 +1502,37 @@
         else startWalk(1);
       }
       if(cmd==='bag')inventory();
-    }else if(view==='walk'){
-      if(cmd==='map'||cmd==='road')campus();
-      if(cmd==='directions'||cmd==='auto')walkMenu();
-      if(cmd==='use')trip.near?walkVisit(trip.near.id):walkMenu();
-      if(cmd==='fast'||cmd==='stage'||cmd==='return'){if(S.nextStage(p))stageIntro();else startReturn();}
-    }else if(view==='campus'){
-      if(cmd==='auto'||cmd==='stroll')freeWalk();
+    }else if(view==='walk'||view==='campus'||view==='corridor'){
       if(cmd==='bag')inventory();
-      if(cmd==='map'||cmd==='practice')practiceMenu();
-      if(cmd==='places')facilities();
-      if(cmd==='club')teamMenu();
-      if(['library','hall','passage','judo','kendo','gym','computer'].includes(cmd))detour(cmd);
-      if(cmd==='return')startReturn();
-      if(cmd==='use'||cmd==='stage'){if(S.nextStage(p))stageIntro();else startReturn();}
+      else if(cmd==='club')teamMenu();
+      else if(cmd==='places')facilities();
+      else if(['library','hall','passage','judo','kendo','gym','computer'].includes(cmd))detour(cmd);
+      else if(cmd==='return')startReturn();
+      else if(cmd==='venue'&&atVenue())stageIntro();
+      else if(cmd==='guide'||cmd==='fast'){
+        if(!S.nextStage(p))startReturn();
+        else if(cmd==='fast'&&atVenue())stageIntro();
+        else guide();
+      }else if(view==='walk'){
+        if(cmd==='map'||cmd==='road')campus();
+        if(cmd==='directions'||cmd==='auto')walkMenu();
+        if(cmd==='use')trip.near?walkVisit(trip.near.id):walkMenu();
+      }else if(view==='corridor'){
+        if(cmd==='map')campus();
+        if(cmd==='road')freeWalk();
+        if(cmd==='auto'||cmd==='practice')practiceMenu();
+        if(cmd==='use'&&hall.near)hall.approach(hall.near.label,true);
+      }else{
+        if(cmd==='auto'||cmd==='stroll')hall?leaveRoom():freeWalk();
+        if(cmd==='map'||cmd==='practice')practiceMenu();
+        if(cmd==='use')S.nextStage(p)?guide():startReturn();
+      }
+    }else if(view==='study'){
+      if(cmd==='road')leaveRoom();
+      if(cmd==='bag')inventory();
+      if(cmd==='board'||cmd==='use')blackboard();
+      if(cmd==='practice'||cmd==='door')stageIntro(inside.label);
+      if((cmd==='shorinji'||cmd==='judo')&&inside.label==='高2D組')detour('shorinji');
     }else if(view==='fight'){
       if(['w1','w2','w3'].includes(cmd))p.weapon=Number(cmd[1]);
       if(cmd==='law')lawyer();
@@ -1369,7 +1625,7 @@
   });
   function fieldPoint(e){
     const r=field.getBoundingClientRect();
-    return {x:(e.clientX-r.left)*wide/r.width,y:(e.clientY-r.top)*high/r.height};
+    return {x:sceneLeft+(e.clientX-r.left)*wide/r.width,y:(e.clientY-r.top)*high/r.height};
   }
   byId('mapScale').addEventListener('click',event=>{
     if(!event.target.dataset.panel||view!=='campus'||sheet.open)return;
@@ -1383,8 +1639,8 @@
       selected=h.year;
       if(mapPanel==='site'){mapPanel='floors';resize();paint();}
     }
-    if(h.type==='class')stageIntro(h.label);
-    if(h.type==='stage')stageIntro();
+    if(h.type==='class')goToRoom(h.label);
+    if(h.type==='stage')guide();
     if(h.type==='shop')detour('counter');
     if(h.type==='nurse')infirmary();
     if(h.type==='walk')freeWalk();
@@ -1423,6 +1679,15 @@
     const {x,y}=fieldPoint(e);
     if(view==='album')albumHit(x,y);
     else if(view==='campus')campusHit(x,y);
+    else if(view==='corridor'){
+      const dest=JohokuHallArt.point(hall,wide,high,x,y);
+      if(dest.door)hall.approach(dest.door.label,true);
+      else hall.go(dest.x,dest.y);
+    }else if(view==='study'){
+      if(y<170&&x>716)inside.go(810,173,'exit');
+      else if(y<161&&x>265&&x<690)inside.go(475,173,'board');
+      else inside.go(x,y);
+    }
     else if(view==='walk'){
       const destination=JohokuWalkArt.point(trip,wide,high,x,y);
       if(!trip.go(destination))tell('校内の道か、建物の看板を選ぼう。');
@@ -1478,8 +1743,19 @@
     const {x,y}=input();
     if(view==='road')walking(dt,x,y);
     else if(view==='walk'){
-      const reached=trip.step(dt,{x,y,run:keys.has('ShiftLeft')||keys.has('ShiftRight')});
-      if(reached)walkVisit(reached);
+      const dest=trip.goal;
+      const reached=trip.step(dt,{...JohokuWalkArt.direction(x,y),run:!!dest?.room||!!dest?.guide||keys.has('ShiftLeft')||keys.has('ShiftRight')});
+      if(reached&&dest?.room)openHall(dest.room);
+      else if(reached&&!dest?.guide)walkVisit(reached);
+      if(reached||now>nextSave){save();nextSave=now+1;}
+    }else if(view==='corridor'){
+      const crossed=hall.step(dt,{x,y,run:keys.has('ShiftLeft')||keys.has('ShiftRight')});
+      if(crossed)enterRoom(crossed);
+      if(now>nextSave){save();nextSave=now+1;}
+    }else if(view==='study'){
+      const action=inside.step(dt,{x,y,run:keys.has('ShiftLeft')||keys.has('ShiftRight')});
+      if(action==='exit')leaveRoom();
+      else if(action==='board')blackboard();
     }
     else if(view==='fight'){
       if(x||y)waypoint=null;
@@ -1518,10 +1794,11 @@
       actor(bow?412:448,329,'hero',-.14,0,bow?'bow':'idle');
       actor(208,290,'yosuke',.4);
     }else if(view==='nurse'){
-      actor(442,309,'hero',1.45);actor(542,300,'passer',2.6,1);
+      actor(442,309,'hero',1.45);actor(542,300,'passer',2.6,0);
     }else if(view==='retrieve'){
       actor(416,302,'hero',.1);actor(536,304,'student',3,2);
-      ctx.drawImage(byId('bagImage'),453,276,48,47);
+      const side=bags.naturalHeight;
+      if(side)ctx.drawImage(bags,bagStyle()==='satchel'?side:0,0,side,side,456,274,43,43);
     }else if(view==='festival'){
       for(let i=0;i<8;i++)actor(120+i*102,232+Math.sin(i*3.6)*35,i%3?'visitor':'student',i%2?2.55:.25,i);
       actor(423,348,'hero',.18);actor(514,353,'visitor',3.06);
@@ -1548,7 +1825,8 @@
   }
   function paintSchool(kind){
     if(kind==='overview')JohokuWalkArt.overview.draw(ctx,trip,now,albumScale);
-    else if(['library','hall','gym','physics','english'].includes(kind))JohokuScenery.draw(ctx,kind,now,view==='album'||anniversary());
+    else if(kind==='faculty')facultyPage();
+    else if(['library','hall','gym','science','physics','english'].includes(kind))JohokuScenery.draw(ctx,kind,now,view==='album'||anniversary());
     else if(['junior','senior','counter','canteen'].includes(kind))JohokuGrounds.draw(ctx,kind,now);
     else if(kind==='computer')JohokuPC.draw(ctx,now,view!=='album'&&p.owned.includes('disk'));
     else if(['judo','kendo','shorinji','pool','turf'].includes(kind))JohokuRooms.draw(ctx,kind,{time:now,year:view==='album'?2:p.year});
@@ -1559,6 +1837,14 @@
     if(view==='title')JohokuTitle.draw(ctx,wide,high,now);
     else if(['road','north','sweets'].includes(view))JohokuTown.draw(ctx,wide,high,p,view,hero);
     else if(view==='walk')JohokuWalkArt.draw(ctx,wide,high,trip,p,now,walkObjective());
+    else if(view==='corridor')JohokuHallArt.draw(ctx,wide,high,hall,p,now,S.nextStage(p)?.room);
+    else if(view==='study'||view==='fight'||view==='result'){
+      const actor=view==='study'?inside.actor:fight.player;
+      sceneLeft=clamp(actor.x-wide/2,0,960-wide);
+      ctx.translate(-sceneLeft,0);
+      if(view==='study')JohokuHallArt.study(ctx,inside,p,now);
+      else fight.draw(ctx,sceneLeft,wide);
+    }
     else if(view==='campus'){
       ctx.translate(-mapLeft,0);
       JohokuCampus.draw(ctx,{year:p.year,selected,time:now,practiced:p.practiced,stage:S.nextStage(p)});
@@ -1570,7 +1856,6 @@
     else if(sights[view]&&view!=='field')paintSchool(view);
     else if(view==='festival'&&sceneStep===0)paintSchool('arch');
     else if(view==='arcade')arcade.draw(ctx);
-    else if(view==='fight'||view==='result')fight.draw(ctx);
     else drawScene();
     ctx.restore();
   }
@@ -1582,9 +1867,6 @@
     if(now-lastHud>.09||(view==='fight'&&shownChalk!==p.chalk)){hud();lastHud=now;}
     paint();requestAnimationFrame(loop);
   }
-  const bagSprite=new Image();bagSprite.id='bagImage';bagSprite.hidden=true;
-  bagSprite.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(icon('bag'));
-  document.body.append(bagSprite);
   byId('coin').innerHTML=icon('coin');
   window.addEventListener('resize',()=>{
     if(finger!==null||fireFinger!==null)stopInput();
