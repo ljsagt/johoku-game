@@ -5,10 +5,10 @@ const { runInNewContext } = require('node:vm');
 const { join } = require('node:path');
 
 const source = readFileSync(join(__dirname, '../combat.js'), 'utf8');
-function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomTag = '', seniorYear) {
+function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomTag = '', seniorYear, armed = false, space, roomYear) {
   // Capture only what the renderer and the main game receive.
   const notices = [], actors = [], labels = [], sounds = [], numbers = [], rings = [];
-  let room, origin, rotation, lane;
+  let room, origin, rotation, lane, heroBar;
   const host = {
     JohokuRooms: { draw(ctx, scene, options) { room = { scene, ...options }; } },
     JohokuPeople: { draw(ctx, x, y, options) { actors.push({x, y, ...options}); } }
@@ -19,7 +19,7 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomT
     equipped: '', owned: [], ability: [0,0,0], money: 100, club: '', ...items
   };
   const label = seniorYear ? (seniorYear>3?'高'+(seniorYear-3):'中'+seniorYear)+(roomTag==='高入生'?'G組':'A組') : '中1A組';
-  const game = host.JohokuCombat.create({kind, year, label, profile, practice, roomTag, seniorYear,
+  const game = host.JohokuCombat.create({kind, year, label, profile, practice, roomTag, roomYear, seniorYear, armed, space,
     drawChief: () => labels.push('顧問の肖像'),
     onToast: text => notices.push(text), onSound: key => sounds.push(key) });
   const canvas = new Proxy({
@@ -31,6 +31,7 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomT
     translate(x, y) { origin = {x, y}; },
     rotate(dir) { rotation = dir; },
     fillRect(x, y, width, height) {
+      if (width===50 && height===4 && this.fillStyle==='#39312d') heroBar=x+25;
       if (x === 0 && y === -44 && height === 88) lane = {...origin, dir: rotation, width};
     },
     ellipse(x, y, rx, ry) { if (rx > 34 && ry < 18) rings.push({x, y}); },
@@ -38,9 +39,9 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomT
   }, {get: (target, key) => target[key] ?? (() => {})});
   function view() {
     actors.length = labels.length = numbers.length = rings.length = 0;
-    lane = null;
+    lane = heroBar = null;
     game.draw(canvas);
-    return { room, actors, labels, lane, numbers, rings };
+    return { room, actors, labels, lane, numbers, rings, heroBar };
   }
   function run(seconds, input = {}) {
     for (let frame = 0; frame < Math.round(30 * seconds); frame++) game.step(1 / 30, input);
@@ -87,8 +88,9 @@ test('a higher ordinary class or high school entry group immediately confronts v
       assert.equal(f.game.canLawyer,false);
       assert.ok(!f.view().actors.some(a=>a.kind==='teacher'));
       assert.ok(!f.view().labels.includes('顧問の肖像'));
-      for(const action of ['object','miss','lawyer','board','use','door']) assert.equal(f.game.act(action),false,action);
-      assert.doesNotMatch(f.game.hint,/黒板|扉/);
+      for(const action of ['object','miss','lawyer','board']) assert.equal(f.game.act(action),false,action);
+      assert.doesNotMatch(f.game.hint,/補給/);
+      assert.equal(f.game.act('door'),true,'the eraser can catch an older student, too');
     }
   }
 });
@@ -115,7 +117,7 @@ test('a senior rematch cannot be farmed for free chalk, healing, lunches, money 
     f.run(.1,{fire:true});
     const frame=f.view();
     retired ||= frame.actors.some(a=>a.pose==='bow');
-    assert.ok(!frame.labels.some(l=>l.includes('補給')||l.includes('黒板消し')||l.includes('弁当')||l.includes('円')||l.includes('チョーク×')));
+    assert.ok(!frame.labels.some(l=>l.includes('補給')||l.includes('弁当')||l.includes('円')||l.includes('チョーク×')));
   }
   assert.ok(retired);
   assert.equal(f.game.status,'won');
@@ -287,20 +289,22 @@ test('a new floor tap dodges immediately even on the way to the board', () => {
   assert.equal(profile.chalk,2,'the cancelled refill cannot teleport chalk into the bag');
 });
 
-test('each weapon spends its own ammunition and empty chalk never blocks the eraser', () => {
+test('chalk is the only ammunition and the retired ranged slot always falls back to fists', () => {
   const { game, profile, run } = fight();
   assert.equal(game.act('fire'), true);
   assert.equal(profile.chalk, 11);
   run(1);
   profile.weapon = 2;
   assert.equal(game.act('fire'), true);
-  assert.equal(profile.chalk, 8);
+  assert.equal(profile.weapon, 0);
+  assert.equal(profile.chalk, 11);
   run(1);
-  profile.chalk = 2;
+  profile.weapon = 1;
+  profile.chalk = 0;
   assert.equal(game.act('fire'), false);
   profile.weapon = 3;
   assert.equal(game.act('fire'), true);
-  assert.equal(profile.chalk, 2);
+  assert.equal(profile.chalk, 0);
 });
 
 test('the four melee choices have distinct names, tips and locked combat settings', () => {
@@ -345,11 +349,79 @@ test('melee attacks approach, strike and recover without spending chalk or throw
   assert.ok(power.bag > power.ruler && power.ruler > power.fists);
 });
 
+test('fists hit once on extension and alternate even when the button stays down', () => {
+  const {game,view,sounds}=fight('judoMatch',1,{weapon:0});
+  Object.assign(game.player,{x:480,y:302});
+  const hero=()=>view().actors.find(a=>a.kind==='hero');
+  const strikes=[];
+  for(let i=0;i<60;i++){
+    game.step(1/60,{fire:true});
+    if(i===1){
+      assert.equal(hero().pose,'attack','start winding up on the first input');
+      assert.equal(view().numbers.length,0,'no damage while still bringing the fist forward');
+    }
+    if(sounds.length>strikes.length) {
+      const {swing,punchSide}=hero();
+      assert.equal(sounds.at(-1),'hit');
+      assert.ok(swing>=.31&&swing<=.5,'impact belongs to the fully extended pose');
+      assert.equal(view().numbers.at(-1).text,'−10');
+      if(strikes.length) {
+        assert.equal(punchSide,-strikes.at(-1).punchSide);
+        assert.ok(Math.abs((i-strikes.at(-1).i)/60-.26)<=1/60,'keep the speed of the old jab');
+      }
+      strikes.push({i,punchSide});
+    }
+  }
+  assert.equal(strikes.length,4);
+});
+
+test('both Shorinji counters draw the punching hand just as damage lands', () => {
+  const {game,profile,view}=fight('shorinjiMatch',2);
+  const sides=[];
+  for(let i=0;i<200 && sides.length<2;i++) {
+    const hp=profile.hp;
+    game.step(1/60);
+    if(hp===profile.hp)continue;
+    const foe=()=>view().actors.find(a=>a.kind==='enemy');
+    const {swing,punchSide}=foe();
+    assert.ok(swing>=.31&&swing<=.5);
+    sides.push(punchSide);
+    game.step(.12);
+    assert.ok(foe().swing>swing,'recover the extended arm rather than freezing it');
+  }
+  assert.equal(sides.length,2);
+  assert.equal(sides[0],-sides[1]);
+});
+
+test('a short tap finishes its punch and the target braces before recoiling',()=>{
+  const {game,view,sounds}=fight('classroom',1,{weapon:0});
+  const target=()=>view().actors.find(a=>a.kind==='enemy'&&a.variant===0);
+  Object.assign(game.player,{x:255,y:368});
+  game.step(.01,{fire:true});
+  game.step(.05);
+  assert.ok(target().brace>.8);
+  assert.ok(Math.abs(view().heroBar-game.player.x)>30,'leave the raised fist visible above the hero');
+  assert.equal(target().recoil,0);
+  game.step(.07);
+  assert.ok(target().recoil>0);
+  game.step(.4);
+  assert.equal(target().recoil,0);
+  assert.equal(view().heroBar,game.player.x,'restore the normal bar after combat contact');
+  assert.deepEqual(sounds,['hit']);
+});
+
+test('the shared walking actor does not carry a previous hit into a new encounter',()=>{
+  const actor={x:480,y:450,dir:0,phase:0,flinch:8.05};
+  const {view}=fight('classroom',1,{weapon:0},false,'',undefined,false,{actor});
+  assert.equal(view().actors.find(a=>a.kind==='hero').recoil,0);
+});
+
 test('reach, point attacks, broad sweeps and the all-round eraser differ in a crowd', () => {
   function strike(melee, x, y) {
     const f = fight('classroom', 2, {weapon:melee==='fists' ? 0 : 3, melee});
     Object.assign(f.game.player, {x,y});
     f.game.step(.01, {fire:true});
+    if(melee==='fists')f.game.step(.075);
     return f.view().numbers.length;
   }
   // The two left students begin at (121,395) and (255,278).
@@ -365,12 +437,12 @@ test('reach, point attacks, broad sweeps and the all-round eraser differ in a cr
 });
 
 test('an empty ranged attack switches to fists without dragging the shooter across the room', () => {
-  for (const [weapon,chalk] of [[1,0],[2,2]]) {
-    const f = distantShot({weapon,chalk});
+  {
+    const f = distantShot({weapon:1,chalk:0});
     f.game.act('fire');
     f.run(.4, {fire:true});
     assert.equal(f.profile.weapon, 0);
-    assert.equal(f.profile.chalk, chalk);
+    assert.equal(f.profile.chalk, 0);
     assert.equal(f.game.player.x, 816);
     f.run(1/30);
     f.run(.25, {fire:true});
@@ -488,21 +560,70 @@ test('badness shortens the PE teacher recovery only, keeping every dodge warning
   assert.deepEqual(timing('classroom',3,0),timing('classroom',3,100),'student leader');
 });
 
-test('a teacher triggers the door trap on initial entry and on a later visit', () => {
+test('a teacher physically entering the marked area can trip the eraser once', () => {
   const { game, view, notices, run } = fight();
   assert.equal(game.act('door'), true);
   run(2.4);
   assert.ok(view().room.armed, 'the opening leaves enough time to reach the door');
   assert.equal(game.canLawyer, false);
-  run(5);
+  run(1);
+  assert.ok(view().labels.some(text=>text.includes('扉から')), 'the entry point is visible while still avoidable');
+  run(4);
   assert.equal(view().room.armed, false);
   assert.ok(notices.some(text => text.includes('沈黙')));
   assert.equal(game.canLawyer, true);
-  const late = fight();
-  late.run(8);
-  late.game.act('door');
-  late.run(6);
-  assert.ok(late.notices.some(text => text.includes('沈黙')));
+  assert.equal(game.armed,false);
+  assert.ok(game.doorWait>0);
+  assert.equal(game.act('door'),false);
+});
+
+test('an eraser left by the entrance cannot summon a teacher or teleport a distant leader', () => {
+  const f = fight('classroom',3,{},false,'選抜クラス',undefined,true);
+  assert.equal(f.game.armed,true,'a setup made in the room survives the beginning of combat');
+  f.run(3.2);
+  assert.ok(f.view().labels.some(text=>text.includes('黒板前')));
+  f.run(4.8);
+  assert.ok(f.game.armed,'a rival arriving at the board does not trip the door');
+  assert.ok(!f.view().actors.some(a=>a.kind==='teacher'));
+  assert.ok(!f.sounds.includes('door'));
+  const late = fight('classroom',1,{hp:350,maxHp:350});
+  late.run(10);
+  Object.assign(late.game.player,{x:808,y:178});
+  assert.ok(late.game.act('door'));
+  Object.assign(late.game.player,{x:184,y:472});
+  late.run(3);
+  assert.ok(late.game.armed,'a set trap is never a timed summons');
+  assert.equal(late.view().actors.filter(a=>a.kind==='teacher').length,1);
+  assert.ok(late.view().actors.find(a=>a.kind==='teacher').x<600,'the teacher stays in pursuit');
+});
+
+test('any live student approaching the door trips it even before the main rival arrives', () => {
+  for (const seniorYear of [undefined,5]) {
+    const f = fight('classroom',1,{},false,'普通教室',seniorYear);
+    Object.assign(f.game.player,{x:876,y:166});
+    assert.ok(f.game.act(seniorYear ? 'use' : 'door'));
+    assert.ok(f.game.armed);
+    for (let i=0;i<120 && f.game.armed;i++) f.run(1/30);
+    assert.ok(!f.game.armed);
+    assert.equal(f.sounds.filter(s=>s==='door').length,1);
+    const {actors,labels}=f.view();
+    assert.ok(actors.some(a=>a.kind==='enemy' && Math.hypot(a.x-808,a.y-190)<90));
+    assert.ok(!actors.some(a=>a.kind==='teacher'));
+    assert.ok(labels.includes('沈黙'));
+    assert.equal(labels.filter(l=>/^−\d+$/.test(l)).length,1);
+    f.run(3);
+    assert.equal(f.sounds.filter(s=>s==='door').length,1,'other students must not cause a second drop');
+    assert.ok(f.game.doorWait>0);
+    assert.equal(f.game.act('door'),false);
+  }
+});
+
+test('preparing a trap cannot bypass confiscation, nor does it place one outside a classroom', () => {
+  for (const [kind,weapons] of [['classroom',[]],['dojo',['wipe']],['pool',['wipe']]]) {
+    const f=fight(kind,1,{weapons},false,'',undefined,true);
+    assert.equal(f.game.armed,false);
+    assert.equal(f.game.act('door'),false);
+  }
 });
 
 test('the legal option only withdraws orders from a teacher in play', () => {
@@ -623,14 +744,18 @@ test('the door ambush keeps its landing clear of the student who set it', () => 
 
 test('loadout changes are visible in damage numbers, bounce count and the reach of a sweep', () => {
   function volley(equipped) {
-    const f = fight('relay', 4, {equipped, weapon: 2});
+    const f = fight('relay', 4, {equipped, weapon: 1});
     f.run(8.5);
     f.game.act('fire');
-    return f.view().labels.filter(label => ['−32', '−40'].includes(label));
+    assert.equal(f.profile.chalk,11,'an entire volley uses a single piece of chalk');
+    return f.view().labels.filter(label => ['−18', '−23'].includes(label));
   }
-  assert.deepEqual(volley(''), Array(3).fill('−32'));
-  assert.deepEqual(volley('answer'), Array(5).fill('−32'));
-  assert.deepEqual(volley('stamp'), Array(3).fill('−40'));
+  assert.deepEqual(volley(''), ['−18']);
+  assert.deepEqual(volley('answer'), Array(3).fill('−18'));
+  assert.deepEqual(volley('stamp'), ['−23']);
+  const duel=fight('judoMatch',4,{equipped:'answer',weapon:1});
+  duel.game.act('fire');
+  assert.deepEqual(duel.view().labels.filter(n=>n==='−18'),['−18'],'bounces cannot strike one opponent twice');
   for (const equipped of ['', 'ruler']) {
     const f = fight('classroom', 1, {equipped, weapon: 3});
     f.run(2.25);
@@ -699,8 +824,9 @@ test('every story battle can be won even after expending the first twelve pieces
 });
 
 function clearSquad(practice = false) {
-  const f = fight('classroom', 3, {weapon:2}, practice);
-  f.run(.8, {fire:true});
+  const f = fight('classroom',3,{weapon:1,equipped:'answer',ability:[0,3,0],chalk:9},practice);
+  f.run(1.35); // Wait until all three students are within bounce range.
+  f.run(1, {fire:true});
   const drops = f.view().actors.filter(a => a.pose === 'bow').sort((a,b) => a.variant - b.variant);
   assert.equal(drops.length, 3);
   f.run(.7);
@@ -865,12 +991,12 @@ test('three valid objections settle every teacher battle without a shot or a cle
   }
 });
 
-test('a visiting teacher in a student chapter and the pool inspector cannot be challenged', () => {
+test('an eraser cannot summon a teacher in a student chapter, and the pool inspector cannot be challenged', () => {
   for (const [kind, year] of [['classroom',3],['classroom',5],['relay',4],['pool',2]]) {
     const {game, run, view} = fight(kind, year);
     if (kind === 'classroom') game.act('door');
     run(6.3);
-    if (kind !== 'relay') assert.ok(view().actors.some(a => a.kind === 'teacher'));
+    assert.equal(view().actors.some(a => a.kind === 'teacher'),kind==='pool');
     assert.equal(game.isTeacher, false);
     assert.equal(game.canObject, false);
     assert.equal(game.act('object'), false);
@@ -1039,6 +1165,54 @@ for (const [kind, year] of [['relay',4],['turf',6]]) {
   }
 }
 
+test('the track starters and both waves enter on dirt, clear of the projected high school roof', () => {
+  const scene={};
+  for(const file of ['campus','walk','walk-art','buildings'])
+    runInNewContext(readFileSync(join(__dirname,'../'+file+'.js'),'utf8'),scene);
+  const pitch=scene.JohokuWalkArt.pitch;
+  const {ground,buildings:{senior}}=scene.JohokuCampus.site;
+  const west=pitch.locate(senior), east=pitch.locate({x:senior.x+senior.w,y:senior.y});
+  const height=scene.JohokuBuildings.heights.senior;
+  function onDirt(foe) {
+    const pt={};
+    assert.ok(pitch.sync(pt,foe) && pt.x>ground.x && pt.x<ground.x+ground.w &&
+      pt.y>ground.y && pt.y<ground.y+ground.h, 'the pupil must be inside the actual ground');
+    // Walkability alone misses the roof. Check the lower right corner of the tap area.
+    const edge=foe.x+34-west.x;
+    const roof=west.y-height+edge*(east.y-west.y)/(east.x-west.x);
+    assert.ok(edge<0 || foe.y+16<roof,'the school roof obscures rival '+foe.variant);
+  }
+  for(const [kind,year] of [['relay',4],['turf',6]]) {
+    const match=()=>fight(kind,year,{hp:3000,maxHp:3000},false,'',undefined,false,
+      {outdoor:true,actor:pitch.locate({x:291,y:154,dir:0,phase:0})});
+    const f=match(), starters=f.view().actors.filter(a=>a.kind==='enemy');
+    assert.equal(starters.length,4);
+    for(const a of starters) {
+      onDirt(a);
+      const d=Math.hypot(a.x-f.game.player.x,a.y-f.game.player.y);
+      assert.ok(d>180,'no free melee hits at the opening');
+      assert.equal(d>360,a.variant>=2,'the two outside runners start beyond ordinary chalk range');
+      for(const b of starters) if(a!==b)
+        assert.ok(Math.abs(a.x-b.x)>68 || Math.abs(a.y-b.y)>92,'independent tap areas');
+    }
+    const blocked=match();
+    for(const [variant,delay] of [[4,13.5],[5,5]]) {
+      f.run(delay);
+      const arrival=battle=>battle.view().actors.find(a=>a.kind==='enemy'&&a.variant===variant);
+      const first=arrival(f);
+      onDirt(first);
+      // Occupy the usual entry point just before this wave comes in.
+      blocked.run(delay-.1);
+      const player=blocked.game.player;
+      Object.assign(player,{x:first.x,y:first.y});
+      blocked.run(.1);
+      const other=arrival(blocked);
+      onDirt(other);
+      assert.ok(Math.hypot(player.x-other.x,player.y-other.y)>120,'never spawn inside the player');
+    }
+  }
+});
+
 test('only late relay and rugby battles get staggered reinforcements with time to react', () => {
   for (const [kind,year,practice] of [['relay',4],['turf',6],['classroom',5],['soccer',3],['turf',6,true]]) {
     const f = fight(kind,year,{hp:500,maxHp:500},practice);
@@ -1062,5 +1236,36 @@ test('only late relay and rugby battles get staggered reinforcements with time t
         prev = at;
       }
     } else assert.equal(arrivals.size,0);
+  }
+});
+
+test('opponents keep their own grade in senior rooms, practice, club matches and field battles', () => {
+  for(const [kind,year,expected,practice,senior,roomYear] of [
+    ['classroom',1,6,false,6], ['classroom',5,2,true,undefined,2],
+    ['classroom',3,3], ['judoMatch',1,2], ['kendoMatch',3,4], ['shorinjiMatch',6,6],
+    ['relay',4,4], ['turf',6,6]
+  ]) {
+    const f=fight(kind,year,{},practice,'普通教室',senior,false,undefined,roomYear);
+    const {actors}=f.view();
+    assert.equal(actors.find(a=>a.kind==='hero').year,year);
+    const foes=actors.filter(a=>a.kind==='enemy');
+    assert.ok(foes.length && foes.every(a=>a.year===expected),kind);
+    if(kind==='turf'){
+      f.run(6.1);
+      assert.equal(f.view().actors.find(a=>a.kind==='teacher').year,undefined);
+    }
+  }
+});
+
+test('age affects appearance only, keeping the full field touch target and foot position', () => {
+  for (const year of [1,6]) {
+    const space={actor:{x:480,y:332},outdoor:true};
+    const f=fight('turf',year,{},false,'',undefined,false,space);
+    const a=f.view().actors.find(a=>a.kind==='enemy' && a.variant===0);
+    assert.deepEqual([a.x,a.y,a.year],[255,278,year]);
+    assert.equal(f.game.isEnemy(a.x,a.y-76),true);
+    assert.equal(f.game.isEnemy(a.x,a.y-77),false);
+    assert.equal(f.game.isEnemy(a.x,a.y+16),true);
+    assert.equal(f.game.isEnemy(a.x,a.y+17),false);
   }
 });

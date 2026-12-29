@@ -15,11 +15,11 @@
       {kind:'dojo',name:'怒号の顧問と静座対決',label:'武道館・柔道場',line:'「静かにしろおおお！」 声が壁を一周して戻り、二度叱られた。床の輪を避けて、居残り命令を止めろ。',drop:'slipper'}
     ],
     [
-      {kind:'classroom',name:'手紙を開かずに返す',label:'中3F組　選抜クラス',room:'中3F組',line:'中３の春。ヨウスケの机に模試の答案とデートの誘い文句が山積みだ。「みんなで行こう」ばかり。代筆屋の回覧を止めて手紙を取り返せ。',drop:'answer'},
-      {kind:'soccer',name:'十頁大将の漢字地獄',label:'校庭・サッカー部',line:'体育教師「一字間違えたら同じ字を十ページ！ 整列！ 右向け右！」 サッカー部顧問の号令は絶対だ。ヨウスケ「先生、命令書の『漢字』が『幹事』なんですが」',drop:'ruler'}
+      {kind:'classroom',name:'手紙を開かずに返す',label:'中3F組　選抜クラス',room:'中3F組',line:'中３の春。選抜クラスの眼鏡の同級生、ヨウスケの机に模試の答案とデートの誘い文句が山積みだ。「みんなで行こう」ばかり。代筆屋の回覧を止めて手紙を取り返せ。',drop:'answer'},
+      {kind:'soccer',name:'十頁大将の漢字地獄',label:'校庭・サッカー部',line:'体育教師「一字間違えたら同じ字を十ページ！ 整列！ 右向け右！」 サッカー部顧問の号令は絶対だ。俺「先生、命令書の『漢字』が『幹事』なんですが」',drop:'ruler'}
     ],
     [
-      {kind:'relay',name:'全員アンカーの体育祭',label:'校庭・クラブ対抗リレー',line:'高入生３クラスが加わり９クラスに。ゾノ「自主練なのに出欠とるの？」\n教室の手書きのスポーツ大会掲示には「６人×２組」。誰かが赤字で「計10名」と足した。ヨウスケ「２人どこ行った？」\nそのゾノが４部を率いて走ってくる。赤い帯が出たら横に避けよう。',drop:'stamp'},
+      {kind:'relay',name:'全員アンカーの体育祭',label:'校庭・クラブ対抗リレー',line:'高入生３クラスが加わり９クラスに。高校から入った同級生のゾノ「自主練なのに出欠とるの？」\n教室の手書きのスポーツ大会掲示には「６人×２組」。誰かが赤字で「計10名」と足した。ヨウスケ「２人どこ行った？」\nそのゾノが４部を率いて走ってくる。赤い帯が出たら横に避けよう。',drop:'stamp'},
       {kind:'festival',name:'自動改札の中に、友達がいる',label:'一度きりの城北祭',line:'男子校に他校からお客さんが来る日。今日は武器をしまって、少しだけ遠回りしよう。'}
     ],
     [
@@ -28,17 +28,64 @@
     ],
     [
       {kind:'physics',name:'ハッタリ先生の特別授業',label:'高3I組　選抜クラス',room:'高3I組',line:'高校棟５階。中１のときに鏡を持ってきた先生が、放課後に特別授業を開く。'},
-      {kind:'turf',name:'肉の無限点呼',label:'土のグラウンド',line:'得点板の「自主練は全員参加」に、ラグビー部顧問の体育教師が書き足した。「卒業生も含む」\n肉「17＋6は21だ！」\nヨウスケが高１のスポーツ大会のメモを開く。「また２人だ。先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
+      {kind:'turf',name:'肉の無限点呼',label:'土のグラウンド',line:'得点板の「自主練は全員参加」に、ラグビー部顧問の体育教師が書き足した。「卒業生も含む」\n肉「17＋6は21だ！」\n高１のスポーツ大会でも消えた２人。俺は点呼表を広げ、二人の名前を読み上げた。「先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
     ]
   ];
+  // Each year has a walk with a choice of witnesses, followed by a playable
+  // scene. The player's own route is recorded on the back of the original form.
+  const inquiries=[
+    {name:'部活見学の落とし穴',line:'小川「おい、俺たち、明日は三つの部で同時にレギュラーだ」　見学者名簿にカーボン紙が挟まっていた。どこまで写ったか、二人で確かめに行く。',stops:[
+      {id:'field',title:'ラグビー部の控え',line:'主将が洗濯ばさみを外した。俺の背番号、住所の番地だ。主将「うち、背中に『丁目』が入るのは初めてだよ」',keepsake:'番地の背番号'},
+      {id:'budo',title:'道着の刺繍',line:'柔道部の先輩が道着を広げた。「この『同上』って一年、どいつだ」　小川の住所欄まで、きれいに写っていた。',keepsake:'同上の名札'},
+      {id:'common',title:'放送室のマイク',line:'「迷子のお知らせです。帰宅部の新入部員は……」　放送部の先輩の手に俺の字。小川「俺たちもう帰宅部も退部してるぞ」',keepsake:'迷子の原稿'}
+    ]},
+    {name:'鳴ったのは一台だけ',line:'震えた携帯は一台。補習の名簿には学年全員。放送部に届いた録音と、鳴った時刻が合わない。委員長が本当のことを言えるよう、現場を二つ回ろう。',stops:[
+      {id:'clock',title:'丸時計の時報',line:'小川が秒針をじっと見ていた。「この時計、三分進んでるぞ。三分早く帰れる！」　遅刻の言い訳に使ったのも、こいつだ。',keepsake:'３分進んだ時刻表'},
+      {id:'passage',title:'吹き抜けの反響',line:'丸柱の間で一度だけ、手をたたいた。返事は三度。委員長「携帯が何台も鳴ったように聞こえたの、これか」',keepsake:'三重のこだま'},
+      {id:'office',title:'忘れ物の箱',line:'電話機の箱に「犯人の名乗り出を待つ」とある。委員長が裏を見せた。「昨日から三回、名前を書いてるんだけど」',keepsake:'名乗り出た控え'}
+    ]},
+    {name:'差出人のいない下書き',line:'選抜クラスの同級生、ヨウスケが封をしていない手紙を差し出した。宛名は「みんな」。本人に返すには、代筆屋の配達先を二つ調べる必要がある。',stops:[
+      {id:'junior',title:'中学棟の下駄箱',line:'小川の上履きから十五通。「全部お前宛てか？」　「全部、俺が出したやつ」　宛先に自分の組を書いたらしい。',keepsake:'片方の上履き'},
+      {id:'tennis',title:'コートの金網',line:'ボールに「今度、二人で」。打ち返したら返事になるらしい。俺は拾っただけなのに、もう三回デートしたことになった。',keepsake:'返事のボール'},
+      {id:'hall',title:'講堂の座席番号',line:'肘掛けの下に「みんなで座ろう」。ヨウスケ「一人掛けだ」　ノートに初めて、数学以外のバツがついた。',keepsake:'一人分の半券'}
+    ]},
+    {name:'城北祭、片道きっぷ',line:'高校から来た同級生のゾノが「帰宅部なら駅を作れ」と図面を置いた。吹き抜けで門を塗る前に、校内の二か所で材料を集めよう。',stops:[
+      {id:'common',title:'売店の空き箱',line:'校章入りシャツの箱。小川がすっぽり入った。「これ、改札にしようぜ。俺、明日までここにいるわ」',keepsake:'自動改札の外箱'},
+      {id:'south',title:'南門の方向幕',line:'鉄道研究部が巻物を寄こした。行き先は全部「上板橋」。ゾノ「逆にどこから乗ってるんだ、これ」',keepsake:'上板橋ゆきの幕'},
+      {id:'archery',title:'的紙の月',line:'弓道部の古い的紙を裏返した。絵の具をのせれば満月だ。「穴は？」　「クレーターだ」　予算、ゼロ円。',keepsake:'穴だらけの満月'}
+    ]},
+    {name:'「糖」を守る会',line:'肉の赤チョークは書いた命令を現実にする。今回の誤字は「糖結注意」。黒板の一字を魔法に変えるため、化学部が残した手掛かりを二つ探す。',stops:[
+      {id:'car',title:'駐車場の予告状',line:'白い四駆の窓に赤い文字が逆さに映る。小川「俺、今なら入射角の問題だけ満点取れる」　消したはずの文字がまだ光っている。',keepsake:'反射した赤い文字'},
+      {id:'senior',title:'化学部の天秤',line:'天秤の左に魔法の角砂糖。右に先生の口約束。部長「重りにならないんだよ」　プリントに書いてもらうと、ようやく釣り合った。',keepsake:'重さのある約束'},
+      {id:'west',title:'西門の巡回簿',line:'「徒歩での巡回は禁止。理由、疲れるから」。小川が巡回簿を閉じた。「今のうちにコピー取っとけ。絶対に明日変わる」',keepsake:'巡回簿の写し'}
+    ]},
+    {name:'最後の二人を探せ',line:'高１のアンカー表と今日の点呼表。同じ二人の名前が、また消えている。卒業してからも走らされる前に、後輩が待つ二か所を回ろう。',stops:[
+      {id:'field',title:'控えのゼッケン',line:'ベンチの下から二枚。ラグビー部の主将「こいつら毎日ボールを拾ってたよ。試合に出なきゃ、人数にも入らないのか」',keepsake:'土のついた２枚'},
+      {id:'junior',title:'後輩の入部届',line:'中１の二人が名前を消していた。「見学だけって言ったのに」　最初の名簿を裏返して見せた。「消さなくていい。自分で決めていいんだ」',keepsake:'見学だけの署名'},
+      {id:'clock',title:'丸時計の下の二人',line:'小川と立つと、窓に六年前の俺たちが重なる。「選手でも控えでもない奴は数えないんだってさ」　じゃあ、俺たちが数えよう。',keepsake:'二人分の影'}
+    ]}
+  ];
+  const errands=[
+    {name:'三枚つづりの入部届',room:'中1B組',line:'小川「控えにまで名前が移ってる。迷惑な複写機だな、俺」　自分の名前の紙だけ、３枚回収しよう。',ending:'最後の一枚に「本人の意思で入部する」と書き足した。小川「で、本当は何部に入りたかった？」'},
+    {name:'静座中、移動自由',spot:'budo',label:'武道館・柔道場',floor:'dojo',line:'委員長「俺が放送で名乗り出る。録音をこっちへ」　顧問が息を吸うあいだに畳を渡り、３本のテープを届けよう。「静座」のときだけ足を止める。',ending:'再生ボタンを押すと、最初に聞こえたのは顧問の「静かにしろ」だった。委員長「俺の着信音、これにしようかな」'},
+    {name:'開封厳禁、本人限定',room:'中3F組',line:'ヨウスケ「中身を見なくても、封筒の折り目で分かるよ」　指定された印の封筒だけを順に返す。間違っても中身は開けない。',ending:'最後の封筒は俺宛て。「来年の城北祭、二人で駅を作らないか。小川」　あいつ、口で言えよ。'},
+    {name:'片道きっぷの試運転',spot:'field',label:'土のグラウンド',floor:'relay',line:'鉄道研究部が白線を引いた。「上板橋ゆき、発車します」　走る駅員とぶつからないよう、三つの改札を番号順にくぐろう。',ending:'改札一号機は小川の声で「扉が閉まります」と言った。ゾノ「駅員が入ってるじゃねえか」　鉄道研究部「だから自動です」'},
+    {name:'赤ペンより先に',room:'高2C組',line:'化学部が角砂糖を一つ、黒板の「糖」の中に描いた。校正委員が直す前に赤い文字を守れ。迫ってくる赤ペンは範囲技でまとめて消せる。',ending:'黒板の文字が膨らみ、チョークの粉が立方体になった。「うち、来年から魔法部かもな」'},
+    {name:'49脚目の音',room:'高3I組',line:'澪のＭＤに入っていた机の音を、選抜クラスが座席順に書き起こした。光る順番を覚え、同じ順に机をたどろう。最後の２席に名前を戻す。',ending:'後輩が二人、隣に椅子を並べた。赤い点呼表の余白に俺の字で「17＋６」。答えはこの口で言う。'}
+  ];
+  stages.forEach((chapter,i)=>{
+    const task=errands[i];
+    chapter.splice(1,0,{kind:'rounds',...inquiries[i]},
+      {kind:'errand',label:task.room,floor:'classroom',...task});
+  });
   const gear={
     shield:['学級日誌「特になし」','最初の一撃を帳消しにする。','日直２名は保健室。本日も異常なし。'],
     watch:['校長の「手短に」','敵の動きが遅くなる。','「最後にもう一点」が５回続いた。'],
     slipper:['保護者会のスリッパ','怒号のダメージを半減。','履いた瞬間「おい」が「ご子息」に変わる。'],
-    answer:['模範解答「以下略」','パチンコの跳弾が２回増える。','そこが分からないから見たのに。'],
+    answer:['模範解答「以下略」','チョークが近くの別の敵２人まで跳ねる。','そこが分からないから見たのに。'],
     ruler:['ダブルスタンダード定規','射程が40％伸びる。','生徒側は15センチ、教師側は60センチ。同じ基準です。'],
     stamp:['学年主任の決裁印','攻撃の威力が25％上がる。','誰も読んでないが、全員押した。'],
-    eraser:['伝統の黒板消し','扉の落下攻撃が２倍。','先生が入ると、授業内容がすべて白紙になる。'],
+    eraser:['伝統の黒板消し','扉の落下攻撃が２倍。','先に来た腕章隊まで真っ白。'],
     box:['早弁の達人の弁当箱','一口で体力全回復。','唯一の欠点は昼に何も残っていないこと。'],
     disk:['定時下校ディスク','体育教師の最初の号令を一度だけ取り消す。','空き容量は１時間目から６時間目まで。']
   };
@@ -73,7 +120,7 @@
   };
   const snacks=[
     {name:'きなこ棒',price:10,hp:12,line:'小川「当たりだ！」　もう一本もらって、帰る理由が一つ減った。'},
-    {name:'ソースせんべい',price:30,hp:25,line:'ヨウスケ「ソースが足りない。１枚目の判断ミスが最後まで響く。入試と一緒だ」'},
+    {name:'ソースせんべい',price:30,hp:25,line:'小川「ソースが足りない。１枚目の判断ミスが最後まで響く。入試と一緒だ」'},
     {name:'袋入りのポテト',price:50,hp:40,line:'背後で袋が鳴った。振り返ると、全員が「一枚だけ」と言っている。'},
     {name:'棒アイス',price:60,hp:45,line:'「ここ、半分に割れるぞ」　大きいほうをくれた。明日は俺がおごろう。'}
   ];
@@ -124,6 +171,51 @@
     kendo:{name:'剣道部',label:'武道館・剣道場',hint:'踏み込み面。細長い赤い帯の横に出て、振り向く前に反撃しよう。',quote:'「返事は腹から！」「帰ります！」「いい声だ。もう一本！」'},
     shorinji:{name:'少林寺拳法部',label:'高校棟３階　高2D組',hint:'二段の連撃。最初の赤い円を出た後、二の手が来る。足を止めるな。',quote:'「一人じゃ組演武にならないだろ。次はそっち側に立つ」'}
   };
+  // A pupil can train in one club and ask a different ally to help.
+  const clubs={
+    home:{name:'帰宅部',skill:'帰宅本能',desc:'1.8秒間、攻撃をすり抜ける',line:'小川「部室は家。部費は電車賃。集合したら解散だ」'},
+    track:{name:'陸上部',skill:'ラストスパート',desc:'４秒間、移動速度が70％上がる',line:'「一本前の電車に間に合ったら自己ベストだ」'},
+    basket:{name:'バスケ部',skill:'山なりスリー',desc:'一番遠い敵の足元に落として周囲も攻撃',line:'「弧を描いて入れば３点。ゴミ箱でもな」'},
+    soccer:{name:'サッカー部',skill:'弾丸シュート',desc:'手近な相手を狙い、直線上の敵を貫く',line:'「壁を作れ！　あ、全員そこに並ぶのはまずい」'},
+    badminton:{name:'バドミントン部',skill:'乱れ打ち',desc:'近い順に最大４人を同時攻撃',line:'「体育館、無風にするから全員息止めて」'},
+    tennis:{name:'テニス部',skill:'倍返し',desc:'2.5秒間、飛び道具を打ち返す',line:'「先輩のサーブは返せ。先輩への返事は短く」'},
+    hand:{name:'ハンドボール部',skill:'ジャンプシュート',desc:'遠投で大将を優先して狙い撃つ',line:'「昼休み、土のコートの白線だけ引きに来て。絶対見学だけだから」'},
+    rugby:{name:'ラグビー部',skill:'スクラム',desc:'正面の半円にいる敵を止めてまとめて攻撃',line:'主将「先生の言う通りにするのと、パスを回すのは別の話だろ」'},
+    football:{name:'アメフト部',skill:'パスプロテクト',desc:'８秒以内の一撃を防いで周囲へ反撃',line:'「守るのはボールと、お前が帰る時間だ」'},
+    judo:{name:'柔道部',skill:'一本背負い',desc:'密着した一人に大ダメージを与え足止め',line:'「はい、もう一本。次は理不尽な注文の受け身だ」'},
+    kendo:{name:'剣道部',skill:'踏み込み面',desc:'離れた相手に打ち込み、予告中の技を中断',line:'「先生の『最後に』が来たら、そこで一本取れ」'},
+    shorinji:{name:'少林寺拳法部',skill:'三連突き',desc:'近くの敵を狙い直しながら３連撃',line:'「相方がいないと組演武にならない。今日は俺と組もう」'},
+    archery:{name:'弓道部',skill:'皆中',desc:'最も遠い相手を狙う。離れるほど高威力',line:'「引いて、待って、離す。下校の改札で肩から鞄が抜けるときと同じだ」'},
+    chemistry:{name:'化学部',skill:'泡だらけ',desc:'足元の泡に触れた敵に３秒間持続攻撃',line:'「この泡、汚れと一緒に先生の指示書も消せるぞ」'},
+    broadcast:{name:'放送部',skill:'下校放送',desc:'敵全員の予告を消し、1.5秒間止める',line:'「こちら放送室。ただいまの号令は、録音です」'},
+    railway:{name:'鉄道研究部',skill:'快速通過',desc:'左右を一直線に走り、往復で１回ずつ命中',line:'「上板橋、通過します」「帰れないじゃん」'}
+  };
+  function join(p,id){
+    if(typeof id!=='string'||!Object.hasOwn(clubs,id))return false;
+    p.membership=id;
+    return true;
+  }
+  const techniques={
+    combo:{name:'連打',desc:'踏み込んで左右の拳を素早く２発。',level:2,cooldown:3},
+    hook:{name:'回し突き',desc:'前方半円を薙ぎ払い、一瞬ひるませる。',level:3,cooldown:5,requires:'combo'},
+    guard:{name:'受け流し',desc:'1.25秒以内の一撃を防ぎ、近い相手に反撃。',level:2,cooldown:3},
+    counter:{name:'返し技',desc:'一撃を防いで周囲に反撃。1.2秒間足止め。',level:3,cooldown:5,requires:'guard'},
+    scatter:{name:'三色チョーク',desc:'１本を３つに割り、扇状に投げる。',level:2,cooldown:3,chalk:1},
+    return:{name:'往復チョーク',desc:'１本で列を貫き、帰りにもう一度当てる。',level:3,cooldown:5,requires:'scatter',chalk:1}
+  };
+  function unspent(p){
+    return Math.max(0,Math.min(p.level-1,Object.keys(techniques).length)-p.learned.length);
+  }
+  function learn(p,id){
+    if(typeof id!=='string'||!Object.hasOwn(techniques,id))return false;
+    if(!p.learned.includes(id)){
+      const t=techniques[id];
+      if(!unspent(p)||p.level<t.level||(t.requires&&!p.learned.includes(t.requires)))return false;
+      p.learned.push(id);
+    }
+    p.technique=id;
+    return true;
+  }
   // Some teams share a combat effect but retain their own name in the alliance menu.
   const allies={track:['陸上部','バスケ部'],soccer:['サッカー部','バドミントン部','テニス部'],
     hand:['ハンドボール部'],rugby:['ラグビー部','アメフト部'],study:['選抜クラス']};
@@ -141,8 +233,28 @@
   }
   const favor=p=>styles[p.outfit||'standard'].favor;
   const skills=[['着実','被ダメージを８％軽減'],['勤勉','投げる技の威力＋10％'],['自主','移動速度＋５％']];
-  const nextStage=p=>stages[p.year-1][p.stage]||null;
-  const melee=['wipe','ruler','broom','bag'],weapons=['chalk','sling',...melee];
+  function nextStage(p){
+    const item=stages[p.year-1][p.stage]||null;
+    if(item?.kind!=='rounds')return item;
+    const notes=p.entries[p.year-1];
+    const first=item.stops.find(stop=>!notes.includes(stop.id));
+    return {...item,spot:first.id,label:first.title+'　'+notes.length+' / 2'};
+  }
+  const rewards=['最大体力 ＋５','弁当 ＋１','お小遣い ＋70円'];
+  function visit(p,id){
+    const inquiry=nextStage(p);
+    if(inquiry?.kind!=='rounds')return false;
+    const index=inquiry.stops.findIndex(s=>s.id===id);
+    const notes=p.entries[p.year-1];
+    if(index<0||notes.includes(id))return false;
+    notes.push(id);
+    if(index===0){p.maxHp+=5;p.hp+=5;}
+    else if(index===1)p.bento++;
+    else p.money+=70;
+    if(notes.length===2)win(p,'rounds');
+    return true;
+  }
+  const melee=['wipe','ruler','broom','bag'],weapons=['chalk',...melee];
   function arm(p,id) {
     if(!weapons.includes(id))return false;
     if(!p.weapons.includes(id))p.weapons.push(id);
@@ -167,7 +279,7 @@
   const position=v=>Number.isFinite(v?.x)&&Number.isFinite(v?.y);
   function restore(data) {
     if(data?.version!==1||!Number.isInteger(data.year)||!stages[data.year-1]||
-      !Number.isInteger(data.stage)||data.stage<0||data.stage>stages[data.year-1].length||
+      !Number.isInteger(data.stage)||data.stage<0||data.stage>stages[data.year-1].length-(data.entries===undefined?2:0)||
       !['road','campus','walk','corridor','sweets','north','nurse','graduation','ending'].includes(data.place)||
       !['owned','evidence','ability','practiced'].every(k=>Array.isArray(data[k]))||
       !['hp','maxHp','level','money'].every(k=>count(data[k]))||!data.maxHp||!data.level||
@@ -192,10 +304,15 @@
     p.m=Math.max(0,Math.min(R.length,data.m));
     p.side=Math.max(-4,Math.min(4,data.side));
     p.threat=Number.isFinite(data.threat)&&data.threat>=0&&data.threat<=R.length?data.threat:null;
-    if(position(data.outside))p.outside={x:data.outside.x,y:data.outside.y};
-    const label=homeroom(data.hall?.label);
+    if(position(data.outside)){
+      p.outside={x:data.outside.x,y:data.outside.y};
+      if(data.outside.disengaged===true)p.outside.disengaged=true;
+    }
+    const place=data.hall?.label;
+    const label=homeroom(place)||(typeof place==='string'&&/^(?:(?:中学|高校)棟1階|共通棟[123]階)$/.test(place)?place:'');
     if(label&&position(data.hall))p.hall={label,x:data.hall.x,y:data.hall.y};
     else if(label&&data.hall.x===undefined&&data.hall.y===undefined)p.hall={label};
+    if(p.hall&&Number.isFinite(data.hall.stair)&&Math.abs(data.hall.stair)<1)p.hall.stair=data.hall.stair;
     p.practiced=[...new Set(data.practiced.map(homeroom).filter(Boolean))];
     p.sparred=ids(data.sparred,Object.keys(martial));
     p.clothes=ids(data.clothes,goods.counter.map(g=>g.id));
@@ -210,7 +327,20 @@
     // Absence means a pre-confiscation save. An empty list means the pupil lost all weapons.
     if(data.weapons!==undefined)p.weapons=ids(data.weapons,weapons);
     if(melee.includes(data.melee))p.melee=data.melee;
-    if([1,2,3].includes(data.weapon)&&p.weapons.includes(['','chalk','sling',p.melee][data.weapon]))p.weapon=data.weapon;
+    if((data.weapon===1&&p.weapons.includes('chalk'))||(data.weapon===3&&p.weapons.includes(p.melee)))p.weapon=data.weapon;
+    join(p,data.membership);
+    for(const id of ids(data.learned,Object.keys(techniques)))learn(p,id);
+    if(p.learned.includes(data.technique))p.technique=data.technique;
+    p.memories=ids(data.memories,['chemistry','rugby','omura']);
+    // Previous saves counted only the original events. New chapters insert two
+    // milestones after the first event, so an old retry must keep its destination.
+    if(data.entries===undefined){
+      if(p.stage>0)p.stage+=2;
+    }else{
+      if(!Array.isArray(data.entries))return null;
+      p.entries=inquiries.map((q,i)=>ids(data.entries[i],q.stops.map(s=>s.id))
+        .slice(0,i+1>p.year?0:i+1===p.year&&p.stage<2?p.stage:2));
+    }
     p.chalk=p.weapons.includes('chalk')&&count(data.chalk)?Math.min(12,data.chalk):0;
     const bag=data.bag;
     if(count(bag?.food)&&['classroom','pool','dojo','soccer','relay','turf'].includes(bag.kind)){
@@ -220,8 +350,9 @@
     // The old sixth year went straight to the field. Keep its result and retries.
     if(p.year===6){
       if(p.place==='graduation'||p.place==='ending')p.stage=stages[5].length;
-      else if(p.bag?.kind==='turf')p.stage=1;
+      else if(p.bag?.kind==='turf')p.stage=stages[5].length-1;
     }
+    p.charred=p.year>5||p.year===5&&p.stage===stages[4].length;
     return p;
   }
   function profile() {
@@ -232,6 +363,8 @@
       bad:0,suspensions:0,summons:0,motherDue:false,styleYear:0,sampleYear:0,summonYear:0,
       evidence:[],lawUsed:false,owned:[],equipped:'',bag:null,psyWins:0,
       scolded:0,shaves:0,won:0,encounters:0,festival:'',arcadeBest:0,arcadeWin:false,
+      entries:inquiries.map(()=>[]),membership:'home',charred:false,
+      learned:[],technique:'',memories:[],
       treats:0,shopStop:-1,snackYear:0,firstAid:false,club:'',ally:'',practiced:[],clothes:[],sparred:[]
     };
   }
@@ -315,8 +448,15 @@
   function win(p,kind) {
     const s=nextStage(p);
     if(!s||s.kind!==kind)return '';
+    if(kind==='rounds'&&p.entries[p.year-1].length!==2)return '';
     p.stage++;p.place='campus';
+    if(kind==='rounds'||kind==='errand'){
+      advanceDay(p);
+      if(kind==='errand')p.hp=p.maxHp;
+      return '';
+    }
     if(kind==='physics')return '';
+    if(kind==='sugar')p.charred=true;
     if(kind==='pool')evidence(p,'witness');
     const item=award(p,s.drop);
     p.won++;p.money+=100;
@@ -387,6 +527,7 @@
   function allocate(p,id) {
     if(p.points>0 && id>=0 && id<3){p.points--;p.ability[id]++;}
   }
-  globalThis.JohokuSchool={fresh,restore,arm,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
-    begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens};
+  globalThis.JohokuSchool={fresh,restore,arm,clubs,join,rewards,visit,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
+    begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,
+    techniques,unspent,learn};
 })();

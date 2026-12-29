@@ -190,15 +190,113 @@
     shape(paper, 'M5 26 23 6Q27 5 29 8L10 30Z'), dot(8, 29, 4.6, '#fffcf0', 1.8),
     dot(27, 31, 1.7, paper, 1), dot(31, 28, 1.1, paper, .8), dot(32, 35, 1.7, paper, 1));
 
-  add('sling',
-    shape('#c87943', 'M7 8 13 6 18 16 28 9 33 13 21 23 20 35 12 37 14 22Z', 2.3),
-    shape('#824337', 'M18 23 30 12 32 13 20 23 19 34 16 35Z'),
-    line('#ffc779', 'M11 10 16 19M16 23 15 32M21 17 27 13'),
-    line(ink, 'M10 7 23 7 31 10', 5), line(red, 'M10 7 23 7 31 10', 2.2),
-    rect(17, 4, 8, 6, 2, '#654243', 1.8),
-    dot(10, 7, 3.5, gold, 2), dot(31, 10.5, 3.5, gold, 2),
-    line(ink, 'M14 26 20 27M14 29 20 30M13 32 19 33', 1.6),
-    dot(30, 30, 4.6, '#8da9b3', 2), dot(28.5, 28.5, 1.4, paper));
+  // The dismissal bell is shared by all pupils. The adjoining button
+  // carries the same club emblem as the one on the membership form.
+  add('area',
+    line(ink, 'M9 24C-8 37 48 37 31 24', 6),
+    line(sky, 'M9 24C-8 37 48 37 31 24', 3),
+    dot(20, 6, 3.5, gold, 2), dot(20, 27, 4, '#ec8d32', 2),
+    shape(gold, 'M7 26Q11 22 11 16C11 4 29 4 29 16Q29 22 33 26Z', 2.2),
+    shape('#db7b25', 'M24 10Q29 14 27 19L30 25H12L22 21Z'),
+    line(light, 'M14 18Q14 12 19 11M12 23H19', 2.4),
+    line(gold, 'M4 7 7 10M2 16 6 17M36 7 33 10M38 16 34 17', 2.8));
+
+  add('skill-home',
+    shape(paper, 'M7 17 21 6 35 17V35H7Z', 2.2),
+    shape('#e6b372', 'M8 21 21 10 34 21V27L21 16 8 26Z'),
+    shape(red, 'M2 18 21 3 38 18 35 22 21 11 5 23Z', 2.3),
+    line('#ffb071', 'M6 18 21 6 29 13', 1.9),
+    rect(17, 21, 10, 14, 1, teal, 2), dot(24, 29, 1.5, light),
+    line(ink, 'M3 28H14M5 34H11', 5), line(sky, 'M3 28H14M5 34H11', 2.5));
+
+  add('skill-track',
+    line(gold, 'M3 8H16M7 13H13M3 18H9M3 29H13', 2.6),
+    shape('#ef6e36', 'M6 22 13 16 21 20 24 8Q28 18 35 20L37 26Q30 34 9 32Z', 2.4),
+    shape(paper, 'M7 27Q20 31 36 23L38 28Q26 37 8 34Z', 2),
+    shape(light, 'M10 23 16 16 10 16 24 3 20 12 26 12 17 24Z', 1.7),
+    line('#ffca78', 'M24 20 28 17M27 22 31 20', 1.8));
+
+  add('skill-basket',
+    dot(20, 20, 17, '#c64b23', 2.4), dot(18, 18, 14, '#ff9139'),
+    line(ink, 'M7 10 33 30M10 33 30 7M4 18Q21 19 22 37M18 3Q21 21 36 22', 2.2),
+    line('#ffda7d', 'M12 9Q15 6 18 6M6 21 7 25', 2.4));
+
+  add('skill-soccer',
+    line(gold, 'M3 14H12M3 23H10M6 32 15 28', 2.8),
+    dot(22, 19, 15.8, paper, 2.4),
+    shape('#a8c8cd', 'M29 6Q36 24 12 30Q21 38 34 28Q41 17 29 6Z'),
+    shape(ink, 'M15 16 22 11 28 17 25 24 17 23ZM17 5 20 8 27 7 29 5 22 3ZM7 15 12 14 11 20 7 22ZM16 33 13 28 19 29 23 35ZM30 30 28 25 34 22 36 26ZM34 11 32 17 38 18Z'),
+    line(ink, 'M22 12V7M17 17 10 16M28 18H34M18 22 16 30M24 22 30 27', 1.6));
+
+  add('skill-badminton',
+    line(gold, 'M4 13 11 6M28 35 36 27', 2.5),
+    shape(paper, 'M6 25 16 4Q20 1 23 6Q29 5 29 11Q36 10 35 17L15 34Z', 2.3),
+    shape('#acd3de', 'M14 27 34 14V17L16 33Z'),
+    line('#467587', 'M10 24 23 6M13 27 29 11M9 17 22 28', 1.7),
+    shape('#ff7853', 'M7 20 20 33Q11 42 4 34Q0 29 7 20Z', 2.2),
+    line(paper, 'M6 25 15 34', 2.4));
+
+  add('skill-tennis',
+    shape(sky, 'M3 28Q1 9 21 9V3L37 12 21 21V15Q10 14 3 28Z', 2),
+    dot(24, 25, 12.3, '#699942', 2.2), dot(22.7, 23.5, 10, '#c6e63e'),
+    line(paper, 'M14 20Q25 20 23 35M23 15Q23 25 35 26', 2.5));
+
+  add('skill-hand',
+    dot(21, 14, 11.9, '#4bb2da', 2.2),
+    shape(paper, 'M10 15Q11 6 20 4L27 16 21 20 12 9ZM27 6Q33 13 30 19L24 22Z'),
+    shape(teal, 'M11 15 17 13 23 22 18 25Z'),
+    shape('#ffbf7a', 'M4 25 7 13Q13 12 11 20L17 24H23L32 17Q36 14 37 19L30 30 19 36 8 34Z', 2.3),
+    line('#a14d34', 'M14 29 23 28 30 22', 1.8),
+    shape(red, 'M4 24 13 33 9 38 2 31Z', 2));
+
+  add('skill-rugby',
+    shape(paper, 'M5 34Q0 2 35 5Q39 36 5 34Z', 2.4),
+    shape('#a4c7d6', 'M6 33Q29 28 34 7Q35 35 6 33Z'),
+    shape(red, 'M4 19Q14 24 20 33L14 34 4 25ZM20 6 26 5Q31 9 35 13L34 19Q30 11 20 6Z'),
+    line(ink, 'M6 33Q18 13 34 6', 1.8),
+    line(ink, 'M14 18 18 22M18 14 22 18M22 11 26 15', 2));
+
+  add('skill-football',
+    shape('#f6ae2d', 'M4 27Q0 5 18 4Q34 3 35 20H24L27 32 15 34Z', 2.4),
+    shape('#b75722', 'M5 22Q8 28 18 24L25 18 24 21 26 31 16 33 5 26Z'),
+    line(light, 'M8 17Q10 8 19 8', 2.6),
+    dot(17, 24, 4, paper, 2), dot(17, 24, 1.7, ink),
+    line(ink, 'M21 25H37V34H30L24 26M32 25V34', 5),
+    line(sky, 'M21 25H37V34H30L24 26M32 25V34', 2.3));
+
+  icons['skill-judo'] = icons.judoGi;
+  icons['skill-shorinji'] = icons.shorinji;
+  icons['skill-railway'] = icons.train;
+
+  add('skill-kendo',
+    shape('#375485', 'M3 33 7 14Q10 2 20 3Q31 2 33 14L37 33 28 30 20 38 12 30Z', 2.2),
+    shape(ink, 'M12 16Q12 6 20 6Q29 6 29 16T20 30Q11 24 12 16Z', 2),
+    line('#df6451', 'M10 17Q9 6 20 5Q31 6 30 17L26 26 20 31 14 26Z', 2),
+    line('#dfedea', 'M20 7V28M14 12H26M13 17H27M14 22H26', 2.3),
+    line(sky, 'M6 28 8 19M34 28 32 19', 1.8), dot(20, 34, 1.8, gold));
+
+  add('skill-archery',
+    dot(18, 22, 15.6, red, 2.4), dot(18, 22, 11, paper, 1.6),
+    dot(18, 22, 6, red, 1.5), dot(18, 22, 2.6, gold),
+    line(ink, 'M18 22 34 6', 5), line('#fdae4e', 'M18 22 34 6', 2.5),
+    shape(sky, 'M26 14V8L33 2V7H38L32 14Z', 2));
+
+  add('skill-chemistry',
+    shape('#b8ebf6', 'M14 8H24V16L34 31Q37 37 29 37H9Q2 37 5 31L14 16Z', 2.3),
+    shape('#17ab93', 'M12 22Q18 19 26 23L33 33Q33 35 29 35H8Q5 35 7 31Z'),
+    line('#e2ffff', 'M17 11V17L11 28', 2.3),
+    rect(11, 5, 16, 5, 1.6, paper, 2.1),
+    dot(31, 15, 3.3, sky, 1.6), dot(35, 5, 2.5, '#64e9ba', 1.6),
+    dot(17, 31, 2.2, light), dot(22, 26, 1.5, paper));
+
+  add('skill-broadcast',
+    shape('#ce633c', 'M8 20 15 19 21 35 14 37Z', 2.2),
+    shape(paper, 'M8 13 27 5V31L8 23Z', 2.3),
+    shape('#91c0cf', 'M9 20 23 20 26 29 9 22Z'),
+    rect(3, 12, 9, 12, 2, red, 2.2),
+    rect(23, 4, 6, 28, 3, red, 2.2),
+    line('#ffae77', 'M25 8V21M6 15V19', 1.6),
+    line(gold, 'M33 12 36 8M33 18H38M33 24 36 28', 2.9));
 
   const wipe = (rare = false) => [
     shape('#275186', 'M3 19 27 10 37 17V26L13 35 3 29Z', 2.2),

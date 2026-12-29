@@ -21,7 +21,8 @@ with sync_playwright() as playwright:
     }""")
     page.reload()
     dialog = page.locator("dialog[open]")
-    active = page.locator("#dock .active")
+    active = page.locator("#dock [data-do^=w].active")
+    combat = page.locator("#game[data-view=study][data-combat]")
 
     def tap(name, exact=True):
         target = (page if exact else dialog).get_by_role("button", name=name, exact=exact)
@@ -33,13 +34,18 @@ with sync_playwright() as playwright:
     def state():
         return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
 
+    def enter_fight():
+        tap("中1A組に入る")
+        combat.wait_for()
+        assert not dialog.count(), "entry must leave the pupil in control"
+        assert not page.locator("#dock [data-do=w2]").count(), "no slingshot slot"
+
     tap("続きから")
     tap("カバン")
     assert all(label in dialog.inner_text() for label in ("ワル度", "母親呼び出し", "停学"))
     tap("戻る")
-    tap("中1A組前へ")
-    tap("中1A組に入る")
-    tap("開始する")
+    tap("中1A組へ")
+    enter_fight()
     assert active.get_attribute("aria-label") == "素手"
     page.keyboard.press("3")
     assert active.get_attribute("aria-label") == "黒板消し"
@@ -54,7 +60,12 @@ with sync_playwright() as playwright:
     page.keyboard.press("3")
     assert active.get_attribute("aria-label") == "掃除ほうき"
     assert page.locator("[data-do=door]").is_enabled(), "the eraser trap is independent of the selected weapon"
-    page.keyboard.press("2")
+    assert page.locator("[data-do=special]").get_attribute("aria-label") == "帰宅本能"
+    page.keyboard.press("5")
+    assert page.locator("[data-do=special]").is_disabled()
+    assert active.get_attribute("aria-label") == "掃除ほうき"
+    page.keyboard.press("1")
+    assert active.get_attribute("aria-label") == "チョーク"
     page.locator("[data-do=fire]").hover()
     page.mouse.down()
     try:
@@ -62,6 +73,15 @@ with sync_playwright() as playwright:
         assert "チョーク 0本" in page.locator("#detail").text_content()
     finally:
         page.mouse.up()
+    # Wait for the nearest opponent to come within reach. The area skill costs no chalk.
+    area = page.locator("[data-do=area]")
+    for _ in range(45):
+        page.keyboard.press("2")
+        if area.is_disabled():
+            break
+        page.wait_for_timeout(100)
+    assert area.is_disabled() and active.get_attribute("aria-label") == "素手"
+    assert "チョーク 0本" in page.locator("#detail").text_content()
 
     # The coach enters after six seconds. Let the actual opponents win.
     page.locator("[data-do=object].emerald").wait_for()
@@ -72,30 +92,35 @@ with sync_playwright() as playwright:
     pupil = state()
     assert pupil["weapons"] == [] and pupil["weapon"] == pupil["chalk"] == 0
     assert pupil["bento"] == 12 and pupil["money"] == 0, "food returns separately from the confiscated weapons"
-    tap("中1A組に入る")
-    tap("開始する")
-    for key in ("w1", "w2", "w3", "door"):
+    enter_fight()
+    for key in ("w1", "w3", "door"):
         assert page.locator(f"[data-do={key}]").is_disabled()
+    assert area.is_enabled() and page.locator("[data-do=special]").is_enabled()
     page.keyboard.press("3")
     assert active.get_attribute("aria-label") == "素手"
     page.reload()
     tap("続きから")
-    tap("中1A組に入る")
-    tap("教室で準備")
+    # Supplies can still be collected in a nearby class before retrying the story room.
+    tap("教室一覧")
+    tap("中1B組", False)
+    tap("中1B組に入る")
+    page.locator("#game[data-view=study]:not([data-combat])").wait_for()
     tap("黒板を調べる")
     tap("教室に戻る")
     assert state()["weapons"] == ["chalk"] and state()["chalk"] == 12
-    for key, name in (("sling","パチンコ"), ("wipe","黒板消し"), ("ruler","長定規"), ("broom","掃除ほうき"), ("bag","通学カバン")):
+    for key, name in (("wipe","黒板消し"), ("ruler","長定規"), ("broom","掃除ほうき"), ("bag","通学カバン")):
         before = state()["weapons"]
         tap("忘れ物の机")
+        assert "パチンコ" not in dialog.inner_text()
         tap(name, False)
         assert set(state()["weapons"]) == {*before, key}, "each classroom pickup returns just one weapon"
     tap("カバン")
     tap("武器を選ぶ")
     tap("通学カバン", False)
     tap("戻る")
-    tap("事件に戻る")
-    tap("開始する")
+    tap("廊下へ")
+    tap("中1A組へ")
+    enter_fight()
     assert active.get_attribute("aria-label") == "通学カバン"
     # A long weapon name, two-digit item counts and both PE commands must all fit.
     for width, height, rows in ((320, 568, 2), (568, 320, 1), (755, 440, 1), (881, 620, 1), (1180, 820, 1)):
@@ -103,10 +128,14 @@ with sync_playwright() as playwright:
         layout = page.evaluate("""async () => {
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const rect = id => document.getElementById(id).getBoundingClientRect();
-            return [new Set([...document.querySelectorAll('#dock button')].map(b=>b.offsetTop)).size,
-                    rect('dock').top >= rect('field').bottom];
+            const keys = [...document.querySelectorAll('#dock button')];
+            return [new Set(keys.map(b=>b.offsetTop)).size, rect('dock').top >= rect('field').bottom,
+                    keys.every(b => {
+                        const r=b.getBoundingClientRect();
+                        return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+                    })];
         }""")
-        assert layout == [rows, True], (width, height, layout)
+        assert layout == [rows, True, True], (width, height, layout)
     tap("素手")
     assert active.get_attribute("aria-label") == "素手"
     assert not errors, errors

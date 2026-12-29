@@ -8,9 +8,13 @@ with sync_playwright() as playwright:
     engine = sys.argv[1] if len(sys.argv) > 1 else "webkit"
     browser = playwright.chromium.launch(channel="chrome") if engine == "chrome" else getattr(playwright,engine).launch()
     page = browser.new_page(viewport={"width": 1280, "height": 800}, locale="ja-JP")
-    page.set_default_timeout(16000)
+    page.set_default_timeout(30000)
     errors, outbound = [], []
-    page.on("pageerror", lambda error: errors.append(str(error)))
+    def log_error(error):
+        errors.append(str(error))
+        print(engine, "page error", error, flush=True)
+
+    page.on("pageerror", log_error)
     page.on("request", lambda req: outbound.append(req.url) if req.url.startswith("http") else None)
     # Keep random encounters out of this route. All movement, damage and saves run in real time.
     page.add_init_script("Math.random = () => 0.53")
@@ -22,14 +26,41 @@ with sync_playwright() as playwright:
         # normal school day or an incorrect coach should be visible to the test.
         page.evaluate("""() => {
             window.cast = {guests: [], staff: {}};
+            const study = JohokuHallArt.study;
+            JohokuHallArt.study = (g,room,...args) => {
+                cast.walk = [room.actor.x,room.actor.y];
+                return study(g,room,...args);
+            };
+            const create = JohokuErrands.create;
+            JohokuErrands.create = opts => {
+                const task = create(opts), draw = task.draw;
+                task.draw = (g,...args) => {
+                    const t = task.targets.find(t => t.active);
+                    cast.goal = null;
+                    if (t) {
+                        const pos = new DOMPoint(t.x,t.y).matrixTransform(g.getTransform());
+                        const r = field.getBoundingClientRect();
+                        cast.goal = [r.x+pos.x*r.width/field.width,r.y+pos.y*r.height/field.height,t.label];
+                    }
+                    return draw(g,...args);
+                };
+                return task;
+            };
             const paint = JohokuPeople.draw;
             JohokuPeople.draw = function(g,x,y,options) {
                 if (options?.kind==='visitor' && !cast.guests.includes(game.dataset.view))
                     cast.guests.push(game.dataset.view);
                 return paint(g,x,y,options);
             };
+            const turns = new WeakSet([document.getElementById('headsArt')]);
             const draw = CanvasRenderingContext2D.prototype.drawImage;
             CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+                // A bilinear browser can sample a smaller copy of the atlas.
+                if (turns.has(image)) {
+                    if (args.length===4) turns.add(this.canvas);
+                    else if (this.canvas.id==='field')
+                        this.canvas.dataset.model=Math.floor(args[1]/((image.naturalHeight||image.height)/4));
+                }
                 if (image.id === 'staffArt' || image.id === 'staffRightArt') {
                     const col = image.id === 'staffRightArt' ? 1 : 0;
                     cast.staff[this.canvas.id] = col+2*Math.floor(args[1]/image.naturalWidth);
@@ -41,13 +72,32 @@ with sync_playwright() as playwright:
     cast_check()
 
     def click(name, exact=True):
-        page.get_by_role("button", name=name, exact=exact).click()
+        try:
+            page.get_by_role("button", name=name, exact=exact).click()
+        except Exception as cause:
+            state=page.evaluate("""()=>({
+              page:game.dataset.view,place:document.querySelector('#location').textContent,
+              choices:dock.innerText,story:document.querySelector('dialog[open]')?.innerText,
+              focused:document.hasFocus(),hidden:document.hidden
+            })""")
+            raise AssertionError((name,state,errors)) from cause
 
     def save():
         return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
 
     def view(name):
         page.locator(f"#game[data-view={name}]").wait_for()
+
+    def recollection(key,opener,speaker,last):
+        view("memory")
+        assert opener in dialog.inner_text(), dialog.inner_text()
+        click("続きを見る")
+        page.locator("#speech:not([hidden])").wait_for()
+        assert speaker in page.locator("#words").inner_text()
+        dialog.wait_for()
+        assert last in dialog.inner_text(),dialog.inner_text()
+        assert save()["memories"].count(key)==1
+        click("先へ")
 
     def commute():
         view("road")
@@ -62,79 +112,153 @@ with sync_playwright() as playwright:
         else:
             assert label.startswith(grade+"の春 登校"), label
         click("早送り")
+        if pupil["year"]==1 and pupil["direction"]<0:
+            recollection("omura","大村先輩","メンチになってるぞ","メンチ")
         click("先へ進む")
 
     def arrive():
-        next_room = page.evaluate("JohokuSchool.nextStage(JSON.parse(localStorage.getItem('johoku.rokunen.v1'))).room || null")
-        page.locator("#dock [data-do=guide]").click()
-        if next_room:
+        stage = page.evaluate("JohokuSchool.nextStage(JSON.parse(localStorage.getItem('johoku.rokunen.v1')))")
+        print("Visit",stage["name"],flush=True)
+        view_before = page.locator("#game").get_attribute("data-view")
+        page.locator("#dock [data-do=guide],#dock [data-do=venue]").click()
+        room = stage.get("room")
+        if room and not (view_before == "study" and stage["kind"] == "sugar"):
             view("corridor")
-            enter = page.get_by_role("button", name=next_room + "に入る", exact=True)
-        else:
-            view("walk")
-            enter = page.locator("#dock [data-do=venue]")
-        enter.wait_for()
-        assert not dialog.count(), "travelling to an entrance must leave the player in control"
-        enter.click()
+            enter = page.get_by_role("button", name=room + "に入る", exact=True)
+            enter.wait_for()
+            assert not dialog.count(), "travelling to the classroom must leave the player in control"
+            enter.click()
+        return stage
 
     def start(coach=None):
-        page.evaluate("() => {cast.staff = {};delete document.querySelector('#field').dataset.coach;}")
-        arrive()
-        dialog.wait_for()
-        if coach is not None:
-            assert page.evaluate("cast.staff.actor") == coach, page.evaluate("cast.staff")
-        click("開始する")
-        view("fight")
+        page.evaluate("() => {cast.staff = {};delete field.dataset.model;delete field.dataset.coach;}")
+        stage = arrive()
+        site = "walk" if stage["kind"] in ("turf","relay","soccer") else "study"
+        page.locator(f"#game[data-view={site}][data-combat]").wait_for()
+        assert not dialog.count()
         if coach is not None:
             page.locator(f'#field[data-coach="{coach}"]').wait_for()
-        else:
+            page.locator(f'#field[data-model="{coach}"]').wait_for()
+        elif stage["kind"] not in ("soccer",):
             assert page.evaluate("cast.staff.field") is None
 
     def win():
-        dialog.wait_for()
-        assert page.locator("#game").get_attribute("data-view") == "result", dialog.inner_text()
-        click("続ける")
+        page.locator("#game:not([data-combat])").wait_for()
+        assert not dialog.count(), dialog.inner_text() if dialog.count() else errors
+        assert page.locator("#game").get_attribute("data-view") in ("walk","study")
+        assert page.locator("#more").text_content() == "顛末", errors
+
+    def story():
+        page.locator("#speech").click()
+        click("続きを見る")
 
     def object_to(*answers):
         for answer in answers:
             page.locator("[data-do=object].emerald").wait_for()
             page.keyboard.press("v")
-            click(answer, False)
+            assert "北野は何と返す？" in dialog.inner_text()
+            option = dialog.get_by_role("button",name=answer)
+            line = option.inner_text().strip()
+            option.click()
+            # Even the winning retort belongs to the pupil. It must stay
+            # visible after the letter of withdrawal replaces the orders.
+            spoken = page.locator("#words").inner_text()
+            assert spoken.startswith("北野「"+line+"」"), (line, spoken)
         win()
 
     def battle(classroom):
         start()
         if classroom:
             click("扉に設置")
-            page.wait_for_timeout(1900)
-        page.keyboard.press("2")
+        page.keyboard.press("1")
         page.keyboard.down("Space")
-        # Take decisions from the displayed HP and chalk counters.
-        # Slow devices advance fewer simulation ticks per second. Keep playing
-        # until the result arrives, including when the tabs share a busy GPU.
-        for _ in range(180):
+        # Let the UI drive replenishment and both independently timed skills.
+        for _ in range(210):
             if errors:
                 raise AssertionError(errors)
-            if dialog.count():
-                break
-            hp, chalk, unarmed = page.evaluate("""() => [
+            state = page.evaluate("""() => game.hasAttribute('data-combat') ? [
                 Number(health.textContent.split(' ')[1]),
                 Number(detail.textContent.match(/([0-9]+)本/)[1]),
-                !!document.querySelector('#dock [data-do=w0].active')
-            ]""")
+                !!document.querySelector('#dock [data-do=w0].active'),
+                !!document.querySelector('#dock [data-do=area]:enabled'),
+                !!document.querySelector('#dock [data-do=special]:enabled')
+            ] : null""")
+            if not state:
+                break
+            hp,chalk,unarmed,area,special = state
             if hp < 50:
                 page.keyboard.press("4")
+            if area:
+                page.keyboard.press("2")
+            if special:
+                page.keyboard.press("5")
             if chalk < 3:
                 page.keyboard.press("r")
             elif unarmed:
-                # Empty shots switch to fists. Restocking at the board does
-                # not change weapons, so resume the ranged build deliberately.
-                page.keyboard.press("2")
-            page.wait_for_timeout(520)
+                page.keyboard.press("1")
+            page.wait_for_timeout(400)
         else:
             raise AssertionError((page.locator("#game").get_attribute("data-view"),hp,chalk,errors))
         page.keyboard.up("Space")
         win()
+
+    def rounds_and_errand(year):
+        for n in (0,1):
+            assert save()["stage"] == 1
+            click("聞き込み "+str(n)+"/2")
+            lead = dialog.locator(".gearGrid button:enabled").first
+            print("Inquiry", year, n+1,lead.inner_text().splitlines()[0],flush=True)
+            lead.click()
+            if year==1 and n==0:
+                recollection("rugby","ラグビー部","小川","ポール")
+            record = page.get_by_role("button",name="名簿の裏に記録",exact=True)
+            try:
+                record.wait_for(timeout=25000)
+            except Exception as cause:
+                raise AssertionError((year,n,save()["outside"],page.locator("#game").get_attribute("data-view"),
+                                      page.locator("#location").text_content(),errors)) from cause
+            record.click()
+            assert len(save()["entries"][year-1]) == n+1
+        assert save()["stage"] == 2
+        arrive()
+        site = "walk" if year == 4 else "study"
+        page.locator(f"#game[data-view={site}][data-errand]").wait_for()
+        assert not dialog.count()
+        # Read only positions from the live rendering pass. Interact with the
+        # actual canvas so coordinate mapping, walking and collisions all run.
+        for _ in range(230):
+            if errors:
+                raise AssertionError(errors)
+            if not page.locator("#game[data-errand]").count():
+                break
+            item = page.evaluate("cast.goal")
+            if item:
+                x,y,label = item
+                assert 0 < x < 1280 and 0 < y < 800, (year,item)
+                if year != 5 or page.locator('#location').inner_text().endswith("へ"):
+                    page.mouse.click(x,y)
+                elif year == 5:
+                    page.keyboard.press("2")
+            page.wait_for_timeout(320)
+        else:
+            raise AssertionError((year,page.locator('#location').inner_text(),item,errors))
+        assert save()["stage"] == 3 and save()["year"] == year
+        assert not dialog.count()
+        print("Done",year,save()["entries"][year-1],flush=True)
+
+    def open_floor():
+        # The board and door belong to classrooms. On the pool deck and
+        # dojo mats, those same pixels must be ordinary walkable floor.
+        r=page.locator('#field').bounding_box()
+        for x in (475,810):
+            page.mouse.click(r['x']+r['width']*x/960,r['y']+r['height']*130/600)
+            for _ in range(60):
+                assert not errors and not dialog.count(), errors
+                if page.evaluate('x=>cast.walk[1]<164 && Math.abs(cast.walk[0]-x)<4',x): break
+                page.wait_for_timeout(100)
+            else:
+                raise AssertionError((x,page.evaluate("cast.walk")))
+            view("study")
 
     def next_year(year):
         click("カバン")
@@ -177,6 +301,8 @@ with sync_playwright() as playwright:
     start(coach=0)
     page.keyboard.press("t")
     object_to("来ない自由", "背番号も書くなら", "今から帰る")
+    story()
+    recollection("chemistry","二宮先生","金の家くん「自殺ですか？」","黒板消し")
     view("science")
     assert page.evaluate("cast.staff.actor") == 3
     blackboard = dialog.inner_text()
@@ -185,22 +311,31 @@ with sync_playwright() as playwright:
     click("次の授業へ")
     view("english")
     assert "I am" in dialog.inner_text() and "We are" in dialog.inner_text()
-    click("終礼へ")
+    click("教室へ戻る")
+    rounds_and_errand(1)
 
     next_year(2)
     start()
     for _ in range(6):
-        if dialog.count():
+        if not page.locator("#game[data-combat]").count():
             break
         page.keyboard.press("e")
         page.wait_for_timeout(2300)
     win()
-    start(coach=1)
+    open_floor()
+    rounds_and_errand(2)
+    page.locator('#game[data-view=study][data-combat]').wait_for()
+    page.locator('#field[data-coach="1"]').wait_for()
+    page.locator('#field[data-model="1"]').wait_for()
+    page.keyboard.press("2")
     object_to("返事も声", "止めたら", "廊下はあちら")
+    open_floor()
 
     next_year(3)
     battle(classroom=True)
-    click("指示書を探す")
+    story()
+    click("教室へ戻る")
+    rounds_and_errand(3)
     start()
     page.locator("[data-do=law].emerald").wait_for()
     page.keyboard.press("l")
@@ -209,16 +344,18 @@ with sync_playwright() as playwright:
     page.keyboard.press("l")
     click("ヨウスケの親を呼ぶ")
     win()
-    click("終礼へ")
+    story()
+    click("校庭に戻る")
     assert page.evaluate("cast.guests") == []
     page.reload()
     cast_check()
     click("続きから")
-    view("campus")
+    view("walk")
     assert save()["lawUsed"]
 
     next_year(4)
     battle(classroom=False)
+    rounds_and_errand(4)
     arrive()
     click("幕を上げる")
     click("ＪＯＹ焼きそばを買いに行く")
@@ -236,13 +373,16 @@ with sync_playwright() as playwright:
     click("カバンにしまう")
     assert save()["owned"].count("disk") == 1 and save()["stage"] == 0
     battle(classroom=True)
+    rounds_and_errand(5)
     arrive()
     click("「糖」に魔法の角砂糖をはめる")
-    click("ラグビー部と握手する")
+    click("正門前に戻る")
+    assert save()["charred"]
 
     next_year(6)
     click("校内図")
-    click("連絡網")
+    click("部活")
+    click("同盟・応援を選ぶ")
     page.locator(".gear").filter(has_text="ラグビー部").click()
     assert save()["won"] == 9
     arrive()
@@ -254,22 +394,29 @@ with sync_playwright() as playwright:
     click("授業を終える")
     view("campus")
     assert save()["won"] == 9 and save()["stage"] == 1
+    rounds_and_errand(6)
     start(coach=2)
     page.keyboard.press("l")
     assert "もう相談済み" in dialog.inner_text()
     click("戦闘に戻る")
     object_to("それだと自主", "23人です", "８組と１人")
+    story()
     assert "2004年３月" in page.locator("#detail").text_content()
     click("帰りの礼")
     click("正門まで歩く")
     click("最後の点呼")
     click("卒業する")
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
+    assert "名簿の裏　12件" in dialog.inner_text()
+    for year in (1,6):
+        first = page.evaluate("y => JohokuSchool.stages[y-1][1].stops[0].keepsake",year)
+        assert first in dialog.inner_text(), "graduation should remember the player's chosen stops"
     click("記録を閉じる")
     view("ending")
     final = save()
     assert (final["place"], final["won"], final["psyWins"]) == ("ending", 10, 3)
-    assert final["lawUsed"] and final["festival"] == "caught" and "disk" in final["owned"]
+    assert len(final["entries"]) == 6 and all(len(set(x))==2 for x in final["entries"])
+    assert final["charred"] and final["lawUsed"] and final["festival"] == "caught" and "disk" in final["owned"]
     assert page.evaluate("cast.guests") == ["festival"]
     # A diploma opened from an existing record must retain the graduation month.
     page.reload()
@@ -280,5 +427,5 @@ with sync_playwright() as playwright:
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
     assert not errors, errors
     assert not outbound, outbound
-    print("PASS 1999-04-01 to 2004-03, six grades, ten story events, desktop quest, reload, one lawyer and diploma")
+    print("PASS 1999-04-01 to 2004-03, six grades, 23 stages, 12 notes, six field tasks, desktop quest, reload, one lawyer and diploma")
     browser.close()

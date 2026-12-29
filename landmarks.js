@@ -503,7 +503,7 @@
     label('JOHOKU GAKUEN', framed ? 413 : 420, 71, 13, framed ? 92 : 108, '#433449', true);
   }
 
-  function suv({ sugar }) {
+  function suv({charred}) {
     g.translate(-60, -74);
     // Three-quarter view, turn-in at the gate.
     oval(16, 57, 9, 10.6, ink);
@@ -511,7 +511,7 @@
     oval(112, 32, 5.5, 11, '#354659');
     poly(ink, 1, 58, 1, 40, 14, 32, 24, 13, 29, 10, 76, 1, 105, 6,
       109, 10, 113, 31, 114, 51, 49, 68, 4, 62);
-    poly('#fdfaf0', 25, 14, 31, 11.5, 76, 3, 104, 8, 64, 18);
+    poly(charred ? '#44362f' : '#fdfaf0', 25, 14, 31, 11.5, 76, 3, 104, 8, 64, 18);
     for (const dx of [0, 7, 14]) {
       line('#c3c8cb', 1.4, 36 + dx, 12 + 0.16 * dx, 74 + dx, 5.3 + 0.16 * dx);
     }
@@ -520,7 +520,7 @@
     poly(wash(16, 35, '#527486', '#294860'), 21, 31, 27, 17, 59, 20.5, 54, 34.5);
     poly('#b7e2df63', 24, 31, 39, 18, 47, 19, 33, 32);
     line('#bfe5d5', 1, 41, 32, 54, 21);
-    poly('#d3dbdb', 50, 47, 58, 37, 63, 18, 105, 8, 108, 11, 111, 45, 50, 60);
+    poly(charred ? '#1e1d1b' : '#d3dbdb', 50, 47, 58, 37, 63, 18, 105, 8, 108, 11, 111, 45, 50, 60);
     poly(ink, 60, 37, 65, 19.5, 104, 10, 107, 27);
     poly('#3a6173', 63, 34.5, 66, 21, 77, 18.4, 77, 31.5);
     poly('#274459', 80, 31, 80, 18, 92, 15, 93, 28);
@@ -531,8 +531,8 @@
     line('#697a83', 1, 78, 32, 79, 52);
     line('#697a83', 1, 94, 28, 95, 48);
     for (const [x, y] of [[72, 39], [87, 36]]) line(slate, 1.7, x, y, x + 4, y - 1);
-    poly('#fdfbe9', 4, 41, 15, 33.5, 56, 38.5, 48, 47);
-    poly('#b3c0bf', 5, 43, 49, 48, 49, 63, 5, 58);
+    poly(charred ? '#483a34' : '#fdfbe9', 4, 41, 15, 33.5, 56, 38.5, 48, 47);
+    poly(charred ? '#302a26' : '#b3c0bf', 5, 43, 49, 48, 49, 63, 5, 58);
     poly(ink, 6, 44, 47, 48, 47, 57, 6, 53);
     for (let i = 0; i < 3; i++) line('#acbec1', 1, 16, 46 + i * 2.5, 36, 48 + i * 2.5);
     for (const [x, y] of [[6, 45], [38, 48.5]]) {
@@ -556,20 +556,110 @@
       }
       oval(x + 1, y, 1.7, 2.2, ink);
     }
-    if (sugar) {
-      for (const [x, y] of [[10, 19], [45, 36], [74, 13], [87, 57], [107, 23]]) {
-        poly('#528e9a', x - 7, y - 4, x, y - 7, x + 7, y - 4, x + 7, y + 4,
-          x, y + 7, x - 7, y + 4);
-        poly('#fffef1', x - 6, y - 3.8, x, y - 6, x + 6, y - 3.8, x, y - 1);
-        poly('#dbfff8', x - 6, y - 3, x, y, x, y + 6, x - 6, y + 3.5);
-        poly('#8ed7df', x + 6, y - 3, x, y, x, y + 6, x + 6, y + 3.5);
-      }
-      for (const [x, y] of [[23, 9], [26, 45], [58, 17], [108, 9], [110, 56]]) {
-        poly('#fff9b7', x, y - 8, x + 2, y - 1.7, x + 6, y, x + 2, y + 1.7,
-          x, y + 8, x - 2, y + 1.7, x - 6, y, x - 2, y - 1.7);
-        oval(x, y, 1.7, 2, 'white');
+  }
+
+  const blastAt = .7, blastEnd = 3.2;
+  let textures, wreck;
+  // The same seeded turbulence gives the fire, its cooling smoke and the
+  // streaks of soot a ragged edge. Generate these three small sprites once.
+  function plumes() {
+    if (textures) return textures;
+    const n = 192, field = new Float32Array(n * n);
+    let seed = 781;
+    for (let step = 64, weight = 1; step >= 1; step /= 2, weight *= .69) {
+      const side = n / step + 1;
+      const lattice = Float32Array.from({length:side * side}, () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 4294967296 - .5;
+      });
+      for (let y = 0; y < n; y++) {
+        const row = Math.floor(y / step) * side, fy = y % step / step;
+        for (let x = 0; x < n; x++) {
+          const i = row + Math.floor(x / step), fx = x % step / step;
+          const a = lattice[i] * (1 - fx) + lattice[i + 1] * fx;
+          const b = lattice[i + side] * (1 - fx) + lattice[i + side + 1] * fx;
+          field[x + n*y] += (a * (1 - fy) + b * fy) * weight;
+        }
       }
     }
+    function sprite(kind) {
+      const plate = document.createElement('canvas');
+      plate.width = plate.height = n;
+      const c = plate.getContext('2d'), image = c.createImageData(n,n), data = image.data;
+      for (let i = 0; i < field.length; i++) {
+        const x = (i % n) / n - .5, y = Math.floor(i / n) / n - .5;
+        const r = Math.hypot(x,y), f = field[i];
+        const heat = 1 - 2.8*r + f*.65;
+        const alpha = Math.min((.5-r)*15,heat*4);
+        const j = i*4;
+        if (kind === 'fire') {
+          data[j] = 130 + 460*heat;
+          data[j+1] = 22 + 269*heat;
+          data[j+2] = 9 + 530*Math.max(0,heat-.55);
+          data[j+3] = alpha*230;
+        } else if (kind === 'smoke') {
+          const light = 63 - y*106 - 82*f;
+          data[j] = light + 9;
+          data[j+1] = light;
+          data[j+2] = light - 3;
+          data[j+3] = alpha*202;
+        } else {
+          const rust = Math.max(0, f-.08);
+          data[j] = 8 + rust*105;
+          data[j+1] = 9 + rust*51;
+          data[j+2] = 10 + rust*29;
+          data[j+3] = 212 - f*53;
+        }
+      }
+      c.putImageData(image,0,0);
+      return plate;
+    }
+    return textures = {fire:sprite('fire'),smoke:sprite('smoke'),soot:sprite('soot')};
+  }
+
+  function drawCar(ctx,x,y,w,h,charred) {
+    const car = document.getElementById('suvArt');
+    if (!car?.naturalWidth) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(w/120,h/80);
+      draw(ctx,'suv',60,74,{charred});
+      ctx.restore();
+      return;
+    }
+    // Keep the original silhouette and chrome detail. The source stays pristine
+    // for other saves, and no pixel readback is needed when playing offline.
+    if (charred && !wreck) {
+      wreck = document.createElement('canvas');
+      wreck.width = car.naturalWidth;
+      wreck.height = car.naturalHeight;
+      const c = wreck.getContext('2d');
+      c.drawImage(car,0,0);
+      c.globalCompositeOperation = 'source-atop';
+      const {soot,smoke} = plumes();
+      c.scale(wreck.width/576,wreck.height/384);
+      c.drawImage(soot,0,0,576,384);
+      c.globalAlpha = .22;
+      for (let i=0; i<12; i++) {
+        const sx = (i*151)%605, sy=(i*97)%372;
+        c.drawImage(smoke,sx-70,sy-99,98+i%6*11,160+i%5*20);
+      }
+      c.globalAlpha = .27;
+      c.fillStyle = c.createPattern(soot,'repeat');
+      c.fillRect(0,0,576,384);
+      c.globalAlpha = 1;
+      c.strokeStyle = '#ffdcaa6a';
+      c.lineWidth = 1.3;
+      for (const points of [[41,226,147,279,247,229],[285,145,523,54],[271,231,546,136],[141,175,253,222],
+        [161,177,202,158,209,165,218,156,274,149],[198,111,202,158,193,164,215,193],
+        [171,144,182,148,191,139,202,158,214,156,231,122],[254,218,241,191,228,189,202,158],
+        [212,175,221,170,239,183,236,162,265,182],[158,161,190,164,174,177],[235,202,228,189,236,175]]) {
+        c.beginPath();
+        for (let i=0;i<points.length;i+=2) c.lineTo(points[i],points[i+1]);
+        c.stroke();
+      }
+    }
+    ctx.drawImage(charred ? wreck : car,x,y,w,h);
   }
 
   // Open shelves of boxes, bottles and singles for the two shops along Kawagoe-kaido.
@@ -783,7 +873,7 @@
   }
 
   // Clip reflected faces to the three side windows; the driver's seat stays empty.
-  function reflection(arrival, outfit, bald, time) {
+  function reflection(arrival, outfit, bald, time, burnt) {
     g.save();
     g.beginPath();
     for (const pane of [[60, 42, 63, 31, 75, 26, 77, 39],
@@ -794,15 +884,15 @@
     }
     g.clip();
     box(59, 11, 56, 32, wash(11, 43, '#94b6c267', '#35506a8a'));
-    g.globalAlpha = 0.83;
+    g.globalAlpha = burnt ? .65 : .83;
     const faces = arrival ? [[86, 50, 'hero', 0]] :
       [[69, 56, 'student', 1], [86, 50, 'hero', 0], [104, 44, 'student', 3]];
     for (const [x, y, kind, variant] of faces) {
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height: 29, variant, outfit, bald: kind === 'hero' && bald, t: time
+        kind, height: 29, year:arrival?1:6, variant, outfit, bald: kind === 'hero' && bald, t: time
       });
     }
-    g.globalAlpha = 1;
+    g.globalAlpha = burnt ? .48 : 1;
     box(59, 11, 56, 32, '#8fe0e820');
     poly('#defbff47', 60, 37, 113, 16, 114, 18, 60, 39);
     for (const x of [66, 80, 100]) line('#dcfffa53', 0.62, x - 6, 44, x + 6, 12);
@@ -842,32 +932,29 @@
   }
 
   function sugarSpell(time, inFront) {
+    const gather = 1 - (time / blastAt) ** 3;
     if (!inFront) {
-      aura(473, 230, 320, '#a0faffbd');
+      aura(473, 230, 320, '#a0faff8f');
       for (const r of [207, 249, 262]) {
         g.beginPath();
-        g.ellipse(480, 337, r, r * 0.26, 0, 0, 2 * Math.PI);
+        g.ellipse(480, 337, r * gather, r * gather * .26, 0, 0, 2 * Math.PI);
         g.strokeStyle = '#a7ffffa3';
         g.lineWidth = r === 249 ? 5 : 2;
         g.stroke();
       }
     }
-    const colors = ['#ffaf61', '#ffd466', '#9dffc6', '#a7c2ff'];
-    for (let i = 0; i < 24; i++) {
-      const a = i * Math.PI / 12 + time * 0.14;
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7 + time * 1.7 + (1-gather)*.9;
       const front = Math.sin(a) > 0;
       if (front !== inFront) continue;
-      const x = 480 + Math.cos(a) * (275 + i % 3 * 7);
-      const y = 228 + Math.sin(a) * 148 - Math.cos(a) * 46 + 12 * Math.sin(i + time * 1.8);
-      const r = (front ? 12 : 8) + 2 * (i * 17 % 6);
+      const x = 480 + Math.cos(a) * (275 + i % 3 * 7) * gather;
+      const y = 228 + (Math.sin(a) * 148 - Math.cos(a) * 46 + 12 * Math.sin(i + time * 1.8)) * gather;
+      const r = (front ? 12 : 8) + 1.25 * (i * 17 % 6);
       aura(x, y, r * 2.3, '#b5fffcaa');
-      crystal(x, y, r, i % 3 === 0 ? null : colors[i % 4]);
+      crystal(x, y, r);
     }
     if (!inFront) return;
-    for (const [i, [x, y, radius]] of [[310, 235, 14], [376, 122, 25], [402, 134, 13],
-      [603, 207, 17], [645, 194, 11], [546, 339, 16], [392, 342, 19]].entries()) {
-      crystal(x, y, radius, i % 3 ? colors[i % 4] : null);
-    }
+    aura(480,228,(1-gather)*330+1,'#ffffede6');
     for (let i = 0; i < 48; i++) {
       const x = 183 + i * 181 % 595;
       const y = 405 - (i * 173 + time * (16 + i % 9)) % 373;
@@ -878,6 +965,76 @@
         x - size * 0.8, y, x - size * 0.2, y - 1);
       oval(x, y, size * 0.21, size * 0.22, 'white');
     }
+  }
+
+  // The spell is sampled at elapsed time, never stepped by frame count. Flame
+  // expands fast, smoke lags and rises, then gravity brings down the candy.
+  function explosion(t,front) {
+    const length = blastEnd - blastAt;
+    if (t >= length) return;
+    const {fire,smoke} = plumes();
+    const spread = 1 - Math.exp(-8*t);
+    g.save();
+    if (!front) {
+      g.globalAlpha = Math.exp(-3*t);
+      aura(480,227,540,'#ff8618ef');
+      g.save();
+      g.translate(480,341);
+      g.scale(1,.26);
+      aura(0,0,576,'#ffbb3f');
+      g.beginPath();
+      g.arc(0,0,90 + 640*spread,0,2*Math.PI);
+      g.lineWidth = 4 + 14*spread;
+      g.strokeStyle = '#fff6cbb2';
+      g.stroke();
+      g.restore();
+    }
+    for (const hot of [false,true]) {
+      const sprite = hot ? fire : smoke;
+      for (let i=front?0:1; i<34; i+=2) {
+        const a = i*2.4, dt = t - (i%7)*.027;
+        const life = hot ? .6 + (i%6)*.072 : length - i%8*.08;
+        if (dt < 0 || t >= life) continue;
+        const s = 1 - Math.exp(-dt*(hot?11:6));
+        const offset = 45 + (i*67)%190;
+        const x = 480 + offset*Math.cos(a)*s + (hot?0:58*dt);
+        const y = 251 + offset*Math.sin(a)*.61*s - (hot?138:94+i%6*18)*dt;
+        const size = (164 + i%4*49)*s + (hot?81:dt*57);
+        g.save();
+        g.translate(x,y);
+        g.rotate(a + dt*(i%3-1));
+        g.globalAlpha = Math.min(1,(1-t/life)*(hot ? 1.95 : front ? .84 : 1.7));
+        g.drawImage(sprite,-size/2,-size/2,size,size);
+        g.restore();
+      }
+    }
+    if (front) {
+      g.globalAlpha = Math.exp(-4*t);
+      g.globalCompositeOperation = 'lighter';
+      aura(480,231,397,'#ffb720');
+      aura(480,231,250,'#fff2c0');
+      for (let i=0;i<144;i++) {
+        const dt = t - (i%9)*.024;
+        if (dt<=0) continue;
+        const a = i*2.4 + Math.sin(i)*.23, speed = 220 + (i*101)%591;
+        const vx = Math.cos(a)*speed, vy = Math.sin(a)*speed - 244;
+        const x = 480 + 81*Math.sin(i*7) + vx*dt;
+        const y = 234 + 67*Math.cos(i*5) + vy*dt + 402*dt*dt;
+        if (x < 0 || x > 960 || y < 0 || y > 389 + i%73) continue;
+        g.globalAlpha = Math.max(0,1-t/length);
+        if (i%8 === 0) {
+          g.save();g.translate(x,y);g.rotate(a+t*7);
+          g.globalCompositeOperation = 'source-over';
+          crystal(0,0,5 + i%7,i%3===0 ? '#ffa135' : null);
+          g.restore();
+        } else {
+          const tail = .036*Math.exp(-1.8*dt);
+          line('#ff6f1c80',3,x,y,x-vx*tail,y-(vy+804*dt)*tail);
+          line('#ffdf7d',1.25,x,y,x-vx*tail*.68,y-(vy+804*dt)*tail*.68);
+        }
+      }
+    }
+    g.restore();
   }
 
   function rugbyBall(x, y, angle, scale) {
@@ -894,11 +1051,19 @@
     g.restore();
   }
 
-  function drawGateScene(ctx, { time = 0, sugar = false, outfit = 'standard', bald = false, arrival = false } = {}) {
+  function drawGateScene(ctx, { time = 0, sugar = false, charred = false, outfit = 'standard', bald = false, arrival = false } = {}) {
     g = ctx;
     g.save();
     g.lineJoin = 'round';
     g.lineCap = 'round';
+    const elapsed = time - blastAt;
+    const burnt = sugar ? elapsed >= 0 : charred;
+    if (sugar && burnt && elapsed < .75) {
+      const kick = .054*Math.exp(-6*elapsed);
+      g.translate(480+Math.sin(elapsed*51)*kick*130,300+Math.cos(elapsed*63)*kick*78);
+      g.scale(1+kick,1+kick);
+      g.translate(-480,-300);
+    }
     const forecourt=document.getElementById('arrivalArt');
     if(forecourt?.naturalWidth)g.drawImage(forecourt,0,0,960,600);
     else gateBackdrop(arrival, sugar);
@@ -906,18 +1071,14 @@
     function person(kind, x, y, height, dir, variant = 0, pose, friend) {
       oval(x + height * 0.09, y - 1, height * 0.32, height * 0.066, '#14243e42');
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height, dir, variant, outfit, bald: kind === 'hero' && bald, t: time,
+        kind, height, dir, year:arrival?1:sugar?5:6, variant, outfit, bald: kind === 'hero' && bald, t: time,
         pose, friend, hasBag: pose !== 'graduate'
       });
-      return {x, y, height};
+      return {kind,x,y,height,variant,year:arrival?1:sugar?5:6};
     }
-    if (sugar) {
-      person('student', 85, 299, 78, 0.8, 1);
-      person('hero', 132, 314, 88, 0.14);
-      sugarSpell(time, false);
-    } else if (arrival) {
+    if (arrival && !sugar) {
       person('teacher', 718, 270, 85, 2.45);
-    } else {
+    } else if (!sugar) {
       // Three separate rows of five keep the new teacher's arithmetic visible.
       for (let row = 0; row < 3; row++) {
         for (let col = 0; col < 5; col++) {
@@ -940,23 +1101,47 @@
     g.save();
     g.translate(carX, carY);
     g.scale(scale, scale);
-    oval(0, -9, 60, 10, '#1a25372e');
-    poly('#14233568', -58, -7, -36, 0, 9, 2, 59, -11, 51, -26, -36, -21);
     g.save();
-    const car=document.getElementById('suvArt');
-    if(car?.naturalWidth)g.drawImage(car,-60,-74,120,80);
-    else suv({ sugar: false });
+    g.translate(0,-9);g.rotate(-.25);g.scale(1,.32);
+    for (let r=67;r>0;r-=6) oval(0,0,r,r,'#0d08061e');
     g.restore();
-    g.translate(-60, -74);
-    if (!sugar) reflection(arrival, outfit, bald, time);
-    if (sugar) {
-      line('#aafae8', 1.4, 3, 40, 15, 33, 25, 13, 76, 2, 105, 7, 110, 29);
-      for (const [x, y] of [[10, 47.5], [42, 51]]) aura(x, y, 13, '#fffcadb8');
+    poly('#120f0f75', -55, -13, -16, 6, 16, 1, 68, -19, 51, -26, -36, -21);
+    oval(-16,5,10,1.75,'#0c0906a8');
+    oval(41,-12,10,1.75,'#0c0906a8');
+    if (burnt) {
+      g.save();
+      g.translate(0,-6);g.rotate(-.21);g.scale(1,.31);
+      aura(0,0,91,'#1b0d02ec');
+      g.globalCompositeOperation = 'multiply';
+      g.globalAlpha = .55;
+      const {smoke}=plumes();
+      for (let i=0; i<22; i++) {
+        const x = Math.cos(i*2.4)*(39+i%23), y = Math.sin(i*2.4)*(31+i%18);
+        g.drawImage(smoke,x-23,y-24,56,51);
+      }
+      g.restore();
     }
+    g.restore();
+    if (sugar) {
+      if (burnt) explosion(elapsed,false);
+      else sugarSpell(time,false);
+    }
+    g.save();
+    g.translate(carX, carY);
+    g.scale(scale, scale);
+    if (sugar && burnt && elapsed < .39) {
+      const lift = 139*elapsed*(.39-elapsed);
+      g.translate(0,-lift);
+      g.rotate(lift*.008);
+    }
+    drawCar(g,-60,-74,120,80,burnt);
+    g.translate(-60, -74);
+    if (!sugar) reflection(arrival, outfit, bald, time, burnt);
     g.restore();
 
     if (sugar) {
-      sugarSpell(time, true);
+      if (burnt) explosion(elapsed,true);
+      else sugarSpell(time,true);
     } else if (arrival) {
       person('hero', 494, 363, 105, 3.04);
     } else {
@@ -965,13 +1150,6 @@
       const yosuke = person('student', 497, 374, 115, 1.6, 1, 'graduate');
       person('student', 397, 366, 123, 1.02, 3, 'graduate', hero);
       person('student', 546, 367, 118, 2.12, 0, 'graduate', yosuke);
-    }
-    if (sugar) {
-      for (let i = 0; i < 40; i++) {
-        const x = (31 + i * 173 + time * (19 + i % 22) + 22 * Math.cos(time + i)) % 1020 - 30;
-        const y = (i * 229 + time * (12 + i % 18) + 5 * Math.sin(i + time)) % 630 - 15;
-        oval(x, y, 1.6, 1.6, '#ffffff94');
-      }
     }
     g.restore();
   }
@@ -988,5 +1166,5 @@
     g.restore();
   }
 
-  globalThis.JohokuLandmarks = { draw, drawGateScene };
+  globalThis.JohokuLandmarks = { draw, drawCar, drawGateScene, blastAt, blastEnd };
 })();

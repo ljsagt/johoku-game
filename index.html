@@ -56,6 +56,10 @@
   </header>
   <aside id="toast" role="status" aria-live="polite"></aside>
   <footer>
+    <button type="button" id="speech" data-do="story" hidden>
+      <canvas id="speaker" width="102" height="124" aria-hidden="true"></canvas>
+      <span id="words"></span><small id="more">詳しく</small>
+    </button>
     <div id="hint"></div>
     <nav id="mapScale" aria-label="校内図の表示範囲">
       <button type="button" data-panel="all" aria-pressed="true">全体</button>
@@ -77,6 +81,8 @@
   <img id="motherArt" src="art/mother.webp" alt="">
   <img id="staffArt" src="art/staff.webp" alt="">
   <img id="staffRightArt" src="art/staff-right.webp" alt="">
+  <img id="headsArt" src="art/faculty-turns.webp" alt="">
+  <img id="lessonArt" src="art/lesson.webp" alt="">
   <img id="classroomArt" src="art/classroom.webp" alt="">
   <img id="desksArt" src="art/desks.webp" alt="">
   <img id="hallwayArt" src="art/hallway.webp" alt="">
@@ -111,6 +117,8 @@
 <script src="courtyard.js"></script>
 <script src="rooms.js"></script>
 <script src="combat.js"></script>
+<script src="errands.js"></script>
+<script src="memories.js"></script>
 <script src="arcade.js"></script>
 <script src="sounds.js"></script>
 <script src="game.js"></script>

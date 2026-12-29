@@ -7,16 +7,36 @@
     ['gate','正門',304,539],['senior','高校棟',311,403],['junior','中学棟',83,380],
     ['common','共通棟',209,397],['hall','講堂',330,452],['budo','武道館',60,212],
     ['office','管理棟',262,470],['archery','弓道場',92,418],
-    ['field','土のグラウンド',302,148],['passage','校舎下の通路',260,261],
+    ['field','土のグラウンド',302,148],['passage','共通棟と高校棟の吹き抜け',266,254],
     ['clock','丸時計',281,413],['car','白いパジェロ',299,509],
     ['south','南門',85,83],['west','西門',421,205],['tennis','テニスコート',118,131]
   ].map(([id,name,x,y])=>({id,name,x,y}));
   const byId = Object.fromEntries(spots.map(spot=>[spot.id,spot]));
+  const entrances=[byId.junior,byId.common,byId.senior];
   const distance = (a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
   const rectangle = ({x,y,w,h})=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
   const car = {x:274,y:506,w:20,h:15};
   const corners = Object.entries(buildings).map(([key,b])=>[key==='arts'?'common':key,rectangle(b)]);
   corners.push(['office',office],['car',rectangle(car)]);
+  // The two rails extend into the lips of the landing. Route around the
+  // foot of the stairs, never diagonally through the side of a step.
+  const {steps,atrium}=JohokuCampus.site;
+  const upper={
+    common:{id:'common',name:'共通棟２階',x:atrium.x+5,y:byId.passage.y},
+    senior:{id:'senior',name:'高校棟２階',x:atrium.x+atrium.w-5,y:byId.passage.y}
+  };
+  const onLanding=a=>a.x>=atrium.x&&a.x<=atrium.x+atrium.w&&a.y>=atrium.y&&a.y<=atrium.y+atrium.h;
+  function sideDoor(a){
+    if(onLanding(a)){
+      if(a.x<=upper.common.x+7)return upper.common;
+      if(a.x>=upper.senior.x-7)return upper.senior;
+    }
+  }
+  for(const edge of [steps.x-3,steps.x+steps.w+3]){
+    corners.push(['passage',rectangle({x:edge-.5,y:steps.y+1,w:1,h:steps.h})]);
+    const start=edge<steps.x?atrium.x:edge;
+    corners.push(['passage',rectangle({x:start,y:atrium.y,w:steps.x-atrium.x-3,h:1})]);
+  }
   // Each convex footprint is the intersection of the inward-facing half planes.
   function edges(vertices,margin) {
     return vertices.map(([x,y],i)=>{
@@ -83,17 +103,20 @@
     for (let i=end;i>=0;i=previous[i])path.unshift(nodes[i]);
     return path;
   }
-  function create(start) {
+  function create(start,charred=false) {
+    const places=charred?spots.map(s=>s.id==='car'?{...s,name:'黒焦げのパジェロ'}:s):spots;
     const saved=Number.isFinite(start?.x)&&Number.isFinite(start?.y)&&walkable(start.x,start.y);
     const {x,y}=saved?start:byId.gate;
     const actor={x,y,moving:false,dir:-Math.PI/2,phase:0};
     let path=[];
     function stop(){path=[];actor.moving=false;}
     function pick(x,y){
-      const spot=spots.find(p=>distance(p,{x,y})<9);
+      const side=sideDoor({x,y});
+      if(side)return side;
+      const spot=places.find(p=>distance(p,{x,y})<9);
       if(spot)return spot;
       const wall=walls.find(w=>inside(w.edges,x,y));
-      return wall?.id?byId[wall.id]:{x,y};
+      return wall?.id?places.find(p=>p.id===wall.id):{x,y};
     }
     function go(destination){
       const route=plan(actor,destination);
@@ -110,6 +133,11 @@
         const dx=actor.x+x*speed,dy=actor.y+y*speed;
         const tx=walkable(dx,actor.y)?dx:actor.x;
         next={x:tx,y:walkable(tx,dy)?dy:actor.y};
+        if(y<-.5)arrived=entrances.find(s=>Math.abs(tx-s.x)<8&&dy<=s.y-1.5&&actor.y>=s.y-7)?.id;
+        if(onLanding(next)){
+          if(x<-.6&&dx<=upper.common.x)arrived='common';
+          if(x>.6&&dx>=upper.senior.x)arrived='senior';
+        }
       }else if(path.length){
         const to=path[0],d=distance(actor,to);
         if(d<=speed){
@@ -126,8 +154,8 @@
       }
       return arrived;
     }
-    return {actor,step,go,stop,pick,get path(){return path;},get goal(){return path.at(-1)||null;},
-      get near(){return spots.find(s=>distance(actor,s)<13);}};
+    return {actor,spots:places,disengaged:saved&&start.disengaged===true,step,go,stop,pick,get path(){return path;},get goal(){return path.at(-1)||null;},
+      get near(){return sideDoor(actor)||places.find(s=>distance(actor,s)<13);}};
   }
-  globalThis.JohokuWalk={create,spots,walkable,car};
+  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding};
 })();

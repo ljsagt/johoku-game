@@ -106,7 +106,7 @@ with sync_playwright() as playwright:
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
     page.keyboard.press("Escape")
     tap("続きから")
-    location("角砂糖の魔法")
+    location("「糖」を守る会")
     assert save() == initial
     assert not errors, errors
     print(f"PASS {len(visited)} views, aerial hit, zoom, pan, rotation, index, arrows and unchanged save")

@@ -61,9 +61,9 @@ test('all 45 numbered doorways use the same floor, lettering and order as the ma
                    ['中1E組','中1D組','中1C組','中1B組','中1A組']);
 });
 
-test('the lesson needs the exact classroom, including the second visit to the 高2C組 blackboard', () => {
+test('the lesson needs the exact classroom, including collecting the magic chalk and revisiting the 高2C組 blackboard', () => {
   const actual=S.stages.flat().filter(s=>s.room).map(s=>s.room);
-  assert.deepEqual(actual,['中1A組','中3F組','高2C組','高2C組','高3I組']);
+  assert.deepEqual(actual,['中1A組','中1B組','中3F組','中3F組','高2C組','高2C組','高2C組','高3I組','高3I組']);
   for(const s of S.stages.flat()){
     if(s.room)assert.ok(C.classrooms.some(r=>r.label===s.room));
   }
@@ -124,7 +124,7 @@ test('each staircase stays in its wing and returns to the same end of the passag
       for(const delta of [-1,1]){
         const dest=H.landing(door,delta);
         const floor=r.floor+delta;
-        if(floor<2||floor>(r.wing==='junior'?3:5)){
+        if(floor<1||floor>(r.wing==='junior'?3:5)){
           assert.equal(dest,null);
           continue;
         }
@@ -139,6 +139,17 @@ test('each staircase stays in its wing and returns to the same end of the passag
   }
 });
 
+test('each step raises the feet in perspective, and climbing back down follows the same tread',()=>{
+  require('../hall-art.js');
+  for(let i=0;i<11;i++){
+    const p=JohokuHallArt.stairPose({offset:i/11,up:true,velocity:1});
+    const q=JohokuHallArt.stairPose({offset:(i+1)/11,up:true,velocity:1});
+    const back=JohokuHallArt.stairPose({offset:i/11-1,velocity:-1});
+    assert.ok(p.y>q.y&&p.z<q.z);
+    assert.ok(Math.abs(back.y-p.y)<1e-6&&back.down&&!p.down);
+  }
+});
+
 test('the computer room is the door between staircase A and 高3H組, with no new homeroom', () => {
   const h=JohokuHall.create('高3I組');
   assert.deepEqual(h.doors.map(d=>d.label),['Ａ階段','ＰＣルーム','高3H組','高3I組','Ｂ階段']);
@@ -146,16 +157,129 @@ test('the computer room is the door between staircase A and 高3H組, with no ne
   assert.equal(JohokuHall.create('中1A組').approach('別室',true),false);
 });
 
-test('a tap from either side of the desks reaches the board and exit without crossing a desk', () => {
+test('all three buildings start at the front door, use real landings and keep the same stair end',()=>{
+  for(const [wing,top] of [['junior',3],['common',3],['senior',5]]){
+    let h=H.fromEntrance(wing);
+    assert.equal(h.near.link,'exit');
+    assert.equal(h.anchor.floor,1);
+    for(let n=1;n<=top;n++){
+      assert.equal(h.anchor.floor,n);
+      assert.equal(h.anchor.wing,wing);
+      const from=h.doors.at(-1);
+      const to=H.landing(from,1);
+      if(n===top){assert.equal(to,null);break;}
+      const stairs=H.flight(from);
+      stairs.go(1);
+      for(let i=0;i<6;i++)assert.equal(stairs.step(.04,{}),undefined);
+      const midway=stairs.offset;
+      assert.ok(midway>0&&midway<1);
+      stairs.step(.04,{y:1});
+      assert.ok(stairs.offset<midway,'walk back against the guide');
+      const rest=stairs.offset;
+      stairs.step(.5,{});
+      assert.equal(stairs.offset,rest,'releasing the key stops between landings');
+      const restored=H.flight(from,rest);
+      let delta;
+      for(let i=0;i<130&&delta===undefined;i++)delta=restored.step(.03,{y:-1});
+      assert.equal(delta,1);
+      h=H.create(to.label,to);
+      assert.equal(h.near.label,from.label);
+    }
+    const p=S.fresh();p.name='山田';p.place='corridor';p.hall=h.position;
+    assert.deepEqual(S.restore(p).hall,p.hall);
+  }
+});
+
+test('a first year can walk to the second floor nurse, the atrium or any class without using another classroom as a shortcut',()=>{
+  for(const room of [...C.classrooms,...Object.values(H.services)]){
+    const hall=H.fromEntrance(room.wing);
+    if(room.floor!==1)assert.ok(!hall.doors.some(d=>d.label===room.label));
+    const dest=H.create(H.floor(room.wing,room.floor).label);
+    assert.ok(dest.doors.some(d=>d.label===room.label),room.label);
+  }
+  const h=H.fromEntrance('common','atrium');
+  assert.equal(h.anchor.floor,2);
+  assert.equal(h.near.link,'atrium');
+  assert.equal(h.doors.find(d=>d.link==='nurse').label,'保健室');
+  assert.equal(H.fromEntrance('senior','atrium').near.link,'atrium');
+  assert.equal(H.room('共通棟2階'),undefined);
+  assert.equal(H.floor('senior',6),undefined);
+});
+
+test('guidance walks through each intervening floor and leaves the last classroom threshold to the pupil',()=>{
+  let h=H.fromEntrance('senior');
+  const target=H.room('高3I組');
+  for(let i=1;i<5;i++){
+    const {door,delta}=H.nextDoor(h,target);
+    assert.equal(door.link,'stairs');
+    assert.equal(delta,1);
+    assert.equal(door.floor,i);
+    const to=H.landing(door,delta);
+    h=H.create(to.label,to);
+  }
+  assert.equal(H.nextDoor(h,target).door.label,'高3I組');
+  assert.equal(H.nextDoor(H.create('中1A組'),H.services.nurse).delta,-1);
+  assert.equal(H.nextDoor(H.create('中1F組'),H.services.nurse).door.link,'bridge');
+  assert.equal(H.nextDoor(H.create('中3F組'),{spot:'field'}).door.link,'atrium');
+  assert.equal(H.nextDoor(H.fromEntrance('common'),{spot:'gate'}).door.link,'exit');
+  const p=S.fresh();p.name='石井';p.place='corridor';
+  p.hall={label:'共通棟2階',x:0,y:119,stair:.42};
+  assert.deepEqual(S.restore(p).hall,p.hall);
+  assert.equal(S.restore({...p,hall:{...p.hall,stair:4}}).hall.stair,undefined);
+  assert.equal(S.restore({...p,hall:{...p.hall,label:'共通棟5階'}}).hall,undefined);
+});
+
+test('each classroom has six files of desks from the windows to the wall, with five walkable aisles', () => {
+  for(const room of C.classrooms){
+    const space=JohokuHall.study(room.label);
+    const files=[...new Set(space.desks.map(d=>d.x))].sort((a,b)=>a-b);
+    const rows=[...new Set(space.desks.map(d=>d.y))].sort((a,b)=>a-b);
+    assert.equal(files.length,6,room.label);
+    assert.ok(files[0]-56>=22&&files[0]<80&&files[5]>880,'against the walls, clear of the window frame');
+    assert.ok(rows.length>=6);
+    for(const y of rows)assert.deepEqual(space.desks.filter(d=>d.y===y).map(d=>d.x),files);
+    for(let i=0;i<files.length-1;i++){
+      const x=(files[i]+files[i+1])/2;
+      Object.assign(space.actor,{x,y:207});
+      for(const dy of [1,-1]){
+        for(let step=0;step<50;step++){
+          space.step(.03,{x:0,y:dy});
+          assert.equal(space.actor.x,x,'the whole aisle stays open');
+        }
+        assert.equal(space.actor.y,dy>0?528:170);
+      }
+    }
+  }
+});
+
+test('aisles allow one pupil abreast, with shoulder clearance on both sides and a straight route from the door',()=>{
+  const space=JohokuHall.study('中1A組');
+  for(let i=0;i<24;i++)space.step(.03,{x:0,y:1});
+  assert.ok(space.actor.y>350,'entry should line up with an aisle');
+  for(const centre of [158,318,480,642,802]){
+    const sides=[];
+    for(const side of [-1,1]){
+      Object.assign(space.actor,{x:centre,y:392});
+      for(let i=0;i<15;i++)space.step(1/60,{x:side,y:0});
+      sides.push(space.actor.x);
+    }
+    const width=sides[1]-sides[0];
+    assert.ok(width>=20&&width<=30,'two pupils cannot stand side by side at '+centre+' with '+width+' units to spare');
+    assert.equal((sides[0]+sides[1])/2,centre);
+  }
+});
+
+test('a tap from any of the five aisles reaches the board and exit without crossing a desk', () => {
   const lesson=JohokuHall.study('中1B組');
-  for (const [x,y,action] of [[790,520,'back'],[94,379,'left'],[862,375,'right'],[477,412,'middle'],
+  for (const [x,y,action] of [[790,520,'back'],[148,379,'left'],[812,375,'right'],[477,412,'middle'],
+    [314,365,'second'],[646,325,'fourth'],
     [475,173,'board'],[216,193,'front'],[263,516,'rear'],[810,173,'exit']]){
     lesson.go(x,y,action);
     let reached;
     for(let n=0;n<500&&!reached;n++){
       reached=lesson.step(.03,{x:0,y:0});
       const {x:px,y:py}=lesson.actor;
-      assert.ok(!(py>245&&py<495&&((px>151&&px<369)||(px>591&&px<809))),[px,py]);
+      if(py>220&&py<498)assert.ok(lesson.desks.every(d=>Math.abs(px-d.x)>=70),[px,py]);
     }
     assert.equal(reached,action);
     assert.equal(lesson.actor.x,x);
@@ -165,6 +289,7 @@ test('a tap from either side of the desks reaches the board and exit without cro
 
 test('manual walking stops at the desks, and cancels every leg of an assisted walk', () => {
   const lesson=JohokuHall.study('高2I組');
+  lesson.actor.x=lesson.desks[2].x;
   for(let n=0;n<25;n++)lesson.step(.04,{x:0,y:1});
   assert.ok(lesson.actor.y<=245);
   lesson.go(140,522,'far');
@@ -174,6 +299,36 @@ test('manual walking stops at the desks, and cancels every leg of an assisted wa
   for(let n=0;n<300;n++)assert.equal(lesson.step(.045,{x:0,y:0}),undefined);
   assert.equal(lesson.actor.x,x);
   assert.equal(lesson.actor.y,y);
+});
+
+test('tapping a desk finishes the turn even when the last step is a fraction short of its aisle',()=>{
+  const room=H.study('中2E組');
+  for(const [start,desk,edge] of [[632-1e-12,562,632],[652+1e-12,721,652]]){
+    for(const y of [214,504]){
+      Object.assign(room.actor,{x:start,y});
+      room.go(desk,326,'seat');
+      let arrived;
+      for(let i=0;i<240&&!arrived;i++){
+        arrived=room.step(1/120,{x:0,y:0});
+        if(room.actor.y>214&&room.actor.y<504)assert.equal(room.actor.x,edge);
+      }
+      assert.equal(arrived,'seat');
+      assert.equal(room.actor.y,326,'a corner is not the destination');
+    }
+  }
+});
+
+test('taps on outer desks stop beside the seats even when the wall is closest',()=>{
+  const lesson=JohokuHall.study('中1A組');
+  for(const x of [0,960,67,895]){
+    lesson.go(x,376,'seat');
+    let arrived;
+    for(let i=0;i<500&&!arrived;i++)arrived=lesson.step(.03,{x:0,y:0});
+    assert.equal(arrived,'seat');
+    assert.equal(lesson.actor.y,376);
+    assert.ok(x<480?lesson.actor.x>116:lesson.actor.x<844,'do not route through a wall');
+    assert.ok(lesson.desks.every(d=>Math.abs(d.x-lesson.actor.x)>=70));
+  }
 });
 
 test('after school the 選抜クラス has more pupils reading and more of them wear glasses', () => {

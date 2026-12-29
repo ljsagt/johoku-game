@@ -27,15 +27,20 @@ with sync_playwright() as pw:
             return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
 
         def check(wing,floor):
-            page.locator("#game[data-view=corridor]").wait_for()
-            assert page.locator("#chapter").inner_text()==f"{wing}　{floor}階"
+            # A landing, a staircase and a door all use the corridor camera.
+            arrived=page.locator("#game[data-view=corridor]:not([data-guiding]):not([data-stairs])")
+            arrived.locator("#chapter").filter(has_text=f"{wing}　{floor}階").wait_for(timeout=45000)
             assert not page.locator("dialog[open]").count()
             assert state()["stage"]==0 and not state()["won"]
+
+        stairs=page.locator("#game[data-view=corridor][data-stairs]")
+        walking=page.locator("#game[data-view=walk]:not([data-guiding])")
 
         # A record made with the previous release should still open on its map.
         page.evaluate("""() => {
             const p=JohokuSchool.fresh();
-            Object.assign(p,{name:'散歩',place:'campus',tidy:true,hp:1,phone:'hidden',outfit:'shirt'});
+            Object.assign(p,{name:'散歩',place:'campus',tidy:true,hp:1,phone:'hidden',outfit:'shirt',
+                memories:['chemistry','rugby','omura']});
             localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
         }""")
         page.reload()
@@ -43,9 +48,40 @@ with sync_playwright() as pw:
         tap("教室一覧")
         tap("高２")
         page.get_by_role("button",name="高2E組",exact=False).tap()
+        page.locator("#game[data-view=walk][data-guiding]").wait_for()
+        page.locator("#game[data-view=corridor][data-guiding][data-stairs]").wait_for()
+        assert "高校棟　1階" in page.locator("#chapter").inner_text()
         check("高校棟",4)
+        assert "高2E組" in page.locator("#location").inner_text()
         move("ArrowLeft","Ａ階段を使う")
         tap("Ａ階段を使う")
+        stairs.wait_for()
+        # Stop halfway up by releasing the key. A reload must restore the
+        # actual step, not the next storey and not an automatic destination.
+        page.keyboard.down("ArrowUp")
+        try:
+            assert page.evaluate("""async () => {
+                const end=performance.now()+5000;
+                while(performance.now()<end) {
+                    const p=JSON.parse(localStorage.getItem('johoku.rokunen.v1'));
+                    if(p.hall?.stair>.1 && p.hall.stair<.8)return true;
+                    await new Promise(requestAnimationFrame);
+                }
+                return false;
+            }""")
+        finally:
+            page.keyboard.up("ArrowUp")
+        page.reload()
+        tap("続きから")
+        stairs.wait_for()
+        saved=state()["hall"]["stair"]
+        assert .1<saved<1 and not page.locator("#game[data-guiding]").count()
+        assert "4階 → 5階" in page.locator("#location").inner_text()
+        tap("廊下に戻る")
+        check("高校棟",4)
+        assert "stair" not in state()["hall"]
+        tap("Ａ階段を使う")
+        stairs.wait_for()
         tap("5階へ上がる")
         check("高校棟",5)
         move("ArrowRight","ＰＣルームに入る")
@@ -62,28 +98,33 @@ with sync_playwright() as pw:
         tap("4階へ下りる")
         check("高校棟",4)
         tap("屋外へ")
+        page.locator("#game[data-guiding][data-stairs]").wait_for()
+        walking.wait_for(timeout=45000)
         # Interrupting guidance must cancel the destination and preserve position.
         page.locator("#dock [data-do=guide]").tap()
         page.wait_for_timeout(280)
         page.keyboard.down("ArrowDown")
         page.wait_for_timeout(240)
         page.keyboard.up("ArrowDown")
-        page.locator("#game[data-view=walk]").wait_for()
+        walking.wait_for()
         assert "移動中" not in page.locator("#location").inner_text()
         tap("校内図")
         pos=state()["outside"]
         tap("校内散策")
         page.reload()
         tap("続きから")
-        page.locator("#game[data-view=walk]").wait_for()
+        walking.wait_for()
         assert pos==state()["outside"]
         page.locator("#dock [data-do=guide]").tap()
         check("中学棟",3)
         tap("中1A組に入る")
-        tap("開始する")
-        page.locator("#game[data-view=fight]").wait_for()
-        # With one hit point, leave the enemy AI to run the real defeat path.
+        page.locator("#game[data-view=study][data-combat] #speech").wait_for()
+        assert not page.locator("dialog[open]").count()
+        # Give the pupil one step to leave the introductory grace period, then
+        # let the opponents land a real hit against the one-point save.
+        page.keyboard.press("ArrowLeft",delay=180)
         page.locator("#game[data-view=nurse]").wait_for(timeout=30000)
+        assert state()["bag"]["kind"]=="classroom" and state()["shaves"]==1
         tap("カバンを取りに行く")
         assert "スクールバッグ" in page.locator("#sheetTitle").inner_text()
         tap("受け取る")
@@ -91,8 +132,10 @@ with sync_playwright() as pw:
         assert state()["bag"] is None
         page.locator("#dock [data-do=bag] .item.satchel").wait_for()
         tap("中1A組に入る")
-        page.get_by_text("見学者名簿を取り返す",exact=True).wait_for()
-        tap("廊下に戻る")
+        page.locator("#game[data-view=study][data-combat] #speech").wait_for()
+        assert "名簿" in page.locator("#words").inner_text()
+        page.keyboard.press("Escape")
+        tap("廊下へ戻る")
         check("中学棟",3)
         assert not errors,errors
         print("PASS",engine,"legacy save, stairs, PC, route interruption, outdoor recall and defeat to doorway",flush=True)

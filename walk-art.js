@@ -178,45 +178,76 @@
       g.roundRect(15+16*i,12+16*i,a-30-32*i,b-24-32*i,188-i*16);
       g.strokeStyle='#fffae39a';g.lineWidth=2;g.stroke();
     }
-    // White chalk rather than green playing surfaces. One handball court on the left.
-    const l=114, r=648, cy=171;
-    border(sand,l,71,r-l,200,3);
-    line(sand,2,(r+l)/2,71,(r+l)/2,271);
-    for(const x of [l,r]){
-      const sign=x===l?-1:1;
-      g.beginPath();g.ellipse(x,cy,85,71,0,sign<0?-1.57:1.57,sign<0?1.57:4.71);
-      g.strokeStyle=sand;g.lineWidth=2.5;g.stroke();
-      // The net stands on the sideline. Its uprights must not lean with the
-      // perspective of the ground, even on the opposite end of the court.
-      g.save();g.translate(x,cy);
-      const [upX,upY]=flat?[0,-58]:inverse(0,-58);
-      poly('#4c362532',0,-33,0,33,36,82,36,16);
-      const back=sign*27;
-      for(let u=-33;u<=34;u+=6)line('#fff5d2c4',.9,upX,u+upY,back+upX,u+upY+16,back,u);
-      for(let i=0;i<9;i++){
-        const dx=back+upX*i/8,dy=(upY+16)*i/8;
-        line('#fff5d29a',.85,dx,dy-33,dx,dy+33);
+    // From the school steps, look across the handball goals to football on
+    // the left and rugby on the right. All three use the same dirt surface.
+    for(const [club,rect] of Object.entries(site.courts)){
+      const l=(rect.x-x)*6,t=(rect.y-y)*4,cw=rect.w*6,ch=rect.h*4;
+      g.save();g.translate(l,t);
+      border(sand,0,0,cw,ch,2.8);
+      line(sand,2.3,cw/2,0,cw/2,ch);
+      if(club==='soccer'){
+        g.beginPath();g.ellipse(cw/2,ch/2,58,40,0,0,2*Math.PI);g.stroke();
+        oval(sand,cw/2,ch/2,3.4,2.2);
       }
-      const edge=[0,-33,upX,upY-33,upX,upY+33,0,33];
-      line('#772d1f',5,...edge);
-      g.setLineDash([9,9]);line(sand,4,...edge);g.restore();
-    }
-    border(sand,708,64,755,405,3);
-    border(sand,708,132,174,269,2);
-    border(sand,1289,132,174,269,2);
-    g.beginPath();g.ellipse(1085,267,106,72,0,0,Math.PI*2);g.stroke();
-    line(sand,2,1085,64,1085,468);
-    const [dx,dy]=flat?[0,-136]:inverse(0,-136);
-    const [u,v]=flat?[0,-62]:inverse(0,-62);
-    for(const x of [714,1456]){
-      for(const y of [220,314]){
-        line('#47372677',5,x,y,x+80,y+114);
-        line('#555041',7,x,y,x+dx,y+dy);
-        line('#faf3d7',4.5,x-1,y,x+dx-1,y+dy);
-        line('#334b41',10,x,y,x+dx*.18,y+dy*.18);
+      for(const sign of [1,-1]){
+        g.save();g.translate(sign>0?0:cw,ch/2);
+        if(club==='rugby'){
+          for(const d of [19,148])line(sand,2,sign*d,-ch/2,sign*d,ch/2);
+          g.setLineDash([11,8]);
+          for(const d of [45,cw/2-66])line(sand,1.8,sign*d,-ch/2,sign*d,ch/2);
+          g.setLineDash([]);
+          const [dx,dy]=flat?[0,-114]:inverse(0,-114);
+          const [u,v]=flat?[0,-49]:inverse(0,-49);
+          g.translate(sign*19,0);
+          for(const post of [-36,36]){
+            line('#47372666',5,0,post,82,post+93);
+            line('#555041',7,0,post,dx,post+dy);
+            line('#faf3d7',4.5,-1,post,dx-1,post+dy);
+            line('#334b41',10,0,post,dx*.18,post+dy*.18);
+          }
+          line('#5c5545',7,u,v-36,u,v+36);line('#fffae1',4,u,v-37,u,v+35);
+        }else{
+          const soccer=club==='soccer';
+          if(soccer){
+            border(sand,0,-77,96*sign,154,2.3);
+            border(sand,0,-39,34*sign,78,2.3);
+            oval(sand,sign*68,0,3,2);
+          }else{
+            for(const r of [53,73]){
+              if(r===73)g.setLineDash([7,6]);
+              g.beginPath();g.ellipse(0,0,r*1.45,r,0,sign>0?-1.57:1.57,sign>0?1.57:4.71);
+              g.strokeStyle=sand;g.lineWidth=2;g.stroke();
+            }
+            g.setLineDash([]);
+          }
+          const z=soccer?52:43,half=soccer?30:23;
+          const [upX,upY]=flat?[0,-z]:inverse(0,-z);
+          poly('#4c362543',0,-half,0,half,36,half+53,36,53-half);
+          const back=-sign*(soccer?30:22);
+          for(let u=-half;u<=half;u+=5)line('#fff9dfa0',.9,upX,u+upY,back+upX,u+upY+12,back,u);
+          for(let i=0;i<8;i++){
+            const dx=back+upX*i/7,dy=(upY+12)*i/7;
+            line('#fff5d295',.9,dx,dy-half,dx,dy+half);
+          }
+          const frame=[0,-half,upX,upY-half,upX,upY+half,0,half];
+          line(soccer?'#77705c':'#742c20',5,...frame);
+          if(!soccer)g.setLineDash([8,8]);
+          line(sand,soccer?3.2:4,...frame);
+        }
+        g.restore();
       }
-      line('#5c5545',7,x+u,220+v,x+u,314+v);
-      line('#fffae1',4,x+u,219+v,x+u,313+v);
+      // Painted team boards at the far touchline, clear of the running lanes.
+      const label={soccer:'サッカー部',rugby:'ラグビー部',handball:'ハンドボール部'}[club];
+      const bx=club==='handball'?cw*.72:cw*.38,half=label.length*7.5+7;
+      g.save();g.translate(bx,-3);
+      poly('#4b332853',-half,0,half,0,half+17,10,17-half,10);
+      if(!flat)g.transform(1,0,1.5*s,c,0,0);
+      box('#333734',-half,-21,2*half,21);
+      box(club==='soccer'?'#264377':club==='rugby'?'#6d3127':'#275743',-half,-20,2*half,18);
+      border('#e4cfa5',-half+2,-19,2*half-4,16,.8);
+      letters('#fff1c9',label,0,-11,13);
+      g.restore();
+      g.restore();
     }
     for(let x=0;x<a;x+=42)line('#352d2a59',3,x,-4,x+41,46);
     g.save();
@@ -300,11 +331,10 @@
     for(let i=0;i<9;i++)litter(1475+rand()*810,1590+rand()*580,103,51,18);
   }
 
-  function vehicle(x,y,car){
+  function vehicle(x,y,charred){
     g.save();g.translate(x,y);
     g.imageSmoothingQuality='high';
-    if(car?.naturalWidth)g.drawImage(car,-78,-93,152,101);
-    else{g.scale(1.22,1.22);JohokuLandmarks.draw(g,'suv',0,0);}
+    JohokuLandmarks.drawCar(g,-78,-93,152,101,charred);
     g.restore();
   }
 
@@ -376,7 +406,7 @@
     g.restore();
   }
 
-  function entryApron(x,y,w){
+  function entryApron(x,y,w,name){
     g.save();g.translate(x,y);
     pool(0,2,w*.67,25,'#15212fba');
     for(let i=2;i>=0;i--){
@@ -385,6 +415,14 @@
       box(i%2?'#b1a588':'#978871',-spread,v,spread*2,2.7);
       box('#ddc89d',-spread,v,spread*2,.65);
       for(let j=-2;j<3;j++)box('#3c38405a',j*31,v,1,3);
+    }
+    // Leave the middle of the doormat clear for the player's feet.
+    box('#252520',-86,13,172,25);
+    box('#24463e',-85,14,170,23);
+    border('#d5bb8d',-83,15,166,21,1);
+    letters('#f8edcb',name+' 入口',-44,26,12);
+    for(const x of [35,58]){
+      line('#f8edcb',3,x-8,29,x,21,x+8,29);
     }
     for(const d of [-1,1]){
       line('#2528327f',4,d*w/2,2,d*w/2+27,37);
@@ -423,49 +461,120 @@
     g.restore();
   }
 
+  // The top landing is one short flight above pitch level. Keep the camera
+  // on the physical map, so the rise is visible in the pupil's foot position.
+  const rise=23,treads=8;
+  const on=(rect,x,y)=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h;
+  function floorPoint(x,y){
+    const [u,v]=project(x,y),{steps,atrium}=site;
+    if(on(atrium,x/6,y/4))return [u,v-rise];
+    if(on(steps,x/6,y/4))return [u,v-Math.round((y/4-steps.y)*treads/steps.h)*rise/treads];
+    return [u,v];
+  }
+
   function coveredPassage(){
-    // The ground entrance sits between the tall wings and the art rooms.
-    const {x,y,w}=site.buildings.arts, left=x*6, right=(x+w)*6, bottom=y*4;
-    box('#574f45',left,956,w*6,bottom-956);
-    for(let j=0;j<9;j++){
-      for(let i=0;i<13;i++)
-        box(j%2===i%2?'#865947':'#97654f',left+2+i*24.6,957+j*13,23.7,12.2);
+    const {steps,atrium}=site;
+    const left=atrium.x*6,top=atrium.y*4,w=atrium.w*6,h=atrium.h*4;
+    const l=steps.x*6,r=l+steps.w*6,foot=steps.y*4,run=steps.h*4;
+    const up=height=>flat?[0,0]:inverse(0,-height);
+    g.save();g.translate(...up(rise));
+    box('#453a2e',left,top,w,h);
+    for(let row=0;row<10;row++){
+      for(let j=0;j<(row%2?14:13);j++){
+        const x=left+25*j-(row%2)*12;
+        const brick=['#966950','#986149','#865a47','#77503d'][(row*3+j*11)%4];
+        box(brick,Math.max(left,x)+1,top+row*12+1,Math.min(left+w,x+25)-Math.max(x,left)-1,11);
+      }
     }
-    box('#18253386',left,978,w*6,bottom-978);
-    for(const x of [left+11,(left+right)/2,right-11]){
-      poly('#111a2294',x-10,981,x+10,978,x+96,1075,x+73,1078);
-      upright(x,981);
-      oval('#303333',0,0,14,7);
-      box('#655e53',-13,-94,26,95);box('#c0b7a0',-12,-94,11,96);
-      box('#a09781',-1,-94,7,95);box('#302f2b',11,-94,2,91);
-      oval('#ded4bf',0,-94,13,6);oval('#918a7b',0,-94,10,4);
+    box('#18253369',left,top+3,w,h-3);
+    for(const [x,end] of [[left,l],[r,left+w]]){
+      box('#49443d',x,top-4,end-x,10);box('#b1ab9c',x,top-3,end-x,5);
+      line('#d8caba',1,x,top-3,end,top-3);
+    }
+    // A ribbed strip across the edge of the landing.
+    box('#27251f',l,top+3,r-l,8);
+    for(let i=l+2;i<r-2;i+=6)box('#d9ac58',i,top+4,4,5);
+    g.restore();
+    for(let i=0;i<treads;i++){
+      const y=foot+run*i/treads;
+      g.save();g.translate(...up(rise*(i+.5)/treads));
+      box(i%2?'#94897a':'#a19989',l,y,r-l,run/treads+1);
+      box('#48443e',l,y,r-l,2.1);
+      box('#e1d9bd',l,y+2,r-l,1.35);
+      for(let j=1;j<4;j++)box('#5b55496e',l+(r-l)*j/4,y+3,1,run/treads-3);
+      for(const x of [l+5,r-15])box('#dcb358',x,y+3,10,2);
       g.restore();
     }
-    // A shallow concrete canopy links the three columns to the wings.
-    g.save();
-    const [dx,dy]=inverse(0,-114);
-    g.translate(left+dx,981+dy);
-    box('#676455',-4,-36,w*6+8,36);
-    box('#9b9886',-4,-35,w*6+8,3);
-    for(let i=0;i<=w*6;i+=24){
-      box('#4b4a40',i,-33,1,33);box('#8c8b7c',i+1,-33,1,33);
+    for(const x of [l,r]){
+      const [tx,ty]=up(rise);
+      line('#49382188',10,x+4,foot+3,x+tx+4,top+ty+3);
+      line('#504e47',9,x,foot,x+tx,top+ty);
+      line('#d2cabe',5,x,foot,x+tx,top+ty);
+      if(flat)continue;
+      const [dx,dy]=up(31);
+      for(let i=0;i<=4;i++){
+        const a=x+tx*i/4,b=foot+(run+ty)*i/4;
+        line('#33332f',4,a,b,a+dx,b+dy);
+        line('#dbd9c7',1.6,a-1,b,a+dx-1,b+dy);
+      }
+      line('#37352c',6,x+dx,foot+dy,x+dx+tx,top+ty+dy);
+      line('#e6decc',2.5,x+dx,foot+dy-1,x+dx+tx,top+ty+dy-1);
     }
+    if(flat)return;
+    // Two round pillars frame the stair opening without blocking its centre.
+    const y=top+23;
+    for(const x of [left+13,left+w-13]){
+      const [dx,dy]=up(rise);
+      upright(x+dx,y+dy);
+      oval('#171b22a0',6,0,21,7);
+      const concrete=g.createLinearGradient(-15,0,15,0);
+      concrete.addColorStop(0,'#807a69');concrete.addColorStop(.3,'#cec0a7');
+      concrete.addColorStop(.65,'#a9a190');concrete.addColorStop(1,'#524e43');
+      oval(concrete,0,-2,14,6);box(concrete,-14,-134,28,132);
+      line('#2c2c2470',1,-13,-18,13,-18);
+      box('#28261e55',-14,-134,28,18);
+      g.restore();
+    }
+    const [dx,dy]=up(rise+146);
+    g.save();g.translate(left+dx,y+dy);
+    box('#696557',-3,-27,w+6,28);box('#a29882',-3,-27,w+6,3);
+    for(let i=0;i<=w;i+=24)box('#514d40',i,-25,1,24);
     g.transform(1,0,1.5*s,c,0,0);
-    box('#353338',-4,0,w*6+8,22);
-    box('#978c7a',-4,0,w*6+8,20);
-    box('#e3d8b7',-4,0,w*6+8,2.6);
-    for(let i=31;i<w*6;i+=30){
-      box('#796d5b',i,2,1,18);
-      box('#665c53',i-7,13,2,2);
-    }
-    const mid=w*3;
-    box('#2d3633',mid-49,3,98,16);
-    border('#bfac7b',mid-49,3,98,16,.8);
-    letters('#eadfc0','グラウンド',mid,11.5,12);
+    box('#363632',-4,0,w+8,23);box('#9c9486',-4,0,w+8,20);
+    box('#e8d6b5',-4,0,w+8,3);
+    box('#2d3633',w/2-49,2,98,17);
+    border('#bfac7b',w/2-49,2,98,17,.8);
+    letters('#eadfc0','グラウンド',w/2,11,12);
     g.restore();
+  }
 
-    box('#342a22',left,1004,w*6,5);
-    for(let i=0;i<35;i++)box('#a09174',left+3+i*9,1005,7,3);
+  // Painted on the landing, matching the moon and ticket in the festival
+  // scene. Unlike concrete, the banner is different from save to save.
+  function festivalPaper(){
+    const [x,y]=flat?[0,0]:inverse(0,-rise);
+    g.save();g.translate(site.atrium.x*6+168+x,site.atrium.y*4+21+y);
+    g.rotate(-.06);
+    poly('#14151a9e',-7,-1,137,0,145,79,1,85);
+    poly('#174679',-9,-3,136,-5,140,76,-5,80);
+    box('#0c2342',0,0,130,73);
+    for(let i=0;i<8;i++)box(i%2?'#244e7047':'#0c111d20',i*16+1,1,14,71);
+    oval('#ebb12d',79,23,26,18);
+    for(let i=0;i<3;i++)line('#47779f',1.8,52,21+i*4,106,21+i*4);
+    line('#e2ad47',2.5,8,68,122,68);
+    letters('#fff2d3','城北祭',89,53,18);
+    g.save();g.translate(30,43);g.rotate(-.75);
+    box('#e0b16e',-28,-8,56,16);
+    for(const a of [-28,28])oval('#0c2342',a,0,3,3);
+    letters('#1b2634','上板橋',0,0,11);
+    g.restore();
+    for(let i=0;i<3;i++){
+      const u=-20-i%2*14,v=17+i*16;
+      oval('#1117239c',u+4,v+6,11,4);box('#c5bb9f',u-6,v-2,12,10);
+      box('#786744',u-6,v+5,12,2);oval('#ece4ce',u,v-2,7,5);
+      oval(['#f6bd41','#113569','#ffffff'][i],u,v-2,5.5,3.5);
+    }
+    line('#e2b37f',2.4,-17,46,4,16);line('#f1c141',4.6,4,16,7,11);
+    g.restore();
   }
 
   function grounds(ctx,img,album){
@@ -551,16 +660,16 @@
       }
       if(!flat&&['junior','senior','common','budo'].includes(id)){
         const door=W.spots.find(s=>s.id===id);
-        entryApron(door.x*6,v,160);
+        entryApron(door.x*6,v,160,door.name);
       }
     }
     if(!flat)footing(site.office);
     const [,b,d,e]=site.office.map(xy);
     poly('#19243272',...e,...d,...b,b[0]+67,b[1]+109,d[0]+67,d[1]+109,e[0]+67,e[1]+109);
     line('#131c249a',11,...e,...d,...b);
+    coveredPassage();
     if(flat)JohokuBuildings.draw(g,site);
     else{
-      coveredPassage();
       for(const [u,v,w,h] of site.bridges){
         box('#929086',u*6,v*4,w*6,h*4);
         for(let k=0;k<w*6;k+=23)box('#403e3a73',u*6+k,v*4,1,h*4);
@@ -584,7 +693,6 @@
     g.save();g.rotate(-.37);
     pool(3,-15,92,34,'#100e10f5');pool(12,-10,86,24,'#101215ec');
     g.restore();
-    if(flat)vehicle(0,0,doc.getElementById('suvArt'));
     g.restore();
     for(const q of site.gates)gate(...q);
     for(let i=0;i<8;i++)tree(1536+i*147,2349,.96+rand()*.40,i%3!==1);
@@ -604,18 +712,43 @@
     return {x:x-w*.5/zoom,y:y-h*.6/zoom,zoom};
   }
 
+  // Keep the action on the dirt already under the player's feet. These are
+  // axes of the projected campus, not a second camera or a new background.
+  const [pitchX,pitchY]=project(291*6,154*4);
+  const pitch={
+    locate(a){
+      const [x,y]=project(a.x*6,a.y*4);
+      return {x:x-pitchX+480,y:y-pitchY+332,dir:a.dir+angle,phase:a.phase,moving:a.moving};
+    },
+    camera(a,w,h){
+      const cam=camera(a,w,h);
+      return {x:cam.x-pitchX+480,y:cam.y-pitchY+332,zoom:cam.zoom};
+    },
+    sync(a,actor){
+      const [x,y]=inverse(actor.x+pitchX-480,actor.y+pitchY-332);
+      if(!W.walkable(x/6,y/4))return false;
+      Object.assign(a,{x:x/6,y:y/4,dir:actor.dir-angle,moving:actor.moving,phase:actor.phase});
+      return true;
+    },
+    near(a){
+      const {x,y}=this.locate(a);
+      return Math.hypot((x-480)/425,(y-332)/202)<1;
+    },
+    far({x,y}){return x < -45||x > 1005||y < 52||y > 622;}
+  };
+
   // Presentation and hit testing share this one list. An off-screen destination
   // points along the route even when the player walks around the other wing.
   const offsetX={hall:34,car:-112,clock:-18,archery:58};
   const offsetY={gate:73,car:-78,hall:-103,clock:-168,archery:-74,west:-59,
-    junior:-132,senior:-132,common:-132,budo:-131};
+    junior:-132,senior:-132,common:-132,budo:-131,passage:-245};
   const entrance=W.spots.find(s=>s.id==='gate');
   let marked='';
   function labels(trip,w,h,cam){
     const all=[];
     const scale=w<690||h<460?1.14:1;
-    for(const spot of W.spots){
-      const [px,py]=project(spot.x*6,spot.y*4);
+    for(const spot of trip.spots){
+      const [px,py]=floorPoint(spot.x*6,spot.y*4);
       const quest=spot.id===marked;
       const half=(spot.name.length*9+19)*scale;
       let x=(px-cam.x)*cam.zoom+(offsetX[spot.id]||0);
@@ -642,19 +775,34 @@
     const quest=all.find(v=>v.quest);
     return all.filter(v=>!quest||v===quest||Math.abs(v.x-quest.x)>v.half+quest.half+9||Math.abs(v.y-quest.y)>49);
   }
-  function point(trip,w,h,x,y){
+  function point(trip,w,h,x,y,rivals=[]){
     const cam=camera(trip.actor,w,h);
     for(const m of labels(trip,w,h,cam)){
       if(Math.abs(x-m.x)<=m.half+(m.quest?22:8)&&Math.abs(y-m.y)<=(m.quest?33:23)*m.scale)return m.spot;
     }
     const u=x/cam.zoom+cam.x,v=y/cam.zoom+cam.y;
-    if(Math.abs(u-carX)<73&&Math.abs(v-carY+43+(u-carX)*.37)<34)return W.spots.find(p=>p.id==='car');
+    for(const rival of rivals){
+      const dx=u-pitchX+480-rival.x,dy=v-pitchY+332-rival.y;
+      if(Math.abs(dx)>34||dy < -76||dy>16)continue;
+      const to={};
+      if(pitch.sync(to,rival))return {x:to.x,y:to.y,rival};
+    }
+    if(Math.abs(u-carX)<73&&Math.abs(v-carY+43+(u-carX)*.37)<34)return trip.spots.find(p=>p.id==='car');
+    // Undo the apparent shortening of the flight before looking up the
+    // target in the flat plan. Both the landing and the first step are usable.
+    const [a,b]=inverse(u,v);
+    const {steps,atrium}=site;
+    const fraction=(b-steps.y*4)/(steps.h*4-c*rise);
+    if(fraction>=0&&b<(atrium.y+atrium.h)*4){
+      const offset=rise*Math.round(treads*Math.min(1,fraction))/treads;
+      const [tx,ty]=inverse(u,v+offset);
+      if(on(steps,tx/6,ty/4)||on(atrium,tx/6,ty/4))return trip.pick(tx/6,ty/4);
+    }
     const [ax,ay]=project(trip.actor.x*6,trip.actor.y*4);
     if(exteriors)for(let i=exteriors.length-1;i>=0;i--){
       const wall=exteriors[i];
-      if(wall.opacity(ax,ay)>.8&&wall.covers(u,v))return W.spots.find(p=>p.id===wall.name);
+      if(wall.opacity(ax,ay)>.8&&wall.covers(u,v))return trip.spots.find(p=>p.id===wall.name);
     }
-    const [a,b]=inverse(u,v);
     return trip.pick(a/6,b/4);
   }
 
@@ -738,7 +886,60 @@
     }
   }
 
-  function draw(ctx,w,h,trip,profile,time,objective,albumScale=0) {
+  // Pause only the track group's practice clock. Running the same route
+  // backwards lets a withdrawal or quick rematch turn them around mid-stride.
+  const practices=new WeakMap();
+  function practice(trip,time,fighting){
+    let p=practices.get(trip);
+    if(!p){
+      if(!fighting)return;
+      p={clock:time,last:time,away:0,out:true};
+      practices.set(trip,p);
+    }
+    const dt=time-p.last;
+    if(dt>0){
+      p.last=time;
+      p.out=fighting;
+      if(fighting)p.away=Math.min(1.8,p.away+dt);
+      else{
+        const remaining=p.away-dt*.68;
+        p.away=Math.max(0,remaining);
+        if(remaining<0)p.clock-=remaining/.68;
+      }
+    }
+    return p;
+  }
+  const apron={19:[485,777],20:[525,776],21:[570,776],25:[30,805],26:[125,783]};
+  function sideline(i,x){
+    if(apron[i])return apron[i];
+    // Two staggered rows on the outer track, behind the nets and posts.
+    const slot=i<9?i:i-18,field=site.ground,left=x<480;
+    const spot=pitch.locate({
+      x:field.x+(left?3:field.w-11)+slot%2*7,
+      y:field.y+(left?16+slot*7:23+slot*4.5)
+    });
+    return [spot.x,spot.y];
+  }
+  function makeWay(pupil,p){
+    const i=pupil.variant,x=pupil.x-pitchX+480,y=pupil.y-pitchY+332;
+    const [u,v]=sideline(i,x),dx=u-x,dy=v-y;
+    const distance=Math.hypot(dx,dy*1.5),delay=(i*7%11)*.024;
+    const t=Math.max(0,Math.min(1,(p.away-delay)/Math.min(1.55,.34+distance/610)));
+    const travel=t*t*(3-2*t);
+    // Approach the right touchline on a curve around the corner of the wing.
+    const bend=u>1000&&x<701&&y>330;
+    const arc=bend?travel*(1-travel):0;
+    pupil.x+=dx*(travel-arc);pupil.y+=dy*(travel+arc);
+    pupil.moving=t>0&&t<1;
+    if(t===1)pupil.dir=Math.atan2(332-v,480-u)-angle;
+    else if(t>0){
+      const facing=bend?Math.atan2(dy*(1-travel),dx*travel):Math.atan2(dy,dx);
+      pupil.dir=facing-angle+(p.out?0:Math.PI);
+    }
+    pupil.phase+=distance*travel/30;
+  }
+
+  function draw(ctx,w,h,trip,profile,time,objective,albumScale=0,action=null,rivals=[]) {
     const doc=ctx.canvas.ownerDocument;
     const badge=doc.getElementById('crest'),treeSheet=doc.getElementById('treesArt');
     const img=badge?.naturalWidth?badge:null;
@@ -751,11 +952,77 @@
     if(!album)g.transform(c,s/1.5,-1.5*s,c,0,0);
     box(neighbourhood,-2300,-2200,width+4600,height+4400);
     g.drawImage(layer,-74,-42);
+    if(profile.year===4)festivalPaper();
     g.restore();
+    // The cached courtyard can outlive a save slot. Draw the car separately
+    // even in the album so it always reflects the selected student's year.
+    if(album){
+      upright(...carBase,.83);
+      vehicle(0,0,profile.charred);
+      g.restore();
+    }
     const visible=(x,y)=>x>=cam.x-98&&x<cam.x+w/cam.zoom+98&&y>=cam.y-86&&y<cam.y+h/cam.zoom+98;
-    const place=album?(x,y)=>[x,y]:project;
+    const place=album?(x,y)=>[x,y]:floorPoint;
     const [ax,ay]=place(a.x*6,a.y*4);
     const hero={...a,x:ax,y:ay};
+    const actors=[],spectators=[],practiceTime=!album&&practice(trip,time,!!action?.player);
+    function pupil(x,y,dir,variant,moving,phase,teacher=false,track=false){
+      const [u,v]=place(x,y);
+      const student={x:u,y:v,dir,variant,moving,phase,teacher};
+      if(track&&practiceTime.away>0){
+        makeWay(student,practiceTime);
+        if(visible(student.x,student.y))spectators.push(student);
+        return;
+      }
+      if(!visible(u,v))return;
+      if(exteriors.some(w=>w.covers(u,v)&&w.opacity(ax,ay)>.65))return;
+      actors.push(student);
+    }
+    // Football and rugby drills on the far side, handball below the steps.
+    // The same students leave their practice areas when a fight starts.
+    for(let i=0;i<31;i++){
+      let x,y,dir,moving=true;
+      const track=practiceTime&&(i<9||i in apron||i>=27&&i<=29);
+      const clock=track?practiceTime.clock:time;
+      const phase=clock*(i<9 ? .62 : .37)+i*95;
+      if(i<9){
+        const field=i<4?site.courts.soccer:i<8?site.courts.rugby:site.courts.handball;
+        x=(field.x+field.w*(.5+Math.sin(phase)*.33))*6;
+        y=(field.y+field.h*(.19+(i%4)*.205))*4;
+        dir=Math.cos(phase)<0?Math.PI:0;
+      }else if(i<13){
+        const along=time*.39+(i<11?0:2.6);
+        x=(i<11?1871:1949)+i%2*33+Math.cos(along)*24;
+        y=1821+Math.sin(along)*169+9*(i%2);
+        dir=Math.cos(along)<0?-1.57:1.57;
+      }else if(i<16){
+        x=[1752,1791,1773][i-13];y=[1766,1773,1808][i-13];
+        dir=[.4,2.46,-1.5][i-13];moving=false;
+      }else if(i<19){
+        x=838;y=1210+Math.sin(phase)*272;
+        dir=Math.cos(phase)<0?-1.57:1.57;
+      }else if(i<22){
+        // Leave the landing and both side doors clear.
+        [x,y,dir]=[[1468,1048,-.54],[1526,1056,-1.7],[1546,984,1.4]][i-19];
+        moving=false;
+      }else if(i>=27&&i<=29){
+        [x,y,dir]=[[1405,803,.08],[1782,808,3.05],[1672,782,1.62]][i-27];
+        moving=false;
+      }else{
+        x=324+(i-22)*251;
+        y=874+Math.sin(phase)*37;
+        dir=i%2?1.5:-1.5;moving=false;
+      }
+      pupil(x,y,dir,i,moving,clock*(i<9?11:6)+i,false,track);
+    }
+    pupil(1897,2147,2.98,0,false,0,true);
+    // On the way past a wing the roof can hide a runner's legs for a few
+    // frames. Draw the group underneath it instead of culling whole sprites.
+    if(spectators.length){
+      shadows(spectators);
+      spectators.sort((a,b)=>a.y-b.y);
+      for(const u of spectators)person(u);
+    }
     for(const wall of exteriors){
       if(wall.right<cam.x||wall.left>cam.x+w/cam.zoom||wall.bottom<cam.y||wall.top>cam.y+h/cam.zoom)continue;
       g.globalAlpha=wall.opacity(ax,ay);
@@ -770,48 +1037,23 @@
       pool(x,y,22,13,'#ffb8329a');
       poly('#ffe3a0',x,y-5,x+8,y,x,y+5,x-8,y);
     }
-    const actors=[];
-    function pupil(x,y,dir,variant,moving,phase,teacher=false){
-      const [u,v]=place(x,y);
-      if(!visible(u,v))return;
-      if(exteriors.some(w=>w.covers(u,v)&&w.opacity(ax,ay)>.65))return;
-      actors.push({x:u,y:v,dir,variant,moving,phase,teacher});
+    for(const {x,y,variant} of rivals){
+      const u=x+pitchX-480,v=y+pitchY-332;
+      if(visible(u,v))actors.push({x:u,y:v,dir:Math.PI/2-angle,variant,phase:0,rival:true});
     }
-    // Cross the forecourt in pairs. The track team runs intervals.
-    for(let i=0;i<31;i++){
-      let x,y,dir,moving=true;
-      const phase=time*(i<9 ? .62 : .37)+i*95;
-      if(i<9){
-        x=1910+Math.sin(phase)*441;y=546+i*33;
-        dir=Math.cos(phase)<0?Math.PI:0;
-      }else if(i<13){
-        const along=time*.39+(i<11?0:2.6);
-        x=(i<11?1871:1949)+i%2*33+Math.cos(along)*24;
-        y=1821+Math.sin(along)*169+9*(i%2);
-        dir=Math.cos(along)<0?-1.57:1.57;
-      }else if(i<16){
-        x=[1752,1791,1773][i-13];y=[1766,1773,1808][i-13];
-        dir=[.4,2.46,-1.5][i-13];moving=false;
-      }else if(i<22){
-        x=i<19?838:1498+(i-19)*85;
-        y=i<19?1210+Math.sin(phase)*272:992+Math.sin(phase)*49;
-        dir=Math.cos(phase)<0?-1.57:1.57;
-      }else{
-        x=324+(i-22)*251;
-        // The group by the track leaves the overhead passage clear.
-        y=(i===27||i===28?757:874)+Math.sin(phase)*37;
-        dir=i%2?1.5:-1.5;moving=false;
+    if(!action?.player)actors.push(hero);
+    function shadows(group){
+      for(const u of group){
+        u.kind=u.rival?'enemy':u===hero?'hero':u.teacher?'teacher':'student';
+        u.year=u===hero||u.rival?profile.year:u.teacher?undefined:1+u.variant%6;
+        u.height=album?48:u===hero?70:u.rival?69:u.teacher?75:69+u.variant%3;
+        const height=JohokuPeople.apparentHeight?.(u)??u.height;
+        pupilShadow(u.x,u.y,height,u.moving,u.phase);
       }
-      pupil(x,y,dir,i,moving,time*(i<9?11:6)+i);
     }
-    pupil(1897,2147,2.98,0,false,0,true);
-    actors.push(hero);
-    for(const u of actors){
-      u.height=album?48:u===hero?70:u.teacher?75:68+u.variant%5;
-      pupilShadow(u.x,u.y,u.height,u.moving,u.phase);
-    }
+    shadows(actors);
     if(!album){
-      marker(ax,ay,time);
+      if(!action?.player)marker(ax,ay,time);
       if(visible(carX,carY))actors.push({x:carX,y:carY,car:true});
     }
     actors.sort((a,b)=>a.y-b.y);
@@ -819,13 +1061,28 @@
       if(u.car){
         // When peeking past the bonnet, keep the student's feet in sight.
         if(ay>u.y-92&&Math.abs(ax-u.x)<61)g.globalAlpha=.49;
-        vehicle(u.x,u.y,doc.getElementById('suvArt'));g.globalAlpha=1;continue;
+        vehicle(u.x,u.y,profile.charred);g.globalAlpha=1;continue;
       }
+      person(u);
+    }
+    function person(u){
       const here=u===hero;
-      JohokuPeople.draw(g,u.x,u.y,{kind:here?'hero':u.teacher?'teacher':'student',
+      if(u.rival){
+        oval('#b72b193b',u.x,u.y,17.5,6.5);
+        g.strokeStyle='#fa704f';g.lineWidth=1.6;g.stroke();
+      }
+      const training=u.kind==='student'&&(u.variant<9||u.variant>=27&&u.variant<=29);
+      JohokuPeople.draw(g,u.x,u.y,{kind:u.kind,year:u.year,
         height:u.height,dir:u.dir+(album?0:angle),
         moving:u.moving,phase:u.phase,t:time,variant:u.variant||0,outfit:here?profile.outfit:'standard',
-        bald:here&&profile.bald,hasBag:!here||!profile.bag});
+        bald:here&&profile.bald,hasBag:here?!profile.bag:!training});
+    }
+    if(action){
+      g.save();
+      g.translate(pitchX-480,pitchY-332);
+      const f=pitch.camera(a,w,h);
+      action.draw(g,f.x,w/cam.zoom,f.y,h/cam.zoom);
+      g.restore();
     }
     if(album){
       for(const [spot,x,y] of albumSigns){
@@ -842,6 +1099,7 @@
     box(shade,-.51,-.49,1.03,1.04);
     g.restore();
     wind(time,cam,w,h);
+    if(action)return;
     marked=objective;
     for(const m of labels(trip,w,h,cam)){
       g.save();g.translate(m.x,m.y);g.scale(m.scale,m.scale);
@@ -853,23 +1111,25 @@
   // The album shows the complete plan between the two roads. The artwork,
   // building footprints and units are shared with the live walk.
   const albumSigns=[
-    ['junior',480,1230],['senior',2140,1230],['common',1170,1270],
-    ['budo',363,580],['hall',2240,1900],['field',1700,660],
-    ['office',1410,1940],['gate',1824,2224],['clock',1690,1590],['passage',1540,968]
+    ['junior',480,1230],['senior',2140,1350],['common',1170,1350],
+    ['budo',363,580],['hall',2240,1900],['field',1700,366],
+    ['office',1410,1940],['gate',1824,2224],['clock',1690,1590],['passage',1596,1152]
   ].map(([id,x,y])=>[W.spots.find(s=>s.id===id),x,y]);
   const overview={
     width,height:2181,
-    draw(ctx,trip,time,scale){
+    draw(ctx,trip,time,scale,charred=false,profile={}){
       ctx.save();ctx.translate(-74,-206);
-      draw(ctx,width+148,height+267,trip,{outfit:'standard'},time,null,scale);
+      draw(ctx,width+148,height+267,trip,{outfit:'standard',charred,year:profile.year},time,null,scale);
       ctx.restore();
     },
     point(trip,x,y,scale){
       for(const [s,u,v] of albumSigns){
         if(Math.abs(x-u)<=scale*(s.name.length*9+16)&&Math.abs(y+164-v)<=scale*18)return s;
       }
-      return trip.pick(x/6,(y+164)/4);
+      const u=x/6,v=(y+164)/4;
+      if(on(site.atrium,u,v)||on(site.steps,u,v))return trip.spots.find(s=>s.id==='passage');
+      return trip.pick(u,v);
     }
   };
-  globalThis.JohokuWalkArt={draw,point,overview,direction};
+  globalThis.JohokuWalkArt={draw,point,overview,direction,pitch};
 })();

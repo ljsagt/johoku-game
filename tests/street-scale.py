@@ -20,16 +20,20 @@ with sync_playwright() as pw:
             // Include both camera zoom and sprite height. Plaza zoom differs from the street.
             JohokuPeople.draw = (g,x,y,o) => {
                 const m = g.getTransform(), foot = m.transformPoint({x,y});
-                if (foot.x>=0 && foot.x<canvas.width && foot.y>=0 && foot.y<canvas.height)
-                    group.push([o.kind, o.height * Math.hypot(m.c,m.d)]);
+                if (foot.x>=0 && foot.x<canvas.width && foot.y>=0 && foot.y<canvas.height) {
+                    const scale = Math.hypot(m.c,m.d);
+                    group.push([o.kind, o.height * scale, JohokuPeople.apparentHeight(o) * scale, o.year]);
+                }
             };
             try {
                 for (const [name, mode, m] of [
                     ['station','road',0], ['lane','road',70], ['shops','road',JohokuRoute.shopTurn],
                     ['gate','road',JohokuRoute.length-12], ['north','north',0], ['sweets','sweets',0]
                 ]) {
-                    groups[name] = group = [];
-                    JohokuTown.draw(ctx,1100,655,{...p,m},mode,hero);
+                    for(const year of [1,6]) {
+                        groups[name+year] = group = [];
+                        JohokuTown.draw(ctx,1100,655,{...p,m,year},mode,hero);
+                    }
                 }
                 groups.campus = group = [];
                 JohokuWalkArt.draw(ctx,1100,655,JohokuWalk.create(),p,hero.time,null);
@@ -41,10 +45,20 @@ with sync_playwright() as pw:
             } finally { JohokuPeople.draw = draw; }
         }""")
         for place, people in groups.items():
-            hero, = [height for kind, height in people if kind == "hero"]
+            hero, = [height for kind, height, *_ in people if kind == "hero"]
             assert len(people) > 1, place
-            for kind, height in people:
+            for kind, height, seen, year in people:
                 minimum = 1 if kind in ("passer", "clerk", "teacher") else .94
                 assert minimum <= height / hero <= 1.1, (place, kind, height, hero)
+                if kind in ("passer", "clerk", "teacher"):
+                    assert height == seen, (place, kind)
+                if place[-1].isdigit() and kind in ("hero", "student"):
+                    assert year in range(1, 7), (place, kind, year)
+                    if kind == "hero":
+                        assert year == int(place[-1]), place
+                        if year == 6:
+                            first, = [n for k, _, n, _ in groups[place[:-1]+"1"] if k == "hero"]
+                            assert 1.11 < seen / first < 1.2, (place, seen, first)
+        assert len({year for kind, _, _, year in groups["sweets1"] if kind=="student"}) >= 4
         print(engine, "PASS street, shop, campus, corridor and classroom scale")
         browser.close()

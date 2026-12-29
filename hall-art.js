@@ -64,7 +64,7 @@
       }
       for(let i=0;i<4;i++)ellipse(g,'#ffe1a3',Math.sin(i*Math.PI/2)*27,1+Math.cos(i*Math.PI/2)*12,2,2);
     }
-    JohokuPeople.draw(g,0,0,{kind:lead?'hero':'student',height:size,dir:u.dir,phase:u.phase,t:time,
+    JohokuPeople.draw(g,0,0,{kind:lead?'hero':'student',height:size,year:lead?p.year:u.year,dir:u.dir,phase:u.phase,t:time,
       variant:u.variant||0,honors:!lead&&honors,moving:u.moving,bald:lead&&p.bald,hasBag:!lead||!p.bag,outfit:lead?p.outfit:'standard'});
     g.restore();
   }
@@ -191,8 +191,9 @@
     cast.push(a);
     const z=u=>u.y*sy+u.x*tilt;
     for(const u of cast.sort((a,b)=>z(a)-z(b))){
-      const honors=h.doors[Math.round(u.x/bay)]?.tag==='選抜クラス';
-      figure(g,p,t,{...u,x:u.x+u.y*sx,y:z(u)},u===a,u===a?122:119+u.variant%6,honors);
+      const door=h.doors[Math.round(u.x/bay)];
+      const year=door?.year||h.anchor.year||1+(u.variant||0)%6;
+      figure(g,p,t,{...u,year,x:u.x+u.y*sx,y:z(u)},u===a,u===a?122:119+u.variant%6,door?.tag==='選抜クラス');
     }
     // Foreground classroom windows are a separate plane, in front of the cast.
     g.save();g.transform(1,tilt,0,1,sx*307,sy*307);
@@ -211,25 +212,106 @@
     vignette.addColorStop(0,'#130b0400');vignette.addColorStop(.66,'#0b0c111a');vignette.addColorStop(1,'#070708bc');
     rect(g,vignette,0,0,w,height);dust(g,w,height,t);
   }
-  function study(g,inside,p,time){
-    const room=H.room(inside.label);
-    JohokuRooms.draw(g,'classroom',{time,year:room.year,label:room.label});
-    const a=inside.actor;
-    const idle={x:329,y:203,variant:3,dir:2.6,phase:0,moving:false};
-    const other={x:252,y:225,variant:1,dir:-.55,phase:0,moving:false};
-    const people=[idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48);
+  function desk(g,u){
     const seats=document.getElementById('desksArt');
     const cell=seats.naturalWidth/4;
+    if(!cell)return;
+    const x=u.x,y=u.y-78,col=u.tile%4,cx=[126,124,120,118][col];
+    const unit=cell/240;
+    ellipse(g,'#120f0c66',x+6,u.y-6,56,11,.16);
+    ellipse(g,'#211a1586',x,u.y-4,38,7);
+    // Extend the varnished top and space the two steel legs apart using the
+    // empty desk cell. Readers, books and bags retain their natural shapes.
+    g.drawImage(seats,3*cell,0,cell,112*unit,x-90,y,184,39.2);
+    for(const side of [-1,1]){
+      g.drawImage(seats,3*cell+(112+side*60)*unit,109*unit,15*unit,106*unit,
+        x-5+side*48,y+38,9,37);
+    }
+    const left=col*cell;
+    if(u.tile>=4){
+      g.save();g.beginPath();
+      g.rect(x-19,y,38,24);
+      g.rect(x-28,y+23,56,23);
+      g.rect(x-20,y+45,40,40);
+      g.clip();
+      g.drawImage(seats,left,cell,cell,cell,x-cx*.35,y,84,84);
+      g.restore();
+    }else{
+      const half=[56,33,45,0][col];
+      if(half){
+        const top=[36,44,28][col],h=[58,37,73][col];
+        g.drawImage(seats,left+(cx-half)*unit,top*unit,half*2*unit,h*unit,
+          x-half*.35,y+top*.35,half*.7,h*.35);
+      }
+      g.drawImage(seats,left+(cx-55)*unit,112*unit,110*unit,128*unit,x-22,y+39,44,45);
+      if(col===2)g.drawImage(seats,left+180*unit,108*unit,42*unit,84*unit,x+47,y+38,16,29);
+    }
+  }
+  function study(g,inside,p,time){
+    const room=H.room(inside.label);
+    JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,armed:inside.armed});
+    if(!room){
+      if(inside.floor==='infirmary')JohokuPeople.draw(g,540,305,{kind:'passer',height:101,dir:2.57,variant:2,t:time,hasBag:false});
+      figure(g,p,time,inside.actor,true,89,false);
+      return;
+    }
+    const a=inside.actor;
+    const idle={x:336,y:193,variant:3,dir:2.6,phase:0,moving:false};
+    const other={x:287,y:210,variant:1,dir:-.55,phase:0,moving:false};
+    const people=[idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48);
+    for(const u of people)u.year=room.year;
     for(const u of [...people,a,...inside.desks].sort((a,b)=>a.y-b.y)){
       if(u.tile===undefined){
         figure(g,p,time,u,u===a,u===a?89:86+u.variant%6,room.tag==='選抜クラス');
-      }else if(cell){
-        ellipse(g,'#120f0c66',u.x+10,u.y-6,39,13,.26);
-        ellipse(g,'#211a1586',u.x,u.y-4,28,8);
-        g.drawImage(seats,u.tile%4*cell,Math.floor(u.tile/4)*cell,cell,cell,u.x-45,u.y-74,88,78);
-      }
+      }else desk(g,u);
     }
     dust(g,960,600,time);
   }
-  globalThis.JohokuHallArt={point,draw,study};
+  // Coordinates are the actual stair nosings in the 490-unit reference image.
+  // The nearer steps project taller. Keep each footfall attached to a tread.
+  const nosings=[476,448,423,398,374,352,331,312,294,277,261,247];
+  function stairPose(flight){
+    const {offset,velocity}=flight;
+    const down=offset<0||(!offset&&(flight.goal<0||!flight.up));
+    const z=down?1+offset:offset;
+    const phase=z*(nosings.length-1),i=Math.min(Math.floor(phase),nosings.length-2);
+    const f=phase-i;
+    const y=nosings[i]+(nosings[i+1]-nosings[i])*f*f*(3-2*f);
+    return {x:162+22*z,y,z,phase,down:velocity?velocity<0:down};
+  }
+  function stairs(g,w,h,flight,p,time){
+    const pic=document.getElementById('stairsArt');
+    const u=stairPose(flight);
+    const scale=Math.min(w/315,h/354);
+    const dx=w*.5-scale*(u.x+Math.min(57,w/scale*.1)),dy=h*.69-scale*u.y;
+    g.save();
+    g.translate(dx,dy);g.scale(scale,scale);
+    rect(g,'#373733',-1000,-1000,2400,2400);
+    if(pic?.naturalWidth){
+      // Extend the plaster to the sides of the stairwell on wide displays.
+      const k=pic.naturalWidth/490;
+      g.drawImage(pic,0,0,29*k,490*k,-1000,0,1001,490);
+      g.drawImage(pic,461*k,0,28*k,490*k,489,0,1000,490);
+      g.drawImage(pic,0,0,490,490);
+    }
+    const floor=g.createLinearGradient(0,490,0,670);
+    floor.addColorStop(0,'#6a6459');floor.addColorStop(.11,'#a69c88');floor.addColorStop(1,'#24231f');
+    rect(g,floor,-1000,490,2400,700);
+    for(let x=-540;x<=1120;x+=94){
+      g.strokeStyle='#1e1d1a77';g.lineWidth=1;g.beginPath();g.moveTo(x,490);g.lineTo(x*2-240,740);g.stroke();
+    }
+    for(const y of [513,549,607,701])rect(g,'#3d3833aa',-900,y,2400,1.3);
+    const shadow=1-u.z*.32;
+    ellipse(g,'#1b171489',u.x+7,u.y+2,32*shadow,6*shadow);
+    ellipse(g,'#1c1913a3',u.x,u.y,17*shadow,4*shadow);
+    JohokuPeople.draw(g,u.x,u.y,{kind:'hero',year:p.year,dir:u.down?1.49:-1.49,
+      height:147*shadow,phase:u.phase*Math.PI*(u.down?-1:1),moving:!!flight.velocity,
+      t:time,outfit:p.outfit,bald:p.bald,hasBag:!p.bag,climbing:true});
+    g.restore();
+    const shade=g.createRadialGradient(w*.44,h*.5,Math.min(w,h)*.14,w*.46,h*.51,Math.hypot(w,h)*.59);
+    shade.addColorStop(0,'#05030100');shade.addColorStop(.6,'#100b0422');shade.addColorStop(1,'#0b0806ec');
+    rect(g,shade,0,0,w,h);
+    dust(g,w,h,time);
+  }
+  globalThis.JohokuHallArt={point,draw,study,desk,stairs,stairPose};
 })();

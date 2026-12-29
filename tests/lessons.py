@@ -43,6 +43,27 @@ with sync_playwright() as pw:
         assert not page.locator("dialog[open]").count(), "a reload should stop outside the classroom"
         tap("高3I組に入る")
         page.locator("#game[data-view=physics]").wait_for()
+        # The lecturer stands behind the front row. Both pupils in front of
+        # the raised desk must keep their dark hair in all three lessons.
+        assert page.evaluate("""async()=>{
+            const plate=document.querySelector('#lessonArt');
+            await plate.decode();
+            const c=document.createElement('canvas');
+            c.width=960;c.height=600;
+            const g=c.getContext('2d',{willReadFrequently:true});
+            const hair=x=>{
+                const px=g.getImageData(x-6,246,12,11).data;
+                let sum=0;
+                for(let i=0;i<px.length;i+=4)sum+=px[i];
+                return sum/(px.length/4);
+            };
+            g.drawImage(plate,0,0,960,600);
+            const xs=[542,678],before=xs.map(hair);
+            return ['science','english','physics'].every(kind=>{
+                JohokuScenery.draw(g,kind,0);
+                return xs.every((x,i)=>Math.abs(hair(x)-before[i])<9);
+            });
+        }"""), "the lecturer's desk covers a pupil in the new six-seat front row"
         for w,h in [(390,844),(320,568),(844,390),(1280,800)]:
             page.set_viewport_size({"width":w,"height":h})
             page.wait_for_timeout(230)
@@ -61,7 +82,8 @@ with sync_playwright() as pw:
         page.locator("#game[data-view=campus]").wait_for()
         assert page.evaluate("""() => {
             const p=JSON.parse(localStorage.getItem('johoku.rokunen.v1'));
-            return p.won===9 && JohokuSchool.nextStage(p).kind==='turf';
+            return p.won===9 && JohokuSchool.nextStage(p).kind==='rounds'
+                && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='rounds,errand,turf';
         }""")
         assert not errors, errors
         print(engine, "PASS six grades, no early calculus, classroom reload and final destination")

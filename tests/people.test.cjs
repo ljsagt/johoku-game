@@ -8,6 +8,123 @@ const host = {window:{}};
 runInNewContext(readFileSync(join(__dirname, '../people.js'), 'utf8'), host);
 const {bagStyle} = host.window.JohokuPeople;
 
+// Battles need the right turn. A teacher at the board uses his own dialogue
+// portrait, including the glasses, profile and shirt already painted there.
+function staffScene() {
+  const scene = {window:{}, Path2D:class {}};
+  for(const file of ['people.js','scenery.js'])
+    runInNewContext(readFileSync(join(__dirname, '..', file),'utf8'), scene);
+  const photos = [], images = {}, board = [];
+  images.headsArt={id:'headsArt',complete:true,naturalWidth:1536,naturalHeight:1536};
+  images.lessonArt={id:'lessonArt',complete:true,naturalWidth:1586,naturalHeight:992};
+  images.facesArt={id:'facesArt',complete:true,naturalWidth:960,naturalHeight:960};
+  for(const id of ['staffArt','staffRightArt']) images[id] = {id,complete:true,naturalWidth:570,naturalHeight:1140};
+  const doc = {getElementById:id=>images[id],createElement:()=>({getContext:()=>g})};
+  const gradient = () => ({addColorStop() {}});
+  const g = new Proxy({
+    canvas:{ownerDocument:doc}, imageSmoothingQuality:'low', createLinearGradient:gradient, createRadialGradient:gradient,
+    fillText(text,x,y) { board.push({text,x,y}); },
+    drawImage(img,x,y,w,h) {
+      if (img===images.lessonArt) {
+        assert.ok(img.complete && img.naturalWidth);
+        board.push({text:'room',x,y,w,h});
+        return;
+      }
+      if (!images[img.id]) return;
+      assert.ok(img.complete && img.naturalWidth);
+      if(img===images.headsArt) {
+        assert.equal(w,96);assert.equal(h,96);
+        assert.ok(x>=0&&y>=0&&x+w<=1536&&y+h<=1536);
+        photos.push([img.id,y/96*16+x/96]);
+        return;
+      }
+      if(img===images.facesArt) {
+        assert.deepEqual([x,y,w,h],[480,720,240,240],'crop only the English teacher at index 14');
+        photos.push([img.id,14]);
+        return;
+      }
+      assert.ok(x>=0 && y>=0 && x+w<=570 && y+h<=1140);
+      assert.ok(h>300 && y+h<=(Math.floor(y/570)+1)*570,'a single head, not the adjacent teacher');
+      photos.push([img.id,Math.floor(y/570)]);
+    }
+  },{get:(target,key)=>target[key]??(()=>{})});
+  return {images,photos,board,
+    actor:options=>scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',...options}),
+    lesson:kind=>scene.window.JohokuScenery.draw(g,kind)
+  };
+}
+
+test('three coaches turn with the body and lower their heads to charge, without flipping a flat portrait',()=>{
+  const {actor,images,photos}=staffScene();
+  for(const [row,coach] of ['recruit','dojo','turf'].entries()){
+    for(const pose of ['guard','attack']){
+      for(let i=0;i<32;i++){
+        const dir=Math.PI/2-i*Math.PI/16;
+        actor({coach,dir,pose});
+        assert.deepEqual(photos.pop(),['headsArt',64*row+i+(pose==='attack'?32:0)]);
+      }
+    }
+  }
+  actor({coach:'soccer'});
+  actor({coach:'turf',kind:'student'});
+  images.headsArt.complete=false;
+  actor({coach:'turf',dir:Math.PI/2});
+  assert.deepEqual(photos,[],'use the drawn head until all angles are ready');
+});
+
+test('all three lessons put their own writing on the same classroom background, including after a late decode',()=>{
+  const {lesson,images,board} = staffScene();
+  images.lessonArt.complete=false;
+  lesson('science');
+  assert.equal(board.some(item=>item.text==='room'),false);
+  images.lessonArt.complete=true;
+  for(const [kind,required] of [['science',['光の反射','入射角＝反射角']],['physics',['ENSTEIN','T は一定','−λT']],['english',['I','We','Dover']]]) {
+    board.length=0;
+    lesson(kind);
+    assert.deepEqual(board.shift(),{text:'room',x:0,y:0,w:960,h:600});
+    for(const label of required)assert.ok(board.some(item=>item.text===label),label);
+    assert.ok(board.every(({x,y})=>x>184&&x<674&&y>104&&y<227),'text belongs on the blackboard');
+  }
+});
+
+test('both boards use the exact physics dialogue portrait even if it loads after the combat model', () => {
+  const {lesson,images,photos} = staffScene();
+  const teacher = images.staffRightArt;
+  teacher.complete=false;teacher.naturalWidth=0;
+  lesson('physics');
+  assert.deepEqual(photos,[]);
+  teacher.complete=true;teacher.naturalWidth=570;
+  lesson('physics');
+  lesson('physics');
+  assert.deepEqual(photos,[['staffRightArt',1]],'invalidate the cached board once after the teacher loads');
+  lesson('science');
+  lesson('english');
+  assert.deepEqual(photos,[['staffRightArt',1],['staffRightArt',1],['facesArt',14]],'three-dimensional combat faces must not replace the lecturer at either board');
+});
+
+test('a small moving face does not sample the full-size sheet on browsers with only bilinear filtering',()=>{
+  const scene = {window:{}, Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname, '../people.js'),'utf8'), scene);
+  const atlas={complete:true,naturalWidth:1536,naturalHeight:1536};
+  let draws=0;
+  const doc={
+    getElementById:()=>atlas,
+    createElement:()=>({getContext:()=>({drawImage(){draws++;}})})
+  };
+  const g = new Proxy({
+    canvas:{ownerDocument:doc}, getTransform:()=>({a:.33,b:0}),
+    drawImage(img,x,y,w,h) {
+      assert.ok(w<=24 && w>=12,'pre-filter to the face size');
+      assert.equal(y,12*h,'use the physics teacher from the fourth set');
+    }
+  },{get:(target,key)=>target[key]??(()=>{})});
+  scene.window.JohokuPeople.staffHead(g,'physics',30);
+  assert.ok(draws>0);
+  const first=draws;
+  scene.window.JohokuPeople.staffHead(g,'physics',30);
+  assert.equal(draws,first,'reuse the same reduced images on the next frame');
+});
+
 test('close combat moves both arms, renders distinct implements and keeps chalk out of the fists', () => {
   const scene = {window:{}, Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname, '../people.js'), 'utf8'), scene);
@@ -34,6 +151,36 @@ test('close combat moves both arms, renders distinct implements and keeps chalk 
   assert.equal(styles.size,5,'each held weapon gets its own drawing');
   assert.notDeepEqual(pose('fists',.38,-1).moves,pose('fists',.38,1).moves,'alternate fists');
   assert.notDeepEqual(pose('fists',.38,1,'kendo'),pose('broom',.38,1,'kendo'),'a uniform cannot override the weapon');
+});
+
+test('only hostile school uniforms carry the broad chevron, including a visible badge on the rear bag', () => {
+  const scene={window:{}, Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname, '../people.js'), 'utf8'), scene);
+  function badges(kind, dir, opts={}) {
+    let count=0, path=[];
+    const canvas = new Proxy({
+      canvas:{}, createLinearGradient:()=>({addColorStop(){}}),
+      moveTo(x,y){path=[[x,y]];},
+      lineTo(x,y){path.push([x,y]);},
+      stroke(){
+        if (this.strokeStyle!=='#f7e8bf' || path.length!==3) return;
+        const [left,tip,right]=path;
+        // A single thin line disappears when reduced to the 69px field sprites.
+        if (this.lineWidth*69/120>=1.6 && right[0]-left[0]>=8 &&
+            left[1]===right[1] && tip[1]>left[1]+2 && tip[0]===(left[0]+right[0])/2) count++;
+      }
+    }, {get:(target,key)=>target[key] ?? (()=>{})});
+    scene.window.JohokuPeople.draw(canvas,0,0,{kind,dir,height:69,...opts});
+    return count;
+  }
+  for(const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
+    for(const kind of ['student','hero','teacher']) assert.equal(badges(kind,dir),0,kind);
+    for(const martial of ['kendo','judo','shorinji']) assert.equal(badges('enemy',dir,{martial}),0,martial);
+    for(const pose of ['guard','attack']) {
+      assert.equal(badges('enemy',dir,{pose,hasBag:false}),2,'both sleeves must identify an attacker as he turns');
+    }
+  }
+  for(const variant of [0,5]) assert.equal(badges('enemy',-Math.PI/2,{variant}),3,'a backpack or satchel can hide an arm');
 });
 
 test('the hero carries a nylon backpack with the school uniform and a long-handled bag with unofficial clothes', () => {
@@ -97,5 +244,60 @@ test('the graduation photo has two shoulder pairs, a teacher with a whistle and 
   for (const i of [0,1]) {
     assert.ok(Math.max(...rows[i].map(a => a.y)) < Math.min(...rows[i+1].map(a => a.y)));
     assert.ok(Math.max(...rows[i].map(a => a.height)) < Math.min(...rows[i+1].map(a => a.height)));
+  }
+});
+
+test('the same boy grows through six grades, with small, stable differences between schoolmates', () => {
+  const {apparentHeight} = host.window.JohokuPeople;
+  const years = [1,2,3,4,5,6];
+  const height = (year, kind, variant=0) => apparentHeight({height:100,year,kind,variant});
+  for (const kind of ['hero','student','enemy','rival']) {
+    const sizes=years.map(y=>height(y,kind));
+    assert.ok(sizes.every((n,i)=>!i || n>sizes[i-1]), kind);
+    assert.ok(sizes[5]/sizes[0]>1.11 && sizes[5]/sizes[0]<1.2, 'visible growth without a change in camera scale');
+    assert.ok(sizes[1]-sizes[0]>sizes[5]-sizes[4], 'growth slows in the last years');
+    assert.ok(sizes[2]<=100 && sizes[3]>=100, 'the original scale is near the middle grades');
+    assert.equal(height(undefined,kind),100);
+  }
+  for (const kind of ['teacher','clerk','passer','visitor'])
+    for (const y of years) assert.equal(height(y,kind,3),100, kind);
+  for(const y of years) {
+    const classmates=Array.from({length:12},(_,i)=>height(y,'student',i));
+    assert.ok(new Set(classmates).size>=3);
+    assert.ok(Math.max(...classmates)-Math.min(...classmates)<=3);
+    classmates.forEach((n,i)=>{
+      assert.equal(n,height(y,'enemy',i),'a fight does not change a schoolmate’s stature');
+      assert.equal(height(y,'hero',i),height(y,'hero'),'a new outfit does not change the player’s height');
+    });
+  }
+});
+
+test('younger pupils have narrower shoulders and proportionally larger heads, anchored at the same shoes', () => {
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  const {draw,apparentHeight}=scene.window.JohokuPeople;
+  function measure(year,options) {
+    const opts={year,height:120,dir:Math.PI/2,...options};
+    const shifts=[],scales=[];
+    let shoulders,head;
+    const ctx=new Proxy({
+      canvas:{},
+      translate(x,y) { shifts.push([x,y]); if(y < -100)head=scales.length; },
+      scale(x,y) {scales.push([x,y]);},
+      createLinearGradient(x,y,right,bottom) {
+        // The jacket gradient runs across both shoulders in body coordinates.
+        if(y===-88 && bottom===-80 && x===-right) shoulders=right-x;
+        return {addColorStop(){}};
+      }
+    },{get:(target,key)=>target[key]??(()=>{})});
+    draw(ctx,137,290,opts);
+    assert.deepEqual(shifts[0],[137,290]);
+    assert.equal(scales[0][1],apparentHeight(opts)/120);
+    return {shoulders,head:scales.slice(head).reduce((h,[,sy])=>h*sy,1)};
+  }
+  for(const options of [{kind:'hero'},{kind:'student'},{kind:'enemy',martial:'judo'}]){
+    const first=measure(1,options),last=measure(6,options);
+    assert.ok(last.shoulders>first.shoulders*1.1,'shoulders broaden relative to height');
+    assert.ok(first.head>last.head*1.05,'head growth is slower than torso growth');
   }
 });

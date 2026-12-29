@@ -25,8 +25,13 @@ with sync_playwright() as pw:
                 return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
             def peaceful():
                 assert not page.locator("dialog[open]").count()
+                assert not page.locator("#game[data-combat]").count()
                 assert saved()["stage"]==0 and saved()["won"]==0
                 assert saved()["scolded"]==1
+            def encounter():
+                page.locator("#game[data-view=study][data-combat] #speech").wait_for()
+                assert "名簿" in page.locator("#words").inner_text()
+                assert not page.locator("dialog[open]").count(), "entry should leave the player free to act"
             def lens():
                 # Small screens need a close view and a way to see the full room.
                 field=page.locator("#field")
@@ -39,7 +44,8 @@ with sync_playwright() as pw:
                 tap("追従")
                 assert abs(field.bounding_box()["height"]-close["height"])<1
             def door(label):
-                page.get_by_role("button",name=label+"に入る",exact=True).wait_for()
+                corridor=page.locator("#game[data-view=corridor]:not([data-guiding]):not([data-stairs])")
+                corridor.get_by_role("button",name=label+"に入る",exact=True).wait_for(timeout=45000)
                 peaceful()
 
             tap("新規ゲーム")
@@ -64,7 +70,11 @@ with sync_playwright() as pw:
             tap("校内図")
             tap("教室一覧")
             page.get_by_role("button",name="中1B組",exact=False).tap()
-            view("corridor")
+            # The map starts a walk. Crossing the threshold of the building
+            # and climbing the stairs must not start a lesson.
+            page.locator("#game[data-view=walk][data-guiding]").wait_for()
+            page.locator("#game[data-view=corridor][data-guiding][data-stairs]").wait_for(timeout=30000)
+            peaceful()
             door("中1B組")
             tap("中1B組に入る")
             view("study")
@@ -80,27 +90,33 @@ with sync_playwright() as pw:
             page.touchscreen.tap(rect["x"]+rect["width"]*(.71 if w<h else .84), rect["y"]+rect["height"]*.15)
             view("corridor")
             page.locator('#dock [data-do="guide"]').tap()
+            page.locator("#game[data-view=corridor][data-guiding]").wait_for()
             door("中1A組")
+            at_door=saved()["hall"]
             page.reload()
             tap("続きから")
             view("corridor")
             door("中1A組")
+            assert saved()["hall"]==at_door
             page.set_viewport_size({"width":h,"height":w})
             page.keyboard.down("ArrowUp")
-            page.locator("dialog[open]").wait_for()
-            page.keyboard.up("ArrowUp")
+            try:
+                encounter()
+            finally:
+                page.keyboard.up("ArrowUp")
+            page.locator("#speech").tap()
             assert "見学者名簿を取り返す" in page.locator("dialog").inner_text()
-            tap("廊下に戻る")
+            tap("戻る")
+            encounter()
+            page.keyboard.press("q")
             view("corridor")
             peaceful()
-            # Touch the moving canvas itself. The centre of the door lies just
-            # above and to the left of the pupil after stepping out of the room.
-            floor=page.locator('#field').bounding_box()
-            page.touchscreen.tap(floor["width"]*.45,floor["height"]*.34)
+            # Observe the real target from the very first input in the classroom.
             page.evaluate("""() => {
                 const create=JohokuCombat.create;
                 JohokuCombat.create=opts=>{
                     const fight=create(opts),step=fight.step;
+                    window.doorway=fight.player.x;
                     fight.step=(dt,input)=>{
                         if(input.target && !window.aimed){
                             window.aimed={...input.target};
@@ -111,17 +127,22 @@ with sync_playwright() as pw:
                     return fight;
                 };
             }""")
-            tap("開始する")
-            view("fight")
+            floor=page.locator('#field').bounding_box()
+            page.touchscreen.tap(floor["x"]+floor["width"]*.45,floor["y"]+floor["height"]*.34)
+            encounter()
             page.set_viewport_size({"width":390,"height":844})
             lens()
-            # Initial player x is 480. After the camera crop a centre tap must
-            # still land there, never at x=260 (the centre of the cropped canvas).
+            # The second aisle from the right stays clear of both desks and
+            # the pupil at the doorway. Account for the portrait camera crop.
             rect=page.locator("#field").bounding_box()
-            page.touchscreen.tap(rect["x"]+rect["width"]*.5,rect["y"]+rect["height"]*.64)
+            doorway=page.evaluate("window.doorway")
+            assert doorway>716,doorway
+            width=rect["width"]*600/rect["height"]
+            left=min(doorway-width/2,960-width)
+            page.touchscreen.tap(rect["x"]+rect["width"]*(642-left)/width,rect["y"]+rect["height"]*.64)
             page.locator('#field[data-aimed]').wait_for()
             point=page.evaluate("window.aimed")
-            assert abs(point["x"]-480)<3 and abs(point["y"]-384)<3,point
+            assert abs(point["x"]-642)<3 and abs(point["y"]-384)<3,point
             assert not errors and not external,(errors,external)
             print("PASS",engine,w,h,"gate, side room, guidance, reload, keyboard, tap re-entry, portrait camera and aim",flush=True)
             page.close()

@@ -651,11 +651,15 @@
     const left=x-cameraX+lean*(y-cameraY);
     if(lean&&(left<-108||left>viewW+40||y<cameraY-50||y>cameraY+viewH+88))return;
     const kind=opt.kind, variation=(opt.variant||0)%4;
-    const height=kind==='hero'?72:kind==='student'?70+variation:kind==='teacher'?77:73+variation;
+    const height=kind==='hero'||kind==='student'?72:kind==='teacher'?77:73+variation;
     const dir=Math.atan2(Math.sin(opt.dir),Math.cos(opt.dir)+lean*Math.sin(opt.dir));
-    group.push({x,y,...opt,height,dir,t:time});
+    // The same mixed-year group hangs out both outside and inside the shop.
+    const year=opt.year??(kind==='student'?1+(opt.variant*5+2)%6:undefined);
+    group.push({x,y,...opt,year,height,dir,t:time});
   }
-  function groundShadow({x,y,height:h,dir,moving,phase}) {
+  function groundShadow(walker) {
+    const {x,y,dir,moving,phase}=walker;
+    const h=globalThis.JohokuPeople.apparentHeight(walker);
     const step=moving?Math.sin(phase)*.111:0;
     const dx=Math.sin(dir)*.053+Math.cos(dir)*(.01+step);
     const dy=(Math.sin(dir)*(.01+step)-Math.cos(dir)*.053)*.32;
@@ -688,10 +692,11 @@
       if(u.kind==='hero') marker(x,y);
       globalThis.JohokuPeople.draw(c,x,y,u);
       if(u.snack) {
-        const left=x+(u.variant%2?-13:4);
-        box(left-1,y-35,10,14,'#392119');
-        box(left,y-34,8,12,u.snack);
-        box(left,y-32,8,2,cream);box(left+1,y-28,4,1,'#eaca83');
+        const scale=globalThis.JohokuPeople.apparentHeight(u)/72;
+        const left=x+(u.variant%2?-13:4)*scale,top=y-35*scale;
+        box(left-1,top,10,14,'#392119');
+        box(left,top+1,8,12,u.snack);
+        box(left,top+3,8,2,cream);box(left+1,top+7,4,1,'#eaca83');
       }
       c.restore();
     }
@@ -763,7 +768,7 @@
       }
     }
   }
-  function landmark(kind,x,y,sugar=false) {
+  function landmark(kind,x,y) {
     const width={magic:310,lawson:245,karaoke:245,store:185,cornerFlats:246,schoolTurn:236}[kind];
     if(width){
       frontage(x,y,width,166);
@@ -779,7 +784,7 @@
       c.drawImage(art,-170,-239,340,255);
       c.restore();
     }else{
-      stand(y);globalThis.JohokuLandmarks.draw(c,kind,x,y,{sugar});c.restore();
+      stand(y);globalThis.JohokuLandmarks.draw(c,kind,x,y);c.restore();
     }
   }
   function primaryBlock(x,y) {
@@ -810,7 +815,7 @@
     c.drawImage(art,-30,-262,280,269);
     c.restore();
   }
-  function frontGate(x,y,sugar) {
+  function frontGate(x,y,charred) {
     // The two gateposts, pulled-aside iron leaves and clipped bushes continue
     // around the other side of the threshold on the campus map.
     for(const s of [-1,1]) {
@@ -852,12 +857,10 @@
     c.fillStyle=cream;c.fillText('JOHOKU GAKUEN',x+268,y-30);
     c.fillStyle='#302721';c.fillText('JOHOKU GAKUEN',x+267,y-31);
     c.restore();
-    const car=c.canvas.ownerDocument.getElementById('suvArt');
-    if(car?.naturalWidth&&!sugar) {
-      stand(y+103);
-      pool(x-93,y+80,94,33,'#0c0d10d9');
-      c.drawImage(car,x-174,y+4,152,101);c.restore();
-    }else landmark('suv',x-101,y+103,sugar);
+    stand(y+103);
+    pool(x-93,y+80,94,33,'#0c0d10d9');
+    globalThis.JohokuLandmarks.drawCar(c,x-174,y+4,152,101,charred);
+    c.restore();
   }
   function scene(p,y,h,group) {
     if(y<155){
@@ -962,7 +965,7 @@
         bush((329+i*9)*X,733*Y,i+5,true,true);
         bush((329+i*9)*X,723*Y,i+5);
       }
-      frontGate(329*X,739*Y,p.year===5&&!globalThis.JohokuSchool.nextStage(p));
+      frontGate(329*X,739*Y,p.charred);
       if(p.direction>0)person(group,332.7*X,730*Y,{kind:'teacher',dir:-2.2,variant:1});
     }
   }
@@ -970,7 +973,7 @@
     const x=here.x*X,y=here.y*Y;
     const ax=132.5*X,ay=90.7*Y;
     const greeting=p.m<15&&p.year===1&&!hero.moving&&Math.abs(ax-x+lean*(ay-y))>36;
-    if(greeting)person(group,ax,ay,{kind:'student',dir:2.9,variant:3});
+    if(greeting)person(group,ax,ay,{kind:'student',year:p.year,dir:2.9,variant:3});
     // The two walking directions keep opposite sides. Space people around
     // the whole loop, so wrapping never doubles the crowd near the station.
     const count=120;
@@ -988,9 +991,9 @@
     if(p.threat!==null&&Math.abs(p.m-p.threat)<28){
       const a=R.at(p.threat+p.direction*4);
       for(const sign of [-1,1])person(group,(a.x+sign*1.5*a.dy)*X,(a.y-sign*1.5*a.dx)*Y,
-        {kind:'rival',variant:sign+1,dir:Math.atan2(-p.direction*a.dy,-p.direction*a.dx)});
+        {kind:'rival',year:Math.min(6,p.year+1),variant:sign+1,dir:Math.atan2(-p.direction*a.dy,-p.direction*a.dx)});
     }
-    person(group,x,y,{kind:'hero',dir:hero.dir,phase:hero.phase,bald:p.bald,untidy:!p.tidy,
+    person(group,x,y,{kind:'hero',year:p.year,dir:hero.dir,phase:hero.phase,bald:p.bald,untidy:!p.tidy,
       moving:hero.moving,outfit:p.outfit,hasBag:!p.bag});
     drawPeople(group);
     if(greeting)bubble(ax,ay,p.direction===1?'おい、新入生！ こっち！':'北口、寄ってく？');
@@ -1047,7 +1050,7 @@
       if(Math.abs(x-u)<29&&Math.abs(y-v)<63)continue;
       person(group,u,v,{dir:0,kind:'passer',variant:i,moving:true,phase:time*6+i});
     }
-    person(group,x,y,{kind:'hero',dir:hero.dir,phase:hero.phase,moving:hero.moving,
+    person(group,x,y,{kind:'hero',year:p.year,dir:hero.dir,phase:hero.phase,moving:hero.moving,
       bald:p.bald,untidy:!p.tidy,outfit:p.outfit,hasBag:!p.bag});
     drawPeople(group);
     if(north)bubble(98,39,'１ゲーム 100円！');

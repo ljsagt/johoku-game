@@ -1,0 +1,61 @@
+"""Guide and manual travel both cross the outdoor landing. Opening a map must not move the pupil."""
+from pathlib import Path
+import sys
+from playwright.sync_api import sync_playwright
+
+url=(Path(__file__).resolve().parents[1]/'johoku-game.html').as_uri()
+with sync_playwright() as pw:
+    for engine in sys.argv[1:] or ['webkit']:
+        b=pw.chromium.launch(channel='chrome') if engine=='chrome' else getattr(pw,engine).launch()
+        p=b.new_page(viewport={"width":844,"height":390},has_touch=engine!='firefox',locale="ja-JP")
+        errors=[]
+        p.on('pageerror',lambda e: errors.append(str(e)))
+        p.set_default_timeout(9000)
+        p.goto(url)
+        def choose(name):
+            btn=p.get_by_role('button',name=name,exact=True)
+            btn.click() if engine=='firefox' else btn.tap()
+        def resume():
+            p.reload()
+            choose('続きから')
+        def place():
+            return p.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
+        p.evaluate("""()=>{
+          const s=Object.assign(JohokuSchool.fresh(),{name:'橋本',year:3,place:'corridor',
+            hall:JohokuHall.fromEntrance('common','atrium').position,hp:52});
+          localStorage.setItem('johoku.rokunen.v1',JSON.stringify(s));
+        }""")
+        resume()
+        choose('校内図')
+        pos=place()['hall']
+        resume()
+        choose('廊下へ')
+        assert place()['hall']==pos
+        choose('吹き抜けに出る')
+        p.locator('#game[data-view=walk]').wait_for()
+        assert place()['outside']['x']<250 and 'hall' not in place()
+        # Moving toward the right-hand door should bring us to the high school.
+        p.keyboard.down('ArrowRight')
+        try:
+            p.locator("#game[data-view=corridor] #chapter").filter(has_text='高校棟　2階').wait_for()
+        finally:
+            p.keyboard.up('ArrowRight')
+        assert place()['hall']['label'].startswith(('高','中3'))
+        # Follow a cross-wing destination, and record the actual path, not just the label.
+        p.evaluate("""()=>{
+            window.crossed=[];
+            const paint=JohokuWalkArt.draw;
+            JohokuWalkArt.draw=(g,w,h,t,...rest)=>{
+              crossed.push([t.actor.x,t.actor.y]);
+              return paint(g,w,h,t,...rest);
+            };
+        }""")
+        p.keyboard.press("k")
+        p.locator('#game[data-view=library]').wait_for(timeout=25000)
+        x=p.evaluate('crossed.map(a=>a[0])')
+        assert len(x)>5 and x[0]>282 and min(x)<250 and any(261<u<271 for u in x),x
+        choose('廊下へ')
+        assert '共通棟　2階' in p.locator('#chapter').inner_text()
+        assert not errors,errors
+        b.close()
+        print(engine,"PASS map resume, manual crossing and guided crossing via 2F",len(x),"draws")

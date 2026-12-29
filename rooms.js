@@ -642,34 +642,11 @@
       poly('#eddbad',6,7,10,4,10,7);
       g.restore();
     }
-    // Each furnishing stays outside the combat rectangle (x 65–895, y 161–544).
-    for (let i=0;i<5;i++) {
-      const y=174+i*75;
-      for (const right of [false,true]) {
-        g.save();
-        g.translate(right?901+rand(7):-33+rand(5),y+rand(8));
-        g.rotate(rand(.093)-.0465);
-        g.scale(.7,.83);
-        const prop=rand();
-        desk(0,0,prop<.28?'closed':prop<.6,art);
-        if (rand()<.57) satchel(right?21:98,35,rand()<.5);
-        if (prop>.87) waterBottle(right?43:96,20,rand()<.5);
-        else if (prop>=.6) pencilCase(right?26:75,18,false);
-        g.restore();
-      }
-    }
-    for (let i=0;i<10;i++) {
-      g.save();
-      g.translate(3+i*96+rand(3),553+rand(9));
-      g.rotate(rand(.094)-.047);
-      g.scale(.72,1.14);
-      const prop=rand();
-      desk(0,0,prop<.32?'closed':prop<.6,art);
-      if (i%2===0) satchel(119,32,i===4);
-      if (prop>=.69) pencilCase(44,21,rand()<.25);
-      if (prop>.84||prop<.16) waterBottle(97,24,rand()<.33);
-      g.restore();
-    }
+    // The six files of desks belong to the walker, including the wall seats.
+    // School bags along the back wall leave the rear cross-aisle open.
+    for (const x of [78,238,562,882]) satchel(x,545,rand()<.5);
+    waterBottle(281,573,true);
+    pencilCase(620,571,false);
     box(0,527,960,73,wash(527,600,'#150c0a00','#1c12144c','#0d0c1577'));
     const shade=g.createLinearGradient(816,0,960,0);
     shade.addColorStop(0,'#0c0b1000');

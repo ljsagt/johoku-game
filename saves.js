@@ -142,8 +142,9 @@
       if(prior?.previous||prior?.sent)job.previous=prior.previous||prior;
       queue(job,prior);
       last=raw;
-      const milestone=!previous||['year','stage','bad','suspensions','motherDue','name','won','weapons'].some(k=>
-        JSON.stringify(previous.profile[k])!==JSON.stringify(profile[k]));
+      const milestone=!previous||previous.profile.outside?.disengaged!==profile.outside?.disengaged||
+        ['year','stage','bad','suspensions','motherDue','name','won','weapons','membership','entries','learned','technique','memories'].some(k=>
+          JSON.stringify(previous.profile[k])!==JSON.stringify(profile[k]));
       if(!['account','session'].includes(issue))schedule(milestone?0:15000);
       changed();
     }

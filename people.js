@@ -6,6 +6,7 @@
   // Each fabric has a deep fold, a body colour, reflected light and a sunlit edge.
   const ink='#0c0e13', brass='#d4a158', ivory='#f7e8bf';
   const wool=['#090b10','#181c25','#35404a','#807963'];
+  const tracksuit=['#09090b','#19181c','#3c3638','#93786a'];
   const winter=['#0c1018','#1e2733','#495564','#a29677'];
   const pine=['#07191b','#183238','#395e5c','#98a38a'];
   const red=['#391316','#8e2824','#bf4d38','#f4aa63'];
@@ -31,13 +32,78 @@
     return index===5||index===12||(!honors&&index===8)?'satchel':'backpack';
   }
 
-  // Reuse the small, hand-drawn contours of the face and hair in portraits
-  // and on the field. The rest of the silhouette follows the moving joints.
   const outlines=new Map();
+  // Four Blender turntables. Each row of 16 cells covers a half-turn.
+  // The next two rows tilt the head into the charge. The neck rotates too.
+  const faculty=['recruit','dojo','turf','physics'];
+  const lecturer='M162 186 Q155 135 182 95 Q224 18 305 12 C409 2 488 100 445 237 Q446 247 430 271 Q411 332 388 323 L377 352 Q394 362 400 391 Q431 399 444 425 Q505 443 540 470 Q491 504 487 546 Q443 512 364 528 L246 569 L196 528 L56 512 L48 483 L128 448 Q136 418 162 406 L187 389 Q160 342 157 270 L159 220 L149 197 L150 187Z';
+  const englishFace='M45 47 Q57 7 97 2 C163 -3 203 14 192 57 L184 84 C188 124 181 150 164 160 Q133 165 112 158 L82 142 L65 137 L57 111 L46 112 L51 102 Q34 84 45 47Z';
+  const reductions=new WeakMap();
+  function staffHead(g,role,height,dir=Math.PI/2,lowered=false) {
+    const english=role==='english', photo=role==='lecturer', model=faculty.indexOf(role);
+    if(!english && !photo && model<0)return false;
+    const doc=g.canvas?.ownerDocument;
+    let atlas=doc?.getElementById(photo?'staffRightArt':english?'facesArt':'headsArt');
+    if(!atlas?.complete || !atlas.naturalWidth)return false;
+    const angle=Math.round((Math.PI/2-dir)*16/Math.PI);
+    const frame=photo?1:english?14:64*model+(lowered?32:0)+(angle%32+32)%32;
+    const cols=photo?1:english?4:16, col=frame%cols, row=Math.floor(frame/cols);
+    const cell=atlas.naturalWidth/cols, rows=atlas.naturalHeight/cell;
+    const scale=height/(photo?411:english?162:cell*.78);
+    let size=cell;
+    g.save();
+    g.imageSmoothingEnabled=true;
+    if('imageSmoothingQuality' in g)g.imageSmoothingQuality='high';
+    else {
+      // A head can be under 20px in play. Reduce in halves once to
+      // prevent individual highlights flickering between bilinear samples.
+      const {a,b}=g.getTransform();
+      const target=Math.max(1,cell*scale*Math.hypot(a,b));
+      while(size>2*target){
+        if(!reductions.has(atlas)){
+          const half=doc.createElement('canvas');
+          half.width=cols*Math.ceil(size/2);
+          half.height=rows*Math.ceil(size/2);
+          half.getContext('2d').drawImage(atlas,0,0,half.width,half.height);
+          reductions.set(atlas,half);
+        }
+        atlas=reductions.get(atlas);
+        size=atlas.width/cols;
+      }
+    }
+    if(english||photo){
+      const outline=photo?lecturer:englishFace;
+      if(!outlines.has(outline))outlines.set(outline,new Path2D(outline));
+      g.scale(english?-scale:scale,scale);
+      g.translate(photo?-296:-119,photo?-211:-82);
+      g.clip(outlines.get(outline));
+    }else{
+      g.scale(scale,scale);
+      g.translate(-cell/2,-cell/2);
+    }
+    g.drawImage(atlas,col*size,row*size,size,size,0,0,cell,cell);
+    g.restore();
+    return true;
+  }
+
+  // A scene specifies the scale at the feet of a roughly third-year boy.
+  // The first growth spurt adds height. Shoulders fill out later on.
+  const growth=[
+    null,
+    {stature:.91,shoulders:.91}, {stature:.96,shoulders:.95}, {stature:.99,shoulders:.98},
+    {stature:1.01,shoulders:1.02}, {stature:1.027,shoulders:1.05}, {stature:1.04,shoulders:1.075}
+  ];
+  const differences=[0,-.012,.006,.012,-.006,.003,-.009,.009];
+  function apparentHeight({kind='student',height=48,year,variant=0}) {
+    const age=growth[year];
+    if(!age || !(kind==='hero'||kind==='student'||kind==='enemy'||kind==='rival'))return height;
+    return height*(age.stature+(kind==='hero'?0:differences[variant%differences.length]));
+  }
+
   function draw(g,x,y,{
-    kind='student', height=48, dir=Math.PI/2, phase=0, moving=false,
+    kind='student', height=48, year, dir=Math.PI/2, phase=0, moving=false, climbing=false,
     variant=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
-    melee='', swing=0, punchSide=1
+    melee='', swing=0, punchSide=1, recoil=0, brace=0
   }={}) {
     const hero=kind==='hero', student=kind==='student', teacher=kind==='teacher';
     const enemy=kind==='enemy', rival=kind==='rival', visitor=kind==='visitor';
@@ -56,37 +122,56 @@
     const linked=graduate&&friend?Math.sign(friend.x-x):0;
     const guard=!training&&!attack&&!bow&&(pose==='guard'||enemy||rival);
     const armed=hero&&!!melee, shinaiHeld=kendo&&!armed;
+    const boxing=!bow&&(melee==='fists'||enemy&&(shorinji||guard));
     const carrying=armed&&melee==='bag'?'':bagStyle({kind,variant,outfit,honors,hasBag,martial});
-    const heldBag=carrying==='satchel',pack=carrying==='backpack';
+    const heldBag=carrying==='satchel'&&!boxing,pack=carrying==='backpack';
     const schoolKnit=hero&&outfit==='schoolKnit', crestShirt=hero&&outfit==='crestShirt';
     const sweater=hero&&outfit==='knit', shirt=hero&&outfit==='shirt';
     const open=untidy||schoolKnit||crestShirt||sweater||shirt;
     const lining=schoolKnit?navy:shirt?denim:sweater?plum:cotton;
     const recruit=coach==='recruit',dojo=coach==='dojo',rugby=coach==='turf';
-    const coat=training?(kendo?navy:cotton):recruit?cotton:dojo?navy:rugby?wool:teacher?[red,pine,denim][style%3]:
+    const staffCoach=teacher&&(rugby||recruit||dojo);
+    const coat=training?(kendo?navy:cotton):recruit?cotton:dojo?navy:rugby?tracksuit:teacher?[red,pine,denim][style%3]:
       passer?street[style]:visitor?[navy,plum,denim][style%3]:clerk?canvas:rival?pine:hero?winter:wool;
     const pants=recruit?navy:teacher||training?coat:passer&&style%2?tan:wool;
     const hair=passer&&style>=4?greyHair:longHair||rival?brownHair:darkHair;
     const skin=teacher||rival?['#502825','#9d5237','#d38956','#ffce88']:
       style%3===1?['#532c25','#a66245','#df9f6b','#ffdb99']:['#64352b','#b66f51','#edb47f','#ffe6af'];
     const bust=g.canvas?.id==='actor'||g.canvas?.id==='face';
+    const age=!bust&&(boy||rival)&&growth[year];
+    if(age)height=apparentHeight({kind,height,year,variant});
     const turn=bust?Math.PI*.4:dir;
     const fx=Math.cos(turn), fz=Math.sin(turn), side=Math.abs(fx), back=fz<-.28;
     const near=fx>=0?-1:1;
-    const leadHand=heldBag?-1:melee==='fists'?punchSide:near;
-    // Start quickly, then let the shoulder and wrist return to guard.
-    const thrust=armed&&attack ? Math.sin(Math.PI*Math.pow(swing,.72)) : 0;
+    const leadHand=boxing?punchSide:heldBag?-1:near;
+    // Load the back leg, turn from the hip, then snap the arm out. The body
+    // starts earlier and settles later than the hand. Hold contact for two
+    // frames at 60 Hz, even on the fast jab.
+    const punch=boxing&&attack?swing:0;
+    function ease(start,end){
+      const t=Math.max(0,Math.min(1,(punch-start)/(end-start)));
+      return t*t*(3-2*t);
+    }
+    const load=punch?ease(0,.1)-ease(.1,.26):0;
+    const drive=punch?ease(.055,.30)-ease(.45,.95):brace*.6;
+    const extend=punch?ease(.1,.32)-ease(.49,.87):brace*.87;
+    const twist=boxing?-.23+(.7*punchSide+.23)*drive-.17*punchSide*load:0;
+    const hipTurn=(6.5+(punchSide===1?2:0))*drive-2*load;
+    const thrust=armed&&attack&&!boxing ? Math.sin(Math.PI*Math.pow(swing,.72)) : 0;
     const sweep=armed&&attack ? Math.sin(Math.PI*swing*2) : 0;
     const beat=moving?Math.sin(phase):0, pass=moving?Math.cos(phase):0;
     const breath=Math.sin(t*2.7+style)*.38;
     const gait=moving?1-2.4*pass*pass:breath;
-    const drop=armed?3+3*thrust+gait:attack?5:training||guard?3+gait:gait;
-    const reach=armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0;
-    const sway=beat*1.1*fz+(guard ? .84 : 0)*breath;
-    const width=rugby?19.3:recruit?15.6:teacher?16.4:rival||training?14:visitor?11.7:
-      student||enemy?[13.65,12.6,12.1,13.2,13.75,12.3][style]:12.9;
+    const lunge=drive*fz*Math.abs(fz)*14;
+    const drop=boxing?5+2.9*load+drive*(2+fz*4.4)+gait+lunge:
+      armed?3+3*thrust+gait:attack?5:training||guard?3+gait:gait;
+    const reach=(boxing?4+8*drive-2*load:armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0)-recoil*7;
+    const sway=beat*1.1*fz+(guard||boxing ? .84 : 0)*breath+fx*hipTurn-fz*punchSide*drive*3.4;
+    const width=(rugby?19.3:recruit?15.6:teacher?16.4:rival||training?14:visitor?11.7:
+      student||enemy?[13.65,12.6,12.1,13.2,13.75,12.3][style]:12.9)*(age?age.shoulders:1);
     const shoulder=width+.85;
-    const seam=fx*(width*.57);
+    const chest=Math.sqrt(1-twist*twist);
+    const seam=(fx*chest-fz*twist)*(width*.57);
 
     g.save();
     if(bust){
@@ -215,11 +300,18 @@
     }
 
     function head(nod=false){
+      // The collar follows the shoulders, even when the chin tips into a charge.
+      if(staffCoach && !nod && staffHead(g,coach,rugby?25.8:dojo?24.4:24,turn,attack))return;
       const profile=side>.92;
       const harsh=enemy||teacher||rival||attack;
       const closed=bow||(!bust&&(t+variant*.61+.73)%4.3<.12);
       const shift=side*(profile?5.75:3.35);
       g.save();
+      if(age){
+        // The skull changes much less in absolute size than the torso.
+        const ratio=1+(1-age.stature)*.72;
+        g.scale(ratio,ratio);
+      }
       if(fx<-.01)g.scale(-1,1);
       if(teacher)g.scale(rugby?1.29:dojo?1.13:1.04,rugby?1.1:1);
       else if(hero)g.scale(1.09,1.025);
@@ -347,7 +439,11 @@
       line(lit?rim:light,.75,x0-.78*x,y0-.78*y,x1-.96*u,y1-.96*v,x2-.83*w,y2-.83*z-1);
       patch(deep,x1-u*.7,y1-v*.7,x1+u*.94,y1+v*.94-2,x1+u*.8,y1+v*.8+.5,x1+u*.2,y1+v*.2-.2);
       line(light,.82,x1-u*.43,y1-v*.43+1,x1+.6*u,y1+.6*v+3);
-      if(teacher){
+      if(staffCoach){
+        line(lit?rim:light,.92,x0-.6*x,y0-.6*y,x1-.6*u,y1-.6*v,x2-.55*w,y2-.55*z-1.4);
+        patch('#00000068',x1-u*.4,y1-v*.4+3,x1+u*.8,y1+v*.8,x1+u*.3,y1+v*.3+5,x2,y2-7);
+        line(light,.75,x2-.75*w,y2-.75*z-4,x2+.35*w,y2+.35*z-5);
+      }else if(teacher){
         for(const off of [-.27,-.6])line(off===-.6?ivory:'#eedebbab',1.07,
           x0+off*x,y0+off*y,x1+off*u,y1+off*v,x2+off*w,y2+off*z-1.4);
       }else{
@@ -360,6 +456,17 @@
         }
       }
       line(deep,.8,x2-.9*w,y2-.9*z-1.5,x2+.94*w,y2+.94*z-1.5);
+    }
+
+    // The same cloth is sewn onto the outer pocket, where a raised guard
+    // can hide both sleeves from a player approaching from behind.
+    function armband(x,y,w,h){
+      g.save();g.translate(x,y);g.scale(w/14,h/14);
+      const cloth=grad(-7,0,7,0,'#b62316','#ff5827','#fb3718','#df2314','#981612');
+      shape(cloth,'M-7-7 Q0-5 7-7 L6.6 6 Q0 8-6.6 6Z','#400d0b',1.15);
+      line('#ff9463',1,-6,-6,0,-5.3,6,-6);
+      line(ivory,3.25,-4.7,-1.5,0,1.6,4.7,-1.5);
+      g.restore();
     }
 
     // A guard reverses the forearm. Bend the fabric around the elbow
@@ -388,13 +495,14 @@
         line(deep,1,-r2*.83,length-2.6,r2*.76,length-2.6);
         line(lit?rim:light,.72,s*r1*.83,2,s*r2*.76,length-3.6);
       }
-      if(band){
-        const base=Math.max(.3*length,1),span=Math.min(length*.64,8.6);
-        const red=grad(-5,0,5,0,'#ff9050','#d2341f','#601619');
-        patch(red,-5.37,base,5.37,base,5.15,base+span,-5.24,base+span);
-        line(ivory,1.28,-5.04,base+span*.55,5.1,base+span*.55);
-      }
-      if(teacher){
+      if(band)armband(0,Math.min(length*.39,8.5),13.4,Math.max(9,Math.min(length*.84,14.8)));
+      if(staffCoach){
+        const t=length*.63;
+        line(rugby?'#cdb49b54':'#fff4d5b0',1.16,s*r1*.51,-1,s*r2*.44,t,s*r2*.57,length-.5);
+        patch('#05040655',-r2*.87,t-1,r2*.82,t+1,r2*.85,t+3,0,t);
+        line('#fff0d438',.73,-r2*.78,t+.6,r2*.31,t+3);
+        if(lower)line(deep,1.94,-r2*.9,length-1,r2*.9,length-1);
+      }else if(teacher){
         line('#ccc0a6',2,s*r1*.26,-1,s*r2*.27,length);
         line(ivory,1.19,s*r1*.65,-1,s*r2*.65,length);
       }
@@ -402,24 +510,27 @@
     }
 
     function foot(s){
-      const stride=13.4*s*beat;
+      const stride=(climbing?19:13.4)*s*beat;
       const lift=Math.max(0,s*pass);
-      const stepOut=attack?11:training||guard?(moving?4:8.2):teacher?2:1;
+      const stepOut=boxing?(moving?-5:-15):attack?11:training||guard?(moving?4:8.2):teacher?2:1;
       const stance=training||attack||guard?10:6.4;
-      const sole=joint(s*stance,stride+s*stepOut,5.5+lift*9.2);
-      const hip=joint(s*5.9,-s*beat*1.15,58-drop);
+      const step=s===-1?drive*6:0;
+      const sole=joint(s*stance,stride+s*stepOut+step,5.5+lift*(climbing?16:9.2));
+      if(s===-1)sole[1]+=lunge;
+      const hip=joint(s*5.9,-s*beat*1.15+s*twist*4,58-drop);
       hip[0]+=sway;
-      const bend=joint(s*(stance+5.7)*.5,stride*.5+s*stepOut*.45+2.8+lift*7+(training||guard||attack?4:0),
-        32+lift*3.5-drop*.56);
+      const bend=joint(s*(stance+5.7)*.5,stride*.5+s*stepOut*.45+2.8+lift*7+(training||guard||attack?4:0)+step*.5+hipTurn*.63,
+        32+lift*(climbing?11:3.5)-drop*.56);
+      if(s===-1)bend[1]+=lunge*.44;
       return {hip,bend,sole,lift,s};
     }
     function leg({hip,bend,sole,lift,s},lit){
       const loose=teacher||training;
       oval('#120d0b2b',sole[0]+1,sole[1]+5+lift*9.2,7.3,2.5);
-      shoe(...sole,s,lift);
+      shoe(...sole,s,lift+(s===1?drive*.58:0));
       const end=[sole[0],sole[1]+(kendo?2:training?-2.5:0)];
-      cloth(hip,bend,end,loose?7.95:6.7,kendo?8.5:loose?7.1:5.7,
-        kendo?10.8:loose?6.2:5.25,pants,lit);
+      cloth(hip,bend,end,rugby?9:loose?7.95:6.7,kendo?8.5:rugby?8.1:loose?7.1:5.7,
+        kendo?10.8:rugby?6.85:loose?6.2:5.25,pants,lit);
     }
 
     // The pack and its webbing move with the shoulders. Its deep side
@@ -464,6 +575,7 @@
         line('#55616c',.79,-2,-8,1,-8);
       }
       line('#47494b',.8,-12,19,-7,20,8,20,12,18);
+      if(enemy)armband(1,10,side>.91?16:19,12);
       g.restore();
     }
 
@@ -516,6 +628,7 @@
       shape('#d8ebf319','M-8 24 L4 26 -6 25 -8 30Z M3 32 L9 29 6 33 -2 33Z');
       oval('#030509',-15,19,1.6,1.6);edge('#b0ab9d',.68);
       line('#908574',.81,-15.2,20,-15.8,23);
+      if(enemy)armband(0,29,17,11);
       g.restore();
     }
 
@@ -564,12 +677,27 @@
     function hand(x,y,held=false,grip=false){
       g.save();g.translate(x,y);
       if(held)satchel();
-      if(grip&&melee!=='fists')implement();
-      if(armed&&melee==='fists'&&!held)g.scale(1.27,1.27);
-      if(kendo) {
+      if(grip&&!boxing)implement();
+      if(boxing) {
+        const size=1.25+(grip?extend*(.12+.31*fz):0);
+        g.scale(fx<0?-size:size,size);
+        g.rotate(grip?extend*(fz*.53+.98):0);
+        shape(grad(-1,-4,1,4,skin[3],skin[2],skin[1],skin[0]),
+          'M-3.8-2 Q-4-4-2-4 H2 Q4-4 4-1 L3.5 2 Q2 4-2 3 L-4 1Z',skin[0],.78);
+        for(let i=-2;i<=2;i+=2)line(skin[1],.55,i,-3.4,i,-1.4);
+        line(skin[0],1.8,3,-1,2,1,-.2,1.4);
+        line(skin[2],1.15,3,-1.3,2,.25,-.35,.85);
+      }else if(kendo) {
         oval(navy[0],0,0,4.9,4.4);
         oval(navy[1],-.6,-.75,4.1,3.65);
         line(navy[3],.9,-3,-1.8,-1,-3,1,-3);
+      }else if(staffCoach){
+        if(x>0)g.scale(-1,1);
+        shape(grad(-2,-4,1,5,'#efb179','#b16a42','#733e2b','#40241e'),
+          'M-4 -2 Q-4 -5 -2 -4 Q0 -5 2 -4 L4 -2 Q6 1 3 3 Q2 5 -2 4 L-4 1Z','#41231c');
+        for(let i=0;i<3;i++)line('#7b4228',.65,-2+i*1.5,-3,-2+i*1.5,-1);
+        line('#ecaa71',1.8,3,-1,2,.5,-1,1);
+        line('#5c2d1b',.84,3,1,.5,2,-1.6,1.8);
       }else{
         shape(grad(-3,-2,3,4,skin[3],skin[2],skin[1],skin[0]),
           'M-3.1-3 L1.6-3 L3-1 L3.4 2 L2 4 L-2 3.6 L-3.4 .2Z',skin[0]);
@@ -613,7 +741,7 @@
       }
       // A cloth collar sits in front of a shaded neck, below the jaw.
       oval('#0a0c116e',.9,-92.7,9.5,3.8);
-      patch(grad(-5,-97,6,-94,skin[1],skin[2],skin[0]),-4,-106,4,-106,5,-94,m,back?-94:-90,-5,-94);
+      if(!staffCoach)patch(grad(-5,-97,6,-94,skin[1],skin[2],skin[0]),-4,-106,4,-106,5,-94,m,back?-94:-90,-5,-94);
       if(training){
         if(back)line(coat[2],4.1,-6,-94,1,-93.5,6,-94);
         if(!back){
@@ -632,12 +760,30 @@
           oval(belt,m,-61,3.2,3.6);
         }
       }else if(teacher){
-        patch(coat[0],-w,-60,w,-60,w+.6,-49,-w-.2,-49);
-        line(lit,1.2,-w,-58,w,-58);
-        line(ivory,3.1,-w,-86,m*.6,-79,w,-86);
-        line('#eda456',.94,-w,-89,m*.6,-82,w,-89);
+        if(staffCoach){
+          line(dark,2.3,-w,-50,0,-49,w,-50);
+          line('#fff4e542',.76,-w+1,-51,0,-50,w-1,-51);
+          for(const s of [-1,1]){
+            line(dark,1.9,s*(w-3),-70,s*(w-7),-57);
+            line('#f7d9bd57',.72,s*(w-4),-70,s*(w-8),-57);
+            line('#f2dcc530',.68,s*(w-3),-84,s*(w-4),-76,m,-72);
+          }
+          // Continue the collar onto the shoulders. Its shadow is deeper on
+          // the side away from the light and the seam meets the turning zip.
+          shape(grad(-12,-93,12,-96,lit,body,body,dark,body),
+            'M-12 -90 Q-10 -96 -6 -98 L6 -98 Q10 -96 12 -90 L8 -87 L1 -90 L-6 -88Z');
+          oval('#08040b52',1.1,-93.6,9.8,3.55);
+          line(edgeLight,.91,-w+.6,-91,-10,-94,-8,-95.6);
+          line('#fff1dd36',.89,-9,-93,-3,-90,m,-89,8,-92);
+        }else{
+          patch(coat[0],-w,-60,w,-60,w+.6,-49,-w-.2,-49);
+          line(lit,1.2,-w,-58,w,-58);
+          line(ivory,3.1,-w,-86,m*.6,-79,w,-86);
+          line('#eda456',.94,-w,-89,m*.6,-82,w,-89);
+        }
         if(!back){
-          line(edgeLight,1,m,-93,m,-54);
+          if(staffCoach)line(dark,2.4,fx*8.6,-94,m,-83,m,-51);
+          line(edgeLight,1,staffCoach?fx*8.6:m,-93,m,-83,m,-53);
           if(whistle){
             line('#6c151c',1.7,-5,-95,m,-78,11,-88,5,-95);
             line('#e66e46',.76,-5,-95,m,-78,11,-88);
@@ -648,8 +794,10 @@
             line(brass,2.7,m,-74,m+5.1,-73);
           }
         }
-        line(coat[1],5.3,-6,-96,1,-94,6,-96);
-        line(ivory,1.3,-6,-97,1,-95,6,-97);
+        if(!staffCoach){
+          line(coat[1],5.3,-6,-96,1,-94,6,-96);
+          line(ivory,1.3,-6,-97,1,-95,6,-97);
+        }
       }else if(clerk){
         patch(grad(-w,-70,w,-70,pine[2],pine[1],pine[0]),-w-2,-37,-w+3,-85,w-3,-85,w+1,-37);
         line(pine[1],2.5,-6,-83,-5,-95,5,-95,7,-83);
@@ -757,17 +905,44 @@
       g.restore();
     }
 
+    // Construct the arm in body space before projection. Both bones are
+    // 22 units long. The elbow stays down and slightly out, moving up into
+    // line as the fist approaches full reach. The other hand guards the chin.
+    function boxingArm(s){
+      const attackSide=s===punchSide;
+      const t=attackSide?extend:0;
+      const sx=s*shoulder*chest, sf=reach+s*shoulder*twist, su=88-drop;
+      const guard=reach+15-4*s*(1-drive)-(attackSide?4*load:2*drive);
+      const dx=s*(10-t*(5-4*Math.abs(fz)))-sx;
+      const df=(guard-sf)*(1-t)+43*t;
+      const du=4+s*2+(2.5-s*2-brace*fz*14)*t;
+      const out=s*.27, bend=(du-out*dx)/df;
+      const offset=Math.sqrt(Math.max(0,22*22-(dx*dx+df*df+du*du)*.25)/(1+out*out+bend*bend));
+      function point(l,f,u){
+        const p=joint(sx+l,sf+f,su+u);
+        p[0]+=sway;
+        // Show the depth of a punch aimed at or away from the camera.
+        p[1]+=fz*t*(.35+.24*brace)*f;
+        return p;
+      }
+      return [point(0,0,0),point(dx*.5+out*offset,df*.5+bend*offset,du*.5-offset),point(dx,df,du)];
+    }
+
+    let knuckle;
     function arm(s){
       const held=s===1&&heldBag;
-      const grip=armed&&s===leadHand;
+      const grip=(armed||boxing)&&s===leadHand;
       const extended=attack&&(training?s===-1:s===(heldBag?-1:near));
-      const jointS=joint(s*shoulder,reach+s*beat*1.7,88.75-drop);
+      let jointS=joint(s*shoulder,reach+s*beat*1.7,88.75-drop);
       jointS[0]+=sway;
       jointS[1]+=s*fx*2.45+(held?1:0);
       let wrist,elbow;
-      if(s===linked){
+      if(boxing){
+        [jointS,elbow,wrist]=boxingArm(s);
+        if(grip&&(attack||brace))knuckle={x:x+wrist[0]*height/120,y:y+wrist[1]*height/120};
+      }else if(s===linked){
         // Project the neighbour's shoulder into this boy's local coordinates.
-        const ratio=friend.height/height;
+        const ratio=apparentHeight(friend)/height;
         wrist=[(friend.x-x)*120/height-s*13.8*ratio,(friend.y-y)*120/height-91.4*ratio+drop];
         elbow=[(jointS[0]+wrist[0])*.5,(jointS[1]+wrist[1])*.5-3];
       }else if(whistle&&s===1){
@@ -805,8 +980,8 @@
       const a=Math.atan2(ex-wx,wy-ey),f=Math.sin(a),v=Math.cos(a);
       const cuff=[wx+f*2.5,wy-v*2.5];
       const lit=s===near||!back&&side<.2;
-      sleeve(jointS,elbow,teacher?6.76:5.55,training?5.7:4.91,lit,false,enemy&&s===near&&!training);
-      sleeve(elbow,cuff,training?6.18:4.89,training?5.62:4.27,lit,true);
+      sleeve(jointS,elbow,rugby?8.2:teacher?6.76:5.55,rugby?6.4:training?5.7:4.91,lit,false,enemy&&!training);
+      sleeve(elbow,cuff,staffCoach?6.2:training?6.18:4.89,staffCoach?4.6:training?5.62:4.27,lit,true);
       if(!training&&open&&(shirt||sweater||schoolKnit||crestShirt))
         line(lining[2],2.8,wx-3.7*v+f*1.82,wy-3.7*f-v*1.82,wx+3.7*v+f*1.82,wy+3.7*f-v*1.82);
       if(shorinji&&s===near)line(ink,2.6,sx,sy,(sx+ex)*.5,(sy+ey)*.5);
@@ -880,7 +1055,7 @@
     }
     const hands=[];
     const forward=training||whistle||(guard||attack)&&fz>.4;
-    const hideFist=guard&&back&&(!heldBag||near!==1);
+    const hideFist=back&&(boxing||guard&&(!heldBag||near!==1));
     // A fist aiming away passes behind the coat.
     if(!farHandle&&(!forward||back))hands.push(arm(-near));
     if((back&&training)||hideFist){
@@ -889,7 +1064,15 @@
     }
     g.save();
     g.translate(sway,drop);
-    g.transform(1,0,-fx*reach/38,1,-fx*reach*56/38,0);
+    g.transform(1,twist*fz*.23,-fx*reach/38,1,-fx*reach*56/38,0);
+    // Slip the handles over a shoulder before squaring up. Both hands
+    // stay free for the one-two, including in the nonstandard knitwear.
+    if(boxing&&carrying==='satchel'){
+      g.save();
+      g.translate(15*fz-11*fx,-88);
+      satchel();
+      g.restore();
+    }
     if(pack&&!back)rucksack();
     jacket();
     if(pack){
@@ -902,11 +1085,13 @@
     if(shinaiHeld&&!back){shinai();for(const h of hands)hand(...h);}
 
     const stoop=student&&(style===1||style===2||style===5)?1.17:0;
-    g.translate(sway+fx*(reach+1.25+stoop),-108+drop+.38*fz+stoop);
-    g.rotate((hero?-.02:0)+beat*.024+fx*(attack ? .2 : training||guard ? .09 : stoop*.045));
+    g.translate(sway+fx*(reach+1.25+stoop),-108+drop+.38*fz+stoop-fz*recoil*3);
+    const tilt=boxing ? .12+.12*drive : staffCoach ? .02 : attack ? .2 : training||guard ? .09 : stoop*.045;
+    g.rotate((hero?-.02:0)+beat*.024+fx*(tilt-.16*recoil));
     head();
     g.restore();
+    return knuckle;
   }
 
-  window.JohokuPeople={draw,bagStyle};
+  window.JohokuPeople={draw,bagStyle,staffHead,apparentHeight};
 })();

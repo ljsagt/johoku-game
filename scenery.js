@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const ink = '#16191f', paper = '#fff2d0', gold = '#e9b969';
-  let g, backdrop, lastKind, lastCrest, seed;
+  let g, backdrop, lastKind, lastArt, lastTeacher, seed;
   function rand() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
@@ -1203,8 +1203,7 @@
     }
   }
 
-  function lessonBoard(kind) {
-    const white = '#f5f8e5', yellow = '#fee486';
+  function blankBoard() {
     box(184,107,503,137,'#26191060');
     box(177,98,502,137,'#312015');
     box(180,101,496,131,tint(180,100,676,145,'#d69951','#714220','#ad7940','#56331d'));
@@ -1220,8 +1219,12 @@
     for (let i = 0; i < 280; i++) box(186 + rand() * 462, 109 + rand() * 115, rand() * 17, 1.4, '#efffe412');
     box(207, 216, 36, 10, '#29313a');
     box(209, 219, 32, 5, '#b87637');
-    box(304, 223, 13, 3, white);
-    box(326, 223, 8, 3, yellow);
+    box(304, 223, 13, 3, '#f5f8e5');
+    box(326, 223, 8, 3, '#fee486');
+  }
+
+  function lessonBoard(kind) {
+    const white = '#f5f8e5', yellow = '#fee486';
     if (kind === 'science') {
       writing('光の反射', 298, 140, 38, 188, yellow, true);
       line(yellow, 2.4, 218, 163, 301, 162, 379, 164);
@@ -1281,79 +1284,143 @@
     for (let i = 0; i < 900; i++) box(192 + rand() * 395, 113 + rand() * 106, rand() * 3, 0.8, '#1d463e5c');
   }
 
+  // The fingers pass in front of the pointer. The wrist stays at the cuff
+  // while the grip turns from the mirror to the missing letter.
+  function pointer(tx,ty) {
+    const length=Math.hypot(tx+52,ty-34);
+    g.save();
+    g.translate(-52,34);
+    g.rotate(Math.atan2(34-ty,-52-tx));
+    shape(tint(-3,-7,4,4,'#f6c18c','#c58251','#693c27'),
+      'M-6 -2 Q-5 -6 -1 -5 L4 -2 Q7 -2 9 0 L7 5 Q3 4 0 5 Q-8 4 -6 -2Z');
+    line('#291c17',2.3,-length,0,7,0);
+    line('#e8c785',.87,-length,-.45,7,-.45);
+    oval(-length,0,2.55,2.55,'#9a3221');
+    oval(1-length,-.6,1.1,1.2,'#ef9060');
+    for(let i=0;i<4;i++){
+      const x=-5+i*2.5,y=i===3?1.1:i===1?0:.6;
+      oval(x,y,1.64,3.25,'#6b3424',.16);
+      oval(x-.18,y-.5,1.5,2.97,wash(y-3,y+3,'#ffc997','#c17a4e','#793b27'),.16);
+      line('#75412d',.45,x-.9,y+.6,x+.6,y+.75);
+    }
+    shape(tint(-2,-5,2,0,'#ffe1a3','#ce8558','#965132'),
+      'M-4 -5 Q-4 -6 -2 -6 L5 -3 L7 1 Q3 0 1 -2 L-3 -3 Q-4 -3 -4 -5Z');
+    line('#ffe4be',.81,-3,-5,-1.5,-4.75);
+    g.restore();
+  }
+
   function lecturer(kind) {
     // The physics teacher also gives the first-year science lesson.
     const physics=kind!=='english', mirror=kind==='science';
-    const jacket=physics?'#b7b7b0':'#28313a', shade=physics?'#52576a':'#10151d', sun=physics?'#fff1d0':'#676863';
-    // Keep the fine checks on the shirt, underneath the sleeveless knit.
-    function sleeve(fill, d, slope) {
+    const jacket=physics?'#aba8a5':'#473429', shade=physics?'#444653':'#1d1613', sun=physics?'#fcf1d9':'#8c6d51';
+    // Small checks on the shirt, finer flecks on the English teacher's tweed.
+    function cloth(fill, d, slope) {
       shape(fill,d);
-      if (!physics) return;
       g.save();
       g.clip(contours.get(d));
       g.rotate(slope);
-      for (let i=-63;i<80;i+=2.5) {
-        line('#303953ac',.88,i,-4,i,82);
-        line('#33375097',.82,-65,i,53,i);
+      for (let i=-63;i<80;i+=physics?1.85:1.34) {
+        line(physics?'#17193499':'#ffe8ab29',physics?.84:.48,i,-4,i-.6,35,i+.42,54,i,82);
+        line(physics?'#21284497':'#1d130f70',physics?.82:.52,-65,i,-23,i+.6,2,i,29,i-.8,84,i);
       }
       g.restore();
     }
     g.save();
-    g.translate(624,151);
+    g.translate(629,145);
+    g.scale(1.1,1.1);
     // Shadow of the pointer, coat and head on the board behind the teacher.
     shape('#100e1259','M1 92 L3 40 Q4 28 15 24 Q3 13 12 0 C27 -19 51 9 36 26 L48 32 L59 71 L39 97 Z');
     if (mirror) line('#1c121252',4,-34,38,-93,44);
     else line('#1c121252',4,-34,38,-110,8);
     for(const x of [-13,11])line('#191a22',14,x,77,x*1.3,114);
-    const [tx,ty]=mirror?[-106,33]:physics?[-133,-3]:[-119,8];
+    const [tx,ty]=mirror?[-101,35.5]:physics?[-125.5,2.7]:[-112.7,12.7];
     const skin=tint(-18,0,12,10,'#ffe3ac','#cf9061','#80533b');
-    sleeve(tint(-47,31,-23,51,sun,jacket,shade),'M-13 17 Q-25 16 -29 44 L-43 32 L-51 40 L-37 59 Q-33 63 -26 59 L-12 40 Z',.35);
-    line(shade,1.3,-30,34,-29,45,-35,49);
-    line('#fbeacc',2,-51,39,-43,32);
-    line('#1d1412',3.4,-48,38,tx,ty);
-    line('#e4bc77',1.1,-52,35,tx,ty-.3);
-    oval(tx,ty,2.6,2.6,'#c85227');
-    shape(tint(-60,28,-48,38,'#f8d295','#c78554','#573423'),
-      'M-52 38 L-58 34 Q-62 32 -58 30 L-59 28 L-55 26 L-50 30 L-59 23 L-57 21 L-44 32 L-47 37 Z');
-    for(let i=0;i<3;i++)line('#84482f',.75,-59+i,29+i*2,-55+i,31+i*2);
-    const coat=physics?tint(-22,21,22,38,'#514943','#242632','#161823','#232631','#0b0c13')
+    cloth(tint(-33,36,-18,41,sun,jacket,shade),'M-14 18 Q-25 20 -29 36 L-30 43 L-35 56 Q-32 63 -25 58 L-12 39Z',.34);
+    cloth(tint(-36,38,-47,46,sun,jacket,shade),'M-44 32 L-41 35 L-36 37 L-32 42 Q-27 43 -26 51 L-26 57 Q-28 63 -36 59 L-40 53 L-44 50 L-46 44 L-51 40Z',-.68);
+    shape('#1616258c','M-30 43 L-23 31 L-27 42 L-23 40 L-29 47 L-37 43 L-31 44 Z');
+    shape('#ffe7c745','M-42 41 L-35 45 L-38 45 L-33 52 L-43 44 Z');
+    line('#e3ccb3',.85,-51,40,-44,32);
+    line(shade,.79,-47,43,-40,35);
+    line('#ffefd283',.86,-44,43,-39,36);
+    pointer(tx,ty);
+    const coat=physics?tint(-22,41,20,44,'#403733','#231f20','#141318','#1b191c','#0b0b0e')
       :tint(-25,37,27,52,sun,jacket,shade);
-    shape(coat,'M-22 24 L-10 14 L6 14 L20 21 Q24 36 20 63 L24 98 L-21 98 L-20 48 Z');
+    const body='M-23 26 L-10 14 L6 14 L20 21 Q23 36 20 63 L24 98 L-21 98 L-22 69 L-21 62 L-23 46Z';
+    if(physics)shape(coat,body);
+    else cloth(coat,body,.12);
     shape('#201a163b','M19 31 L11 50 L16 67 L-9 77 L11 71 L6 93 L21 96 Z');
     shape(skin,'M-10 6 L6 7 L7 19 L-9 26 Z');
     if (physics) {
-      sleeve(wash(14,34,'#e1ceaf','#efe4d3','#afa89a'),'M-13 13 L-7 24 L6 12 L9 18 L-7 35 L-15 18 Z',.16);
-      line('#f7e4ca',.8,-14,15,-12,22,-10,19,-7,24,1,22,7,15);
-      // Ribbing following the V, and two narrow yellow shoulder patches.
-      line('#0d0e16',3,-15,15,-7,34,9,15);
-      line('#615752',.77,-16,16,-8,36,10,16);
-      for (let i=-19;i<14;i+=1.6)
-        line('#958a771f',.45,i,36,i+.8,51,i-.4,72-i*.55);
-      shape('#09091255','M-18 65 Q-3 64 12 55 L11 58 L-4 64 L7 63 L-10 69 Z');
-      poly('#ffe181',-22,24,-17,19,-14,20,-20,25);
-      poly('#f4ce66',10,16,18,20,16,23,9,19);
-      line('#ebca70',.85,4,39,3,36,5,34,7,36,6,38,8,39);
-      line('#05080c8f',1.5,12,25,11,36,14,49);
+      // Continue the dark knitted vest below the portrait, tapering the folds
+      // towards the side where the teacher tucks his arm against his waist.
+      for (let i=-20;i<18;i+=1.12)
+        line('#a6887014',.44,i,32,i+.7,49,i-1,63-i*.22,i+.2,77);
+      shape('#0909127d','M-21 65 Q-3 64 14 54 L11 58 L-5 65 L10 62 L-12 70 Z');
+      shape('#ffe1ad17','M-22 57 L-9 62 L-19 60 L-16 64 L-21 62 Z M-21 68 L-17 72 L3 65 L-15 73 L-21 73Z');
+      shape('#05080c80','M14 29 Q10 39 16 50 L10 47 L17 55 L22 53 L20 30Z');
+      line('#d5ab58',.73,2,41,4,38,7,38,8,40,7,41,4,41,6,39);
     } else {
-      shape(wash(17,45,'#fff2d8','#c6bfae','#fff3d9'),'M-15 18 L-8 23 L5 15 L-5 49 Z');
-      shape('#8b251e','M-12 24 L-6 24 L-7 28 L-5 38 L-8 46 L-12 39 L-10 28 Z');
+      shape(wash(17,45,'#bca081','#fff3d9','#afa08b'),'M-15 18 L-8 23 L5 15 L-5 49 Z');
+      shape(tint(-11,31,-5,32,'#261b19','#53382a','#1e1514'),'M-12 24 L-6 24 L-7 28 L-5 38 L-8 46 L-12 39 L-10 28 Z');
+      for(const y of [31,35,39])line('#be916699',.87,-10,y,-7,y+1);
+      line('#79614f',.88,-15,18,-10,28,-8,23,-4,27,5,15);
+      shape(wash(12,23,'#2c190dda','#26120a14'),'M-15 13 L3 12 L7 17 L-9 24 L-17 19Z');
       line(shade,1.4,-16,19,-19,27,-15,28,-18,31,-7,53,10,28,6,26,12,22,7,16);
       line(sun,.7,-7,51,9,28,4,26,11,22);
       for (const y of [56,66,77]) oval(-7,y,1.3,1.4,'#b49156');
       line('#23171547',1.3,-9,53,-9,85);
     }
-    sleeve(tint(12,26,30,32,sun,jacket,shade),'M13 24 Q20 16 24 26 L31 52 L30 59 L14 70 L8 62 L19 52 L13 39 Z',-.2);
-    line(shade,1.4,22,43,19,52,25,54,19,55);
+    cloth(tint(13,36,30,31,shade,jacket,sun,shade),'M14 27 Q17 19 22 23 Q26 25 26 34 L29 42 L29 48 Q32 53 30 59 L17 59 L19 51 Q16 48 17 44 L14 40Z',-.32);
+    cloth(tint(23,51,28,61,sun,jacket,shade),'M11 59 L17 55 L19 52 Q23 48 29 52 Q34 59 26 62 L21 66 L15 70 L11 67 Z',1.04);
+    shape('#070b156b','M17 44 L24 49 L18 47 L21 51 L30 48 L21 52 L17 55 L19 51 Z');
+    line('#ffe8c479',.81,18,55,23,52,28,52);
+    line(shade,.91,15,57,21,66);
+    line('#fbe4c699',.7,16,57,22,65);
     if (!physics) {
-      poly('#652017',-24,49,-3,53,17,46,15,67,-3,76,-21,72);
-      poly('#ffe5ae',-23,49,-3,53,17,46,17,50,-3,57,-23,53);
+      poly(tint(-21,55,12,55,'#8e3826','#492017','#76291e','#461716'),-24,49,-3,53,17,46,15,67,-3,76,-21,72);
+      poly(wash(47,54,'#f7daa0','#af8660','#eecf9a'),-23,49,-3,53,17,46,17,50,-3,57,-23,53);
+      line('#6c4228',.56,-23,51,-3,55,16,48);
+      line('#eda26f',.68,-23,54,-3,58,16,51);
       line('#e6b059',1.4,-3,56,-3,73);
       line('#f6d8969e',.8,1,59,12,55);
     }
-    oval(11,65,7,4.6,'#ab6b46',-.43);
-    for(let i=0;i<3;i++)line('#deb283',1.3,5,63+i*2,11,61+i*2);
+    shape('#0c090b73','M-1 67 L10 61 L21 66 L7 72 L1 71 Z');
+    shape(tint(7,62,14,70,'#ebaa77','#bc7149','#673724'),
+      'M1 65 L6 61 L11 58 L17 66 Q14 69 10 70 L5 70 Q1 69 1 65Z');
+    for(let i=0;i<4;i++){
+      const x=1+i*1.4,y=64+i*1.94;
+      line('#69361f',2.35,x,y,x+4,y-2,x+6,y-2);
+      line('#d08a60',1.64,x,y-.37,x+3,y-1.9,x+6,y-2.3);
+      line('#fbc797',.67,x,y-.74,x+1.5,y-1.5);
+    }
+    if(physics) line('#fff4d8',1.52,-2,60,8,66);
+    line('#915333',3.8,7,64,10,62,13,63);
+    line('#e2a370',2.4,7,63,10,61,12,62);
+    line('#ffdeac',.94,6.5,62.7,8,61.7);
+    if(window.JohokuPeople?.staffHead(g,physics?'lecturer':'english',physics?39:36)) {
+      if(physics)shape(wash(25,40,'#19141700','#191419bb','#17131700'),
+        'M-23 25 L-9 27 L-5 34 L1 29 L13 25 L14 36 L-5 40 L-22 38Z');
+    } else {
+      g.rotate(physics ? .055 : -.025);
+      lecturerFace(physics,skin);
+    }
+    g.restore();
+    // Raised dais and the teacher's desk, flush with the front row.
+    box(498,235,185,47,'#1f130ba1');
+    box(494,233,185,48,wash(233,281,'#20120c','#744724','#522f1a','#281910'));
+    grain(498,235,176,42);
+    box(488,229,197,8,wash(229,237,'#d29c5b','#81502d','#492910'));
+    box(488,230,197,1,'#dbad72');
+    box(502,240,168,1,'#b27e4b');
+    box(502,241,168,1,'#361f14');
+    poly('#160f0cc4',494,229,586,229,577,232,513,232);
+    box(503,223,33,7,'#24313f');
+    box(503,225,31,3,'#c8b792');
+    box(560,229,12,2,'#f1ddbd');
+  }
+
+  function lecturerFace(physics,skin) {
     // Light grazes the forehead and the upper rim of the glasses.
-    g.rotate(physics ? .055 : -.025);
     shape(skin,'M-14 -4 Q-12 -17 -1 -17 Q13 -18 14 -4 L10 7 Q6 15 -4 17 Q-12 18 -13 10 L-14 5 Z');
     shape('#844b3359','M-4 2 L2 -1 L10 0 L10 10 L-4 17 L-11 16 L-5 13 L-3 10 L-6 7 Z');
     oval(10,3,3.1,4.1,'#be7a4d');
@@ -1391,14 +1458,6 @@
     shape('#682c22',physics?'M-10 10 Q-7 7 -3 10 Q-6 12 -10 10':'M-10 10 L-3 9 Q-6 15 -10 10');
     line('#eba473',.8,-9,11,-6,11.6);
     if(physics)oval(-10,14,.48,.5,'#5b3628');
-    g.restore();
-    // Raised dais and the teacher's desk, flush with the front row.
-    box(494,233,185,38,wash(233,271,'#321e16','#82552c','#532f1a','#321d12'));
-    grain(498,235,176,31);
-    box(488,228,197,8,wash(228,236,'#d29c5b','#9c6238','#603c1e'));
-    box(505,240,163,2,'#c18f5a');
-    box(514,220,37,8,'#24313f');
-    box(515,222,34,4,'#c8b792');
   }
 
   function lessonSeat(x, y, scale) {
@@ -1440,15 +1499,28 @@
     g.restore();
   }
 
-  function lesson(kind) {
+  function lesson(kind,art) {
+    if(art){
+      g.drawImage(art,0,0,960,600);
+      lessonBoard(kind);
+      g.save();
+      // The two front desks nearest the lecturer occlude the dais, including
+      // the pupils' shoulders. Trace the six-seat plate in 960 × 600 units.
+      g.clip(new Path2D('M450 85 H720 V270 L690 265 L687 261 C693 252 691 240 678 240 C666 240 663 251 670 263 L657 268 L638 269 L637 279 L637 289 H579 L576 269 L553 266 L551 263 C560 252 554 240 543 240 C530 240 528 251 534 264 L521 268 L505 269 L505 287 H450 Z'));
+      lecturer(kind);
+      g.restore();
+      return;
+    }
     classroom();
+    blankBoard();
     lessonBoard(kind);
     lecturer(kind);
-    for (let row = 0; row < 7; row++) {
-      const spacing = 80 + 6 * row + 0.47 * row * row;
-      for (let col = -3; col <= 3; col++) {
-        const x = 454 + row * 3 + col * spacing, y = 246 + 32 * row + 3.5 * row * row;
-        lessonSeat(x, y + rand() * 4, spacing / 46);
+    // The brief fallback before the plate decodes keeps the same five aisles.
+    for (let row = 0; row < 6; row++) {
+      const spacing = 133 + 6 * row + row * row;
+      for (let col = 0; col < 6; col++) {
+        const x = 480 + (col-2.5) * spacing, y = 258 + 31 * row + 5.7 * row * row;
+        lessonSeat(x, y + rand() * 4, spacing / 67);
       }
     }
     g.save();
@@ -1461,16 +1533,16 @@
     g.restore();
   }
 
-  function paint(ctx, kind, crest) {
+  function paint(ctx, kind, art) {
     g = ctx;
     g.save();
     g.lineCap = 'round';
     g.lineJoin = 'round';
     seed = kind === 'hall' ? 2176 : 9127;
-    if (kind === 'hall') hall(crest);
+    if (kind === 'hall') hall(art);
     else if (kind === 'library') library();
     else if (kind === 'gym') gym();
-    else lesson(kind);
+    else lesson(kind,art);
     // Keep the focus on the lectern, reading table or basket.
     const v=g.createRadialGradient(486,245,170,482,292,559);
     v.addColorStop(0,'#14131a00');
@@ -1483,8 +1555,13 @@
   function draw(ctx, kind, time = 0, anniversary = false) {
     if (!['hall', 'library', 'gym', 'science', 'physics', 'english'].includes(kind)) return;
     const doc = ctx.canvas?.ownerDocument;
-    const img = kind === 'hall' && doc?.getElementById('crest');
-    const crest = img?.complete && img.naturalWidth ? img : null;
+    const science = kind === 'science' || kind === 'physics';
+    const img = kind === 'hall' ? doc?.getElementById('crest') :
+      (science || kind === 'english') && doc?.getElementById('lessonArt');
+    const staff = science ? doc?.getElementById('staffRightArt') :
+      kind === 'english' && doc?.getElementById('facesArt');
+    const teacher = staff?.complete && staff.naturalWidth ? staff : null;
+    const art = img?.complete && img.naturalWidth ? img : null;
     // Cache one scene. Moving players and the balls are drawn above it.
     if (doc) {
       if (!backdrop) {
@@ -1493,13 +1570,14 @@
         backdrop.height=1200;
         backdrop.getContext('2d').scale(2,2);
       }
-      if (lastKind!==kind || lastCrest!==crest) {
-        paint(backdrop.getContext('2d'),kind,crest);
+      if (lastKind!==kind || lastArt!==art || lastTeacher!==teacher) {
+        paint(backdrop.getContext('2d'),kind,art);
         lastKind = kind;
-        lastCrest = crest;
+        lastArt = art;
+        lastTeacher = teacher;
       }
       ctx.drawImage(backdrop, 0, 0, 960, 600);
-    } else paint(ctx, kind, crest);
+    } else paint(ctx, kind, art);
     g = ctx;
     g.save();
     if (kind === 'hall' && anniversary) {

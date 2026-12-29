@@ -4,6 +4,17 @@ const assert = require('node:assert/strict');
 require('../school.js');
 const S = globalThis.JohokuSchool, R = globalThis.JohokuRoute;
 
+function finish(p,stage){
+  if(stage.kind==='rounds'){
+    S.visit(p,stage.stops[0].id);
+    S.visit(p,stage.stops[2].id);
+  }else S.win(p,stage.kind);
+}
+function finishFirstYear(p){
+  for(const stage of S.stages[0])finish(p,stage);
+  S.homeward(p);S.nextYear(p);
+}
+
 test('the first classroom sets up the unwanted rugby signup before the player agrees to fight', () => {
   const opening=S.nextStage(S.fresh());
   assert.equal(opening.room,'中1A組');
@@ -25,15 +36,15 @@ test('new pupils start unarmed and old saves keep their selected weapon without 
   const p=S.fresh();
   assert.equal(p.weapon,0);
   assert.equal(p.melee,'wipe');
-  assert.deepEqual(p.weapons,['chalk','sling','wipe','ruler','broom','bag']);
-  for(const weapon of [1,2,3]){
+  assert.deepEqual(p.weapons,['chalk','wipe','ruler','broom','bag']);
+  for(const weapon of [1,3]){
     const old={...p,weapon};
     delete old.weapons;delete old.melee;
     assert.deepEqual(S.restore(old),{...p,weapon});
   }
   for(const melee of ['wipe','ruler','broom','bag']){
     const q=S.restore({...p,weapon:3,melee});
-    S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+    finishFirstYear(q);
     assert.equal(q.year,2);
     assert.equal(q.equipped,'shield');
     assert.equal(q.weapon,3);
@@ -56,7 +67,7 @@ test('only a PE defeat confiscates weapons, and recovering the school bag or adv
   assert.equal(q.chalk,0);
   S.recover(q);
   assert.equal(q.bento,3);
-  S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+  finishFirstYear(q);
   assert.equal(q.year,2);
   assert.deepEqual(q.weapons,[]);
   assert.equal(q.chalk,0);
@@ -173,7 +184,7 @@ test('a food sample can be taken once per grade, even at full HP, and stricter d
   const q=S.restore(p);
   assert.equal(S.mischief(q,'sample').used,false);
   assert.deepEqual(q,p);
-  S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+  finishFirstYear(q);
   q.hp=50;q.bad=60;q.bald=true;q.baldDays=3;
   const day=q.day;
   const second=S.mischief(q,'sample',()=>.5);
@@ -203,7 +214,7 @@ test('a pending parent visit survives saving and can be resolved once without sk
   assert.equal(q.motherDue,false);
   assert.equal(S.nextStage(q).kind,'classroom');
   assert.equal(S.mischief(q,'arcade',()=>0).summoned,false);
-  S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+  finishFirstYear(q);
   assert.equal(S.mischief(q,'arcade',()=>.999).summoned,true);
   assert.equal(q.bad,100);
   assert.equal(q.summons,2);
@@ -333,7 +344,7 @@ test('an admission starts without a preset name and carries the chosen name to g
   p.name = S.pupilName('　城北  太郎  ');
   assert.equal(p.name, '城北 太郎');
   for (let year = 1; year < 7; year++) {
-    for (const stage of S.stages[year - 1]) S.win(p, stage.kind);
+    for (const stage of S.stages[year - 1]) finish(p,stage);
     if (year < 6) {
       S.homeward(p);
       p.m = 0;
@@ -352,9 +363,12 @@ test('the senior calculus lecture only starts in 高3I組 and adds no battle or 
   assert.equal(S.nextStage(p).kind,'physics');
   S.win(p,'physics');
   assert.deepEqual(p,{...before,stage:1,place:'campus'});
-  assert.equal(S.nextStage(S.restore(p)).kind,'turf');
+  assert.equal(S.nextStage(S.restore(p)).kind,'rounds');
   S.win(p,'physics');
   assert.deepEqual(p,{...before,stage:1,place:'campus'},'repeating the class cannot skip the final battle');
+  finish(p,S.nextStage(p));
+  finish(p,S.nextStage(p));
+  assert.equal(S.nextStage(p).kind,'turf');
   S.win(p,'turf');
   assert.equal(p.won,10);
   assert.equal(S.nextStage(S.restore(p)),null);
@@ -607,7 +621,7 @@ test('all six years finish without a date, a random encounter, an arcade win or 
       const stage=S.nextStage(p);
       events.push(stage.kind);
       S.begin(p,stage.kind);
-      S.win(p,stage.kind);
+      finish(p,stage);
     }
     assert.equal(S.nextStage(p),null);
     if(year<6){ S.homeward(p); S.nextYear(p); }
@@ -618,4 +632,44 @@ test('all six years finish without a date, a random encounter, an arcade win or 
   assert.equal(p.place,'graduation');
   assert.equal(p.lawUsed,false);
   assert.equal(p.year,6);
+});
+
+test('techniques have their own points and each advanced move follows its matching starting move',()=>{
+  const p=S.fresh();
+  assert.equal(S.unspent(p),0);
+  assert.equal(S.learn(p,'combo'),false);
+  p.level=2;p.points=1;
+  assert.equal(S.learn(p,'hook'),false);
+  assert.ok(S.learn(p,'combo'));
+  assert.equal(S.unspent(p),0);
+  assert.equal(S.learn(p,'guard'),false);
+  p.level++;
+  assert.equal(S.learn(p,'counter'),false);
+  assert.ok(S.learn(p,'hook'));
+  assert.equal(p.technique,'hook');
+  assert.equal(S.unspent(p),0);
+  assert.ok(S.learn(p,'combo'),'can re-equip without paying twice');
+  assert.deepEqual(p.learned,['combo','hook']);
+  assert.equal(p.technique,'combo');
+  assert.equal(p.points,1);
+  assert.equal(S.learn(p,'constructor'),false);
+  p.level=60;
+  assert.equal(S.unspent(p),4);
+  for(const id of ['guard','counter','scatter','return'])assert.ok(S.learn(p,id));
+  assert.equal(S.unspent(p),0);
+  assert.deepEqual(S.restore(p).learned,p.learned);
+  assert.equal(S.restore(p).technique,'return');
+});
+test('old players keep earned levels while unknown, unearned or out-of-order techniques and stories are ignored',()=>{
+  const p={...S.fresh(),level:3};
+  for(const k of ['learned','technique','memories'])delete p[k];
+  const old=S.restore(p);
+  assert.equal(S.unspent(old),2);
+  assert.deepEqual(old.learned,[]);
+  assert.deepEqual(old.memories,[]);
+  const q=S.restore({...p,learned:['return','guard','guard','toString','counter','scatter'],technique:'return',
+    memories:['omura','rugby','rugby','unexpected','chemistry']});
+  assert.deepEqual(q.learned,['guard','counter']);
+  assert.equal(q.technique,'counter');
+  assert.deepEqual(q.memories,['omura','rugby','chemistry']);
 });

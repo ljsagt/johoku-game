@@ -5,6 +5,21 @@ require('../walk.js');
 require('../walk-art.js');
 const {walkable, create, spots} = globalThis.JohokuWalk;
 
+test('the stair has rails and walking from the upper landing follows the treads, never a side drop',()=>{
+  const trip=create(spots.find(p=>p.id==='passage'));
+  assert.equal(trip.actor.x,266);
+  assert.ok(!walkable(249,233)&&!walkable(283,233));
+  assert.ok(trip.go({x:222,y:229}));
+  let lowest=Infinity;
+  for(let i=0;trip.goal && i<120;i++){
+    trip.step(.025,{x:0,y:0});
+    const {x,y}=trip.actor;
+    if(y>=220&&y<239&&lowest>=220)assert.ok(x>=250&&x<=282);
+    lowest=Math.min(y,lowest);
+  }
+  assert.ok(!trip.goal&&lowest<220);
+});
+
 test('the covered passage starts in the recess under the common wing, off the dirt pitch', () => {
   const {ground,buildings:{arts}} = JohokuCampus.site;
   const door = spots.find(s=>s.id==='passage');
@@ -26,8 +41,8 @@ test('a label hidden behind the pupil cannot reopen the field during a ground ta
 test('the enlarged album signs respond even where they extend past the roof on a phone', () => {
   const trip=create(), map=JohokuWalkArt.overview;
   assert.equal(map.point(trip,480-196,1230-164,5.25).id,'junior');
-  assert.equal(map.point(trip,1540+302,968-164,5.25).id,'passage');
-  assert.notEqual(map.point(trip,1540+302,968-164,1.85).id,'passage');
+  assert.equal(map.point(trip,1596+302,1152-164,5.25).id,'passage');
+  assert.notEqual(map.point(trip,1596+302,1152-164,1.85).id,'passage');
   assert.equal(trip.near.id,'gate','paging through the album must not move the walker');
 });
 
@@ -105,5 +120,42 @@ test('arrow keys and a tap in the same direction agree after projecting the cour
       assert.ok(Math.abs(dx*y-dy*x)<.0001);
       assert.ok(dx*x+dy*y>0);
     }
+  }
+});
+
+test('walking into a school entrance crosses it, while passing the door sideways remains outside',()=>{
+  for(const id of ['junior','senior','common']){
+    const door=spots.find(s=>s.id===id);
+    const trip=create(door);
+    assert.equal(trip.step(.035,{x:1,y:0}),undefined);
+    assert.equal(trip.step(.035,{x:-1,y:0}),undefined);
+    let reached;
+    for(let i=0;i<15&&!reached;i++)reached=trip.step(1/60,JohokuWalkArt.direction(0,-1));
+    assert.equal(reached,id);
+    const other=create({...door,x:door.x+16});
+    for(let i=0;i<15;i++)assert.equal(other.step(1/60,{x:0,y:-1}),undefined);
+  }
+});
+
+test('the two second-floor entrances face each other across the landing, with room to turn towards the field',()=>{
+  const atrium=spots.find(s=>s.id==='passage');
+  for(const [wing,dx] of [['common',-1],['senior',1]]){
+    const trip=create(atrium);
+    const entry=JohokuWalk.upper[wing];
+    assert.ok(walkable(entry.x,entry.y));
+    assert.ok((entry.x-atrium.x)*dx>19);
+    assert.equal(trip.pick(entry.x,entry.y).id,wing);
+    let through;
+    for(let i=0;i<32&&!through;i++)through=trip.step(1/60,JohokuWalkArt.direction(dx,0));
+    assert.equal(through,wing);
+    assert.equal(trip.near.id,wing);
+    const crossing=create(entry);
+    const other=JohokuWalk.upper[dx<0?'senior':'common'];
+    assert.ok(crossing.go(other));
+    for(let i=0;i<11;i++)assert.equal(crossing.step(.02,{x:0,y:0,run:true}),undefined);
+    assert.equal(crossing.near.id,'passage','the landing, not the opposite wing, is reached first');
+    assert.ok(crossing.go(spots.find(s=>s.id==='field')));
+    for(let i=0;i<160 && crossing.goal;i++)through=crossing.step(.025,{x:0,y:0});
+    assert.equal(through,'field');
   }
 });

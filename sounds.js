@@ -5,7 +5,7 @@
   const turn = 2 * Math.PI;
   const levels = {
     chalk: .095, door: .145, crunch: .108, stamp: .126, foot: .073,
-    whistle: .052, dust: .086, hit: .116, tap: .062, drive: .105
+    whistle: .052, dust: .086, hit: .116, tap: .062, drive: .105, blast: .17
   };
 
   // Each recording has its own noise source, independent of the game's random events.
@@ -72,7 +72,7 @@
     }
 
     function record(cue) {
-      const sound = context.createBuffer(1, samples(.42), rate);
+      const sound = context.createBuffer(1, samples(cue === 'blast' ? 1.5 : .42), rate);
       const d = sound.getChannelData(0);
       const noise = texture(841 + cue.charCodeAt(0) * 97 + cue.length);
       switch (cue) {
@@ -126,6 +126,21 @@
         case 'hit':
           brush(d, noise, 0, .095, 340, 5800, 1.65, .002);
           layer(d, 0, .14, t => Math.sin(turn * (100 * t - 2.5 * Math.exp(-t * 76))) * Math.exp(-t * 32));
+          break;
+        case 'blast':
+          // Sugar bursts, a low roll echoes off the school, then cubes skip across the bricks.
+          brush(d, noise, 0, .13, 880, 8100, 1.5, .001);
+          brush(d, noise, .002, .52, 110, 2400, 2.2, .004);
+          brush(d, noise, .014, 1.39, 36, 310, 5.8, .027);
+          layer(d, 0, .41, t => Math.sin(turn * (47*t - 4.2*Math.exp(-31*t))) * Math.exp(-t*12));
+          brush(d, noise, .126, .77, 60, 950, 1.64, .019);
+          for (let i=0; i<26; i++) {
+            const at = .17 + noise() ** 1.4 * .97;
+            const hz = 990 + noise()*1580;
+            const level = (.23 + .27*noise()) * (1.34-at);
+            knock(d, at, hz, .008, level);
+            knock(d, at+.04+noise()*.072, hz*1.07, .006, level*.46);
+          }
           break;
         case 'drive':
           // A 3½-inch disk latches, the motor spins up, then the head seeks twice.

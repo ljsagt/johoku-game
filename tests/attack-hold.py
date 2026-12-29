@@ -18,7 +18,6 @@ with sync_playwright() as playwright:
     page.reload()
     page.get_by_role("button", name="続きから").click()
     page.locator("#dock [data-do=guide]").click()
-    page.get_by_role("button", name="中1A組に入る").click()
     # Observe actual shots. Ammunition can also increase when the player walks over loot.
     page.evaluate("""() => {
         const create = JohokuCombat.create;
@@ -41,13 +40,16 @@ with sync_playwright() as playwright:
             return battle;
         };
     }""")
-    page.get_by_role("button", name="開始する").click()
+    page.get_by_role("button", name="中1A組に入る").click()
+    page.locator("#game[data-view=study][data-combat] #speech").wait_for()
+    assert not page.locator("dialog[open]").count()
     page.get_by_role("button", name="チョーク", exact=True).click()
     page.get_by_role("button", name="攻撃", exact=True).hover()
     page.mouse.down()
     page.locator('#field[data-six-shots]').wait_for()
     page.mouse.up()
     released = page.evaluate("shots")
+    assert released >= 6
     page.wait_for_timeout(800)
     assert page.evaluate("shots") == released, "an extra shot was fired after release"
     delayed = page.evaluate("mismatch")

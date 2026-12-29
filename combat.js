@@ -1,4 +1,4 @@
-// All positions are floor coordinates in the 960 × 600 room. Only combatants
+// Floor coordinates share the classroom or the projected axes of the campus. Only combatants
 // have resolve. The school profile owns inventory, HP and long-term progress.
 (() => {
   'use strict';
@@ -9,7 +9,9 @@
   const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
   const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const board = {x: 480, y: 155}, door = {x: 808, y: 155};
+  const threshold = {x: door.x, y: 190}, trapRadius = 85;
   const fists = {range: 96, power: 10, delay: .26};
+  const contact = .32; // Full extension in the jab/cross animation.
   const melee = Object.freeze({
     wipe: Object.freeze({name:'黒板消し', hint:'周囲をまとめて攻撃', range:112, power:11, delay:.48}),
     ruler: Object.freeze({name:'長定規', hint:'長い間合いで一人を突く', range:166, power:17, delay:.47}),
@@ -30,19 +32,13 @@
     return {x, y, kind, variant, phase: 0, dir: Math.PI / 2, moving: false, attack: 0};
   }
 
-  function move(actor, target, step) {
-    const dx = clamp(target.x, 65, 895) - actor.x, dy = clamp(target.y, 161, 544) - actor.y;
-    const length = Math.hypot(dx, dy);
-    actor.moving = length > .01;
-    if (!actor.moving) return;
-    const travel = Math.min(length, step);
-    actor.x += travel * dx / length;
-    actor.y += travel * dy / length;
-    actor.dir = Math.atan2(dy, dx);
-    actor.phase = (actor.phase + travel * .062) % tau;
-  }
+  // Classmates already visible from the path keep their position and armband when engaged.
+  // The high school roof projects over the near right corner of the track.
+  const pitchLine = [[255,278],[693,268],[121,395],[823,217]].map(([x,y],variant)=>({x,y,variant}));
+  const fieldSquads = {soccer:pitchLine.slice(0,3), relay:pitchLine, turf:pitchLine};
+  const fieldRivals = kind => fieldSquads[kind] || [];
 
-  function create({kind, year, label, profile: p, practice = false, seniorYear, roomTag, drawChief, onToast = () => {}, onSound = () => {}}) {
+  function create({kind, year, label, profile: p, practice = false, seniorYear, roomYear, roomTag, drawChief, space, armed = false, onToast = () => {}, onSound = () => {}}) {
     const room = ['soccer','relay'].includes(kind) ? 'turf' : kind;
     const match = kind.endsWith('Match') ? kind.slice(0, -5) : '';
     const dressed = match && p.clothes?.includes(match + 'Gi');
@@ -50,6 +46,7 @@
     const senior = classroom && !practice && roomTag !== '選抜クラス' &&
       Number.isInteger(seniorYear) && seniorYear > year && seniorYear <= 6;
     const gap = senior ? seniorYear - year : 0;
+    const opponentYear = senior ? seniorYear : match ? Math.min(6, year+1) : roomYear || year;
     const leader = senior ? label + 'の先輩' : practice ? '巡回顧問' : {
       judoMatch:'柔道部の先輩', kendoMatch:'剣道部の先輩', shorinjiMatch:'少林寺拳法部の先輩',
       classroom: ({3: '代筆屋', 5: '校正委員長'})[year] || '仮入部主任',
@@ -57,25 +54,55 @@
     }[kind];
     const teacher = !senior && !match && !pool && kind !== 'relay' && (!classroom || practice || ![3,5].includes(year));
     const coach = teacher && !practice ? (classroom ? 'recruit' : kind) : '';
-    const player = person(480, 450, 'hero', 0);
-    player.dir = -Math.PI / 2;
+    const outdoor = !!space?.outdoor;
+    const player = space?.actor || person(480,450,'hero',0);
+    if (!space) player.dir = -Math.PI / 2;
+    Object.assign(player,{kind:'hero',variant:0,attack:0,flinch:0});
+    const heightFor=a=>outdoor ? (a===player ? 70 : a===boss ? 90 : 69) :
+      space ? (a===player ? 89 : a===boss ? 98 : 85) : (a===player ? 70 : a===boss ? 73 : 65);
+
+    function move(actor, target, step, manual=false) {
+      const {x,y}=actor;
+      if(space?.corner&&!manual)target=space.corner(actor,target);
+      const free=outdoor&&actor===player;
+      const tx=free?target.x:clamp(target.x,65,895);
+      const ty=free?target.y:clamp(target.y,161,544);
+      const dx=tx-x,dy=ty-y;
+      const length=Math.hypot(dx,dy);
+      const travel=Math.min(length,step);
+      // Match free walking at aisle corners, including the last fraction
+      // of a step. Only visible movement should turn or animate a fighter.
+      actor.x=travel===length?tx:x+travel*dx/length;
+      actor.y=travel===length?ty:y+travel*dy/length;
+      space?.slide?.(actor,x,y);
+      if(length>.01)actor.dir=Math.atan2(dy,dx);
+      actor.moving=length>.01&&(actor.x!==x||actor.y!==y);
+      if(actor.moving)actor.phase=(actor.phase+travel*.062)%tau;
+    }
     const enemies = [], effects = [], shots = [], loot = [];
     const cards = [{x: 174, y: 440, text: '永'}, {x: 470, y: 235, text: '久'}, {x: 778, y: 455, text: '補習'}];
     const inspector = person(480, 317, 'teacher', 2);
     let status = 'playing', time = 0, destination, boss, alert = 0;
     let focus = null, cursor = null, pendingShot = false, chasing = false;
     let emptyHold = false, swing = null, punchSide = 1;
-    let cooldown = 0, invincible = 0, shielded = false, nextTip = 0;
-    let armed = false, openUntil = 0, returnAt = 0, resetAt = 0;
+    let cooldown = 0, invincible = 0, hurtUntil = 0, shielded = false, nextTip = 0;
+    let entrance, openUntil = 0, resetAt = 0;
     let covered = false, miscount = false;
     let objected = 0, nextObjection = 0;
     const club = p.club === match ? '' : p.club;
+    // A visiting ally lends a passive effect. Only the player's own club
+    // supplies an active move, even if the teacher confiscated all equipment.
+    const member = p.membership || 'home';
+    let nextArea = 0, nextSpecial = 0, technique = null;
+    // The equipped technique and its timer remain independent of club moves.
+    let nextTechnique = 0, mastery = null;
+    const remaining = until => until <= time + 1e-8 ? 0 : until-time;
     // Only the PE teacher responds to badness. Seniors respond to the grade gap.
     const recovery = 1.72 - (teacher ? .003 * clamp(p.bad || 0, 0, 100) : .08 * gap);
     let combo = 0, diskRead = false;
     const entryAt = 6;
     const reserves = !practice && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
-      ? [{at: 13.5, x: 85, y: 285, variant: 4}, {at: 18.5, x: 875, y: 415, variant: 5}] : [];
+      ? [{at: 13.5, x: 85, y: 285, variant: 4}, {at: 18.5, x: 875, y: outdoor ? 245 : 415, variant: 5}] : [];
     const gear = id => p.equipped === id;
     const skill = i => p.ability?.[i] || 0;
     const teacherPresent = () => teacher && !!boss;
@@ -83,18 +110,18 @@
     const canLawyer = () => status === 'playing' && teacherPresent() &&
       (kind !== 'turf' || (miscount && boss.resolve * 2 <= boss.max));
     const has = id => !Array.isArray(p.weapons) || p.weapons.includes(id);
+    armed = !!armed && classroom && has('wipe');
     const hand = () => p.weapon === 0 ? fists : p.weapon === 3 ? melee[p.melee || 'wipe'] : null;
-    const weaponRange = () => (hand()?.range || (p.weapon === 2 ? 440 : 360)) * (gear('ruler') ? 1.4 : 1);
-    const cost = () => p.weapon === 1 ? 1 : p.weapon === 2 ? 3 : 0;
+    const weaponRange = () => (hand()?.range || 360) * (gear('ruler') ? 1.4 : 1);
+    const cost = () => p.weapon === 1 ? 1 : 0;
     // Use the same proportion as the 62 x 90 body clearance below. A jab
     // stays within arm's reach on both axes of the oblique view.
     const strikingDistance = foe => p.weapon === 0 ?
       Math.hypot((foe.x-player.x)*90/62, foe.y-player.y) : distance(player, foe);
 
     function checkWeapon() {
-      if (pool || p.weapon === 0) return;
+      if (p.weapon === 0) return;
       if (p.weapon === 1 && has('chalk')) return;
-      if (p.weapon === 2 && has('chalk') && has('sling')) return;
       const id = p.melee || 'wipe';
       if (p.weapon === 3 && Object.hasOwn(melee, id) && has(id)) return;
       p.weapon = 0;
@@ -103,7 +130,7 @@
 
     function enemyAt(x, y) {
       const hits = enemies.filter(foe => foe.resolve > 0 && Math.abs(x - foe.x) <= 34 &&
-        y >= foe.y - (foe === boss ? 85 : 71) && y <= foe.y + 16);
+        y >= foe.y - (space ? heightFor(foe)+7 : foe === boss ? 85 : 71) && y <= foe.y + 16);
       return closest({x, y: y + 30}, hits);
     }
 
@@ -144,8 +171,10 @@
     if (match) {
       boss = opponent(480,212,'enemy',3,330+year*24,.75);
       openingAssist();
+    } else if (outdoor) {
+      for(const {x,y,variant} of fieldRivals(kind))opponent(x,y,'enemy',variant,44+5*year,1.25+variant*.63);
     } else if (!pool) {
-      const positions = [[255, 278], [693, 268], [121, 395], [837, 391]];
+      const positions = space?.desks?.length ? [[318,213],[642,210],[158,395],[802,391]] : [[255, 278], [693, 268], [121, 395], [837, 391]];
       const count = senior ? 2 + Math.floor((gap-1)/2) : kind === 'relay' || kind === 'turf' ? 4 : year > 1 ? 3 : 2;
       for (let i = 0; i < count; i++) {
         opponent(...positions[i], 'enemy', i, 44 + 5 * year + 15 * gap, 1.25 + i * .63);
@@ -170,6 +199,7 @@
       destination = null;
       clearAim();
       shots.length = 0;
+      technique = null;
       for (const foe of enemies) {
         foe.cast = foe.dash = null;
         if (outcome === 'won') foe.resolve = 0;
@@ -205,10 +235,12 @@
       }
     }
 
-    function loseResolve(foe, amount) {
+    function loseResolve(foe, amount, punched=false) {
       const points = Math.round(amount * (foe.weak > time ? 2 : 1));
       foe.resolve = Math.max(0, foe.resolve - points);
-      burst(foe.x, foe.y - 34, gold, '−' + points);
+      // Hand-to-hand contact is drawn at the knuckles, not as a second
+      // diagonal chalk splash over the opponent's waist.
+      burst(foe.x, foe.y - 34, gold, '−' + points, punched ? 0 : 40);
       if (foe.resolve) return;
       foe.retired = time;
       foe.cast = foe.dash = null;
@@ -217,9 +249,28 @@
       else if (!senior && foe.kind === 'enemy') drop(foe);
     }
 
-    function hit(amount, shout = false) {
+    function hit(amount, shout = false, source) {
       if (time < invincible || status !== 'playing') return;
       invincible = time + (pool ? 2.5 : .73);
+      if (mastery?.id==='guard' || mastery?.id==='counter') {
+        const riposte=mastery.id==='counter';
+        mastery=null;
+        burst(player.x,player.y-45,mint,riposte?'返し技！':'受け流し！',32);
+        if (riposte) pulseHit(player,205,34,1.2);
+        else if (source?.resolve && distance(player,source)<=165) {
+          trail('guard',source,mint);
+          strike(source,25);
+        }
+        onSound('hit');
+        return;
+      }
+      if (technique?.id === 'football') {
+        technique = null;
+        burst(player.x,player.y-44,mint,'ブロック！',48);
+        pulseHit(player,180,52,.9);
+        onSound('hit');
+        return;
+      }
       if ((club === 'rugby' || club === 'judo') && !covered) {
         covered = true;
         if (club === 'judo') {
@@ -238,6 +289,7 @@
       const damage = Math.max(1, Math.round(amount * (shout && gear('slipper') ? .5 : 1)
         * (1 - skill(0) * .08)));
       p.hp = Math.max(0, p.hp - damage);
+      hurtUntil = time+.23;
       onSound('hit');
       burst(player.x, player.y - 32, red, '−' + damage, 48);
       if (p.hp === 0) finish('lost');
@@ -254,7 +306,7 @@
         tip('チョーク不足！　素手に変更。黒板で補給できる');
       }
       if (time < cooldown) return false;
-      const tool = hand(), sling = p.weapon === 2;
+      const tool = hand();
       const range = weaponRange();
       const active = enemies.filter(e => e.resolve > 0);
       const nearby = active.filter(e => strikingDistance(e) <= range);
@@ -264,22 +316,30 @@
         if (!tool && active.length) tip('射程外！　少し近づこう');
         return false;
       }
-      const damage = (tool ? tool.power + Math.floor(p.level / 2) : (sling ? 28 : 14) + p.level)
+      const damage = (tool ? tool.power + Math.floor(p.level / 2) : 14 + p.level)
         * (gear('stamp') ? 1.25 : 1) * (tool ? 1 : 1 + .1 * skill(1));
       p.chalk -= cost();
       pendingShot = false;
-      cooldown = time + (tool ? tool.delay : sling ? .64 : .4);
+      cooldown = time + (tool ? tool.delay : .4);
       if (first) player.dir = angle(player, first);
       if (tool) {
         const id = tool === fists ? 'fists' : p.melee || 'wipe';
         const life = Math.min(.4, tool.delay * .8);
-        if (tool === fists) punchSide *= -1;
-        swing = {id, dir:player.dir, start:time, side:punchSide, life};
+        swing = {id, dir:player.dir, start:time, life};
         player.attack = time + life;
-        onSound(first && (tool === fists || tool === melee.bag) ? 'hit' : 'dust');
+        if (tool === fists) {
+          // Commit the target within the existing reach. A tap still finishes
+          // its one punch, even if the player releases during the windup.
+          punchSide *= -1;
+          swing.side = punchSide;
+          swing.target = first;
+          swing.pending = {nearby, damage};
+          return true;
+        }
+        onSound(first && tool === melee.bag ? 'hit' : 'dust');
         if (tool === melee.wipe) burst(player.x, player.y, cream, '', range);
         effects.push({type:'sweep', x:player.x, y:player.y-32, dir:player.dir, id, age:0, life,
-          range:first ? distance(player,first) : range * .6, side:punchSide});
+          range:first ? distance(player,first) : range * .6});
         for (const foe of nearby) {
           const inFront = Math.cos(angle(player, foe) - player.dir) >= 0;
           if (foe === first || tool === melee.wipe || (tool === melee.broom && inFront)) loseResolve(foe, damage);
@@ -289,19 +349,37 @@
         swing = null;
         player.attack = time + .19;
         onSound('chalk');
-        // One sling shot cannot bounce back and farm a single opponent.
+        // One piece of chalk can bounce, but never into the same opponent twice.
         let from = player, to = first;
         const struck = new Set();
-        const count = sling ? (gear('answer') ? 5 : 3) : 1;
+        const count = gear('answer') ? 3 : 1;
         while (to && struck.size < count && status === 'playing') {
           effects.push({type: 'trail', x: from.x, y: from.y - 29, tx: to.x, ty: to.y - 29,
-            age: 0, life: .24, color: sling ? gold : cream});
+            age: 0, life: .24, color: struck.size ? gold : cream});
           loseResolve(to, damage);
           struck.add(to);
           from = to;
           to = closest(from, active.filter(e => !struck.has(e) && distance(e, from) < range));
         }
       }
+      followUp(first,nearby);
+      return true;
+    }
+
+    function punchImpact() {
+      const first=swing.target;
+      const {nearby, damage}=swing.pending;
+      swing.pending=null;
+      if (!first?.resolve) { onSound('dust'); return; }
+      swing.hit=true;
+      swing.dir=angle(player,first);
+      first.flinch=time+.16;
+      onSound('hit');
+      loseResolve(first,damage,true);
+      followUp(first,nearby);
+    }
+
+    function followUp(first, nearby) {
       if (club === 'shorinji' && first && ++combo % 3 === 0 && status === 'playing') {
         const allyTarget = first.resolve ? first : nearby.find(e=>e.resolve);
         if (allyTarget) {
@@ -312,7 +390,6 @@
           }
         }
       }
-      return true;
     }
 
     function openingAssist() {
@@ -322,29 +399,322 @@
       burst(boss.x, boss.y - 72, mint, club === 'kendo' ? '剣道部の先手！' : '味方の援護！', 56);
     }
 
-    function enter() {
-      if (!boss) {
-        const style = practice ? 1 : ({dojo: 2, soccer: 1, relay: 3})[kind] || 0;
-        boss = opponent(classroom ? 808 : 480, 197, teacher ? 'teacher' : 'enemy', style,
-          (practice ? 450 : 690) + 75 * year, 1);
-        openingAssist();
+    // Do not interrupt an already launched tackle. Its fixed lane and the
+    // captain's stumble at the end are part of the counterplay.
+    function strike(foe, power, stop = 0, punched = false) {
+      if (!foe.resolve || status !== 'playing') return;
+      if (stop && !foe.dash) {
+        foe.silence = Math.max(foe.silence,time+stop);
+        foe.cast = null;
+        foe.moving = false;
       }
-      if (!classroom) return;
-      openUntil = time + 1;
-      if (!armed) return;
-      // In a student-led chapter the teacher at the door is a separate opponent.
-      const visitor = teacher ? boss : opponent(808, 185, 'teacher', 1, 92, 1);
-      visitor.x = 808;
-      visitor.y = 188;
+      if (power) loseResolve(foe, (power + 2*p.level) * (gear('stamp') ? 1.25 : 1), punched);
+    }
+
+    function pulseHit(center, radius, power, stop = 0) {
+      burst(center.x,center.y,mint,'',radius);
+      for (const foe of enemies) if (distance(center,foe)<=radius) strike(foe,power,stop);
+    }
+
+    function trail(id, target, color = mint) {
+      effects.push({type:'skill', id, x:player.x, y:player.y-32, tx:target.x, ty:target.y-32,
+        age:0, life:.32, color});
+    }
+
+    function punchPose(foe,rapid=false) {
+      player.dir = angle(player,foe);
+      if (!swing?.pending) {
+        // The quicker follow-ups land immediately. Each hand recovers
+        // before the next strike, without cancelling a committed basic jab.
+        const life=.22;
+        punchSide*=-1;
+        swing={id:'fists', dir:player.dir, start:time-contact*life, life, side:punchSide, hit:true, target:foe, rapid};
+        player.attack=swing.start+life;
+      }
+      foe.flinch=time+.16;
+    }
+
+    function quickStrike(foe,id='shorinji') {
+      if (!foe?.resolve || distance(player,foe)>152) return;
+      const rapid=id==='combo';
+      punchPose(foe,rapid);
+      if(!rapid)trail(id,foe,gold);
+      strike(foe,rapid?17:27,0,rapid);
+      onSound('hit');
+    }
+
+    function useTechnique() {
+      const id=p.technique, spec=globalThis.JohokuSchool?.techniques?.[id];
+      if (pool || remaining(nextTechnique) || !spec || !Array.isArray(p.learned) ||
+          !p.learned.includes(id) || p.level<spec.level || (spec.requires && !p.learned.includes(spec.requires))) return false;
+      if (spec.chalk && (!has('chalk') || p.chalk<spec.chalk)) {
+        tip('チョークが足りない。黒板で補給しよう。');
+        return false;
+      }
+      const range={combo:116,hook:156,scatter:440,return:440}[id];
+      const targets=range ? enemies.filter(foe=>foe.resolve && distance(player,foe)<=range) : [];
+      const target=targets.includes(focus)?focus:closest(player,targets);
+      if (range && !target) {
+        tip('技が届かない。もう少し近づこう。');
+        return false;
+      }
+      const {x,y}=player;
+      const dir=target?angle(player,target):player.dir;
+      switch(id) {
+        case 'combo':
+          // Let the current hand finish before starting a new one-two.
+          mastery={id,target,next:swing?.pending?swing.start+.1:time,left:2};
+          progressTechnique();
+          break;
+        case 'hook':
+          punchPose(target);
+          effects.push({type:'sweep',id,x,y:y-34,dir,range,age:0,life:.32});
+          for(const foe of targets) if(Math.cos(angle(player,foe)-dir)>=-1e-8)strike(foe,36,.65);
+          onSound('hit');
+          break;
+        case 'guard':
+        case 'counter':
+          mastery={id,start:time};
+          onSound('stamp');
+          break;
+        case 'scatter':
+        case 'return': {
+          const colors=id==='scatter' ? ['#ff8a83',cream,'#73dcff'] : [mint];
+          const rays=colors.map((color,i)=>{
+            const a=dir+(i-(colors.length-1)/2)*.34,dx=Math.cos(a),dy=Math.sin(a);
+            const edgeX=Math.abs(dx)<1e-8 ? Infinity : ((dx<0?65:895)-x)/dx;
+            const edgeY=Math.abs(dy)<1e-8 ? Infinity : ((dy<0?161:544)-y)/dy;
+            return {x,y,color,dir:a,length:outdoor ? range : Math.min(range,edgeX,edgeY)};
+          });
+          mastery={id,x,y,rays,start:time,struck:new Set(),back:false};
+          player.dir=dir;
+          if (!swing?.pending) {
+            swing={id:'',dir,start:time,life:.19};
+            player.attack=time+.19;
+          }
+          p.chalk-=spec.chalk;
+          onSound('chalk');
+          break;
+        }
+        default: return false;
+      }
+      nextTechnique=time+spec.cooldown;
+      burst(x,y-82,gold,spec.name,0);
+      return true;
+    }
+
+    function progressTechnique() {
+      const move=mastery;
+      if (move.id==='guard' || move.id==='counter') {
+        if (time+1e-8>=move.start+1.25) mastery=null;
+      } else if (move.id==='combo') {
+        if (time+1e-8>=move.next) {
+          quickStrike(move.target,'combo');
+          move.next+=.16;
+          if (--move.left===0) mastery=null;
+        }
+      } else {
+        // Keep both legs on the original line, even if the thrower moves.
+        // A new hit list at the turn permits exactly one return hit per foe.
+        const piercing=move.id==='return';
+        const path=(time-move.start)*880;
+        for(const ray of move.rays) {
+          if (ray.spent) continue;
+          if (piercing && !move.back && path>ray.length+1e-8) {
+            move.back=true;
+            move.struck.clear();
+          }
+          const travel=clamp(move.back?2*ray.length-path:path,0,ray.length);
+          ray.x=move.x+travel*Math.cos(ray.dir);
+          ray.y=move.y+travel*Math.sin(ray.dir);
+          for(const foe of enemies) {
+            if (!foe.resolve || move.struck.has(foe) || distance(ray,foe)>24) continue;
+            move.struck.add(foe);
+            strike(foe,piercing?18:20);
+            if (!piercing) {ray.spent=true;break;}
+          }
+          if (path>=ray.length*(piercing?2:1)) ray.spent=true;
+        }
+        if (move.rays.every(ray=>ray.spent)) mastery=null;
+      }
+    }
+
+    function useSkill(area) {
+      if (pool || remaining(area ? nextArea : nextSpecial)>0) return false;
+      const active = enemies.filter(foe=>foe.resolve)
+        .sort((a,b)=>distance(a,player)-distance(b,player));
+      const nearest=active[0], farthest=active.at(-1);
+      const id = area ? 'area' : member;
+      const range = {area:170, soccer:540, badminton:420, rugby:220, judo:115, kendo:300, shorinji:152}[id];
+      if (range && (!nearest || distance(player,nearest)>range)) {
+        tip(area ? '周りに敵がいない。もう少し引きつけよう。' : '技が届かない。もう少し近づこう。');
+        return false;
+      }
+      if (!nearest && ['hand','basket','archery','broadcast'].includes(id)) {
+        tip('相手が現れてから使おう。');
+        return false;
+      }
+      const x=player.x, y=player.y;
+      const bonus = (seconds,detail={}) => {technique={id,start:time,until:time+seconds,...detail};};
+      let sound='dust';
+      switch (id) {
+        case 'area':
+          pulseHit(player,range,28,.7);
+          effects.push({type:'ring',x,y,range,age:0,life:.5});
+          break;
+        case 'home':
+          invincible = Math.max(invincible,time+1.8);
+          bonus(1.8);
+          sound='foot';
+          break;
+        case 'track':
+          bonus(4);
+          sound='foot';
+          break;
+        case 'football':
+          bonus(8);
+          sound='stamp';
+          break;
+        case 'tennis':
+          bonus(2.5);
+          break;
+        case 'basket':
+          bonus(.45,{x:farthest.x,y:farthest.y,fromX:x,fromY:y});
+          player.dir=angle(player,farthest);
+          break;
+        case 'soccer':
+        case 'rugby': {
+          const dir=player.dir=angle(player,nearest);
+          const dx=Math.cos(dir),dy=Math.sin(dir);
+          if (id==='soccer') {
+            const edgeX=dx ? ((dx<0?65:895)-x)/dx : Infinity;
+            const edgeY=dy ? ((dy<0?161:544)-y)/dy : Infinity;
+            const reach=Math.min(range,edgeX,edgeY);
+            trail(id,{x:x+reach*dx,y:y+reach*dy});
+          }
+          else effects.push({type:'sweep',x,y:y-30,dir,id:'broom',age:0,life:.4,range});
+          for (const foe of active) {
+            const u=foe.x-x, v=foe.y-y, along=u*dx+v*dy;
+            if (along<0) continue;
+            if (id==='soccer') {
+              if (along<=range && Math.abs(u*dy-v*dx)<=60) strike(foe,58);
+            } else if (distance(player,foe)<=range) strike(foe,48,1.4);
+          }
+          sound='hit';
+          break;
+        }
+        case 'badminton':
+          for (const foe of active.slice(0,4)) if (distance(player,foe)<=range) {
+            trail(id,foe);
+            strike(foe,35);
+          }
+          sound='chalk';
+          break;
+        case 'hand':
+        case 'archery':
+        case 'judo':
+        case 'kendo': {
+          const target=id==='hand' && boss ? boss : id==='archery' ? farthest : nearest;
+          player.dir=angle(player,target);
+          trail(id,target,gold);
+          if (id==='archery') strike(target,36+Math.min(72,distance(target,player)*.15));
+          if (id==='hand') strike(target,74);
+          if (id==='judo') strike(target,102,2.4);
+          if (id==='kendo') strike(target,78,.9);
+          sound=id==='archery'?'chalk':'hit';
+          break;
+        }
+        case 'shorinji':
+          quickStrike(nearest);
+          if (status==='playing') bonus(.4,{next:time+.18});
+          sound=null;
+          break;
+        case 'chemistry':
+          bonus(3,{x,y,next:time+.5});
+          pulseHit(player,135,9);
+          break;
+        case 'broadcast':
+          for (const foe of active) {
+            trail(id,foe);
+            strike(foe,0,1.5);
+          }
+          sound='whistle';
+          break;
+        case 'railway':
+          bonus(1.44,{x:-70,y,back:false,struck:new Set()});
+          sound='whistle';
+          break;
+        default: return false;
+      }
+      if (area) nextArea=time+5;
+      else nextSpecial=time+8;
+      if (id!=='shorinji' && !swing?.pending) {
+        swing=null;
+        player.attack=time+.24;
+      }
+      if (sound) onSound(sound);
+      const name=area ? '一斉下校' : globalThis.JohokuSchool?.clubs?.[id]?.skill;
+      burst(x,y-86,mint,name,48);
+      return true;
+    }
+
+    function progressSkill() {
+      const move=technique;
+      if (!remaining(move.until)) { technique=null; return; }
+      if (move.id==='basket') {
+        if (time+1e-8>=move.start+.4) {
+          pulseHit(move,155,62);
+          onSound('hit');
+          technique=null;
+        }
+      } else if (move.id==='railway') {
+        // Each pupil can be clipped once on the outward run and once on
+        // the return, regardless of the frame rate or how long they overlap.
+        const leg=(time-move.start)/.72;
+        if (leg>=1 && !move.back) {
+          move.struck.clear();
+          move.back=true;
+        }
+        move.x=-70+1100*(1-Math.abs(1-leg));
+        for (const foe of enemies) if (foe.resolve && !move.struck.has(foe) &&
+          Math.abs(foe.x-move.x)<=62 && Math.abs(foe.y-move.y)<=54) {
+          move.struck.add(foe);
+          strike(foe,35);
+        }
+      } else if (move.next!==undefined && time+1e-8>=move.next) {
+        if (move.id==='chemistry') {
+          pulseHit(move,135,9);
+          move.next+=.5;
+        } else if (move.id==='shorinji') {
+          quickStrike(closest(player,enemies.filter(foe=>foe.resolve)));
+          move.next+=.18;
+        }
+      }
+    }
+
+    function enter() {
+      const style = practice ? 1 : ({dojo: 2, soccer: 1, relay: 3})[kind] || 0;
+      boss = opponent(entrance?.x ?? 480, 197, teacher ? 'teacher' : 'enemy', style,
+        (practice ? 450 : 690) + 75 * year, 1);
+      if (entrance === door) openUntil = time + 1;
+      openingAssist();
+    }
+
+    // The eraser reacts to the first real opponent in the circle. Setting it
+    // never moves a pupil or asks a teacher to return to the doorway.
+    function tripDoor() {
+      const visitor = closest(threshold, enemies.filter(foe=>foe.resolve));
+      if (!visitor || distance(visitor, threshold) > trapRadius) return;
       visitor.silence = Math.max(visitor.silence, time) + 4;
       visitor.cast = visitor.dash = null;
+      visitor.moving = false;
       armed = false;
       resetAt = time + 10;
-      burst(808, 162, cream, '', 132);
-      effects.push({type: 'drop', x: 808, y: 20, age: 0, life: .34});
+      burst(visitor.x, visitor.y - 39, cream, '', trapRadius);
+      effects.push({type:'drop', x:door.x, y:23, tx:visitor.x, ty:visitor.y-55, age:0, life:.34});
       onSound('door');
       loseResolve(visitor, Math.round(visitor.max * .38) * (gear('eraser') ? 2 : 1));
-      onToast('黒板消しが命中！　顧問は' + Math.round(visitor.silence - time) + '秒間沈黙');
+      onToast('黒板消しが命中！　' + (visitor === boss ? leader : '生徒') + 'は' + Math.round(visitor.silence - time) + '秒間沈黙');
     }
 
     function interact(item) {
@@ -354,18 +724,17 @@
           burst(480, 155, mint, '補習撤回！', 125);
           finish('won');
         } else {
-          if(p.weapon===0&&p.chalk<3)onToast('補給完了。遠くを狙うなら'+(has('sling')?'チョークかパチンコ':'チョーク')+'に持ち替えよう。');
+          if(p.weapon===0&&p.chalk<3)onToast('補給完了。遠くを狙うならチョークに持ち替えよう。');
           p.chalk = 12;
           if (!has('chalk')) p.weapons.push('chalk');
           onSound('tap');
           burst(480, 164, cream, '補給 12', 56);
         }
       } else if (item === door) {
-        if (!has('wipe') || armed || resetAt > time) return;
+        if (!has('wipe') || armed || remaining(resetAt)>0) return;
         armed = true;
         onSound('stamp');
-        returnAt = boss ? time + 1.9 : entryAt;
-        onToast('黒板消しを扉にセット！');
+        onToast('黒板消しをセット！　扉の輪に相手を誘おう。');
       } else {
         if (inSight()) return;
         cards.splice(cards.indexOf(item), 1);
@@ -377,7 +746,7 @@
 
     function nearestUse() {
       if (pool && cards.length) return closest(player, cards);
-      if (classroom && has('wipe') && !armed && time >= resetAt && distance(player, door) < distance(player, board)) return door;
+      if (classroom && has('wipe') && !armed && !remaining(resetAt) && distance(player, door) < distance(player, board)) return door;
       return board;
     }
 
@@ -388,7 +757,8 @@
 
     function act(name) {
       if (status !== 'playing') return false;
-      if (senior && ['board','use','door'].includes(name)) return false;
+      if (senior && name === 'board') return false;
+      if (senior && name === 'use') name = 'door';
       if (name === 'cancel') {
         clearAim();
         emptyHold = false;
@@ -400,6 +770,8 @@
         checkWeapon();
         return fire(null, true);
       }
+      if (name === 'area' || name === 'special') return useSkill(name==='area');
+      if (name === 'technique') return useTechnique();
       if (name === 'miss') {
         if (!canObject()) return false;
         nextObjection = time + 2.5;
@@ -439,7 +811,7 @@
         burst(player.x, player.y - 24, mint, '＋' + heal, 68);
         return true;
       }
-      if (name === 'door' && (!classroom || !has('wipe') || armed || resetAt > time)) return false;
+      if (name === 'door' && (!classroom || !has('wipe') || armed || remaining(resetAt)>0)) return false;
       if (!['door','board','use'].includes(name)) return false;
       destination = name === 'use' ? nearestUse() : name === 'door' ? door : board;
       if (inReach(destination)) {
@@ -452,12 +824,13 @@
     function walk(dt, input) {
       const dx = input.x || 0, dy = input.y || 0;
       const water = pool && player.x > 95 && player.x < 865 && player.y > 212 && player.y < 525;
-      const speed = 240 * (1 + .05 * skill(2)) * (club === 'track' ? 1.05 : 1) * (water ? .74 : 1);
+      const speed = (outdoor ? 304 : 240) * (input.run ? 1.45 : 1) * (1 + .05 * skill(2)) * (club === 'track' ? 1.05 : 1) *
+        (water ? .74 : 1) * (technique?.id==='track' ? 1.7 : 1);
       player.moving = false;
       if (input.target) destination = null;
       if (dx || dy) {
         destination = null;
-        move(player, {x: player.x + dx * 30, y: player.y + dy * 30}, speed * dt);
+        move(player, {x: player.x + dx * 30, y: player.y + dy * 30}, speed * dt, true);
       } else if (destination || input.target) {
         move(player, destination || input.target, speed * dt);
       } else if (!pool && !emptyHold && p.chalk >= cost()) {
@@ -562,12 +935,22 @@
       }
     }
 
+    function counter(foe,cast,at) {
+      const {type,dir}=cast;
+      if (type!=='pair' && type!=='second' && !(type==='sheet' && foe.kind==='enemy')) return null;
+      // Preserve the announced windup and the two independent dodge windows.
+      // Only the last part of the tell is spent extending the arm.
+      return {id:'fists',dir,start:at-contact*.27,life:.27,side:type==='second'?1:-1};
+    }
+
     function release(foe) {
       const cast = foe.cast;
       const {type, dir, x, y, radius} = cast;
       foe.cast = null;
       foe.wait = match ? .98 : foe === boss ? recovery : 2.96;
       foe.attack = time + .27;
+      foe.counter = counter(foe,cast,time);
+      if (foe.counter) foe.attack = foe.counter.start+.27;
       if (type === 'dash') {
         foe.dash = {...cast, until: time + .51};
       } else if (radius) {
@@ -575,15 +958,22 @@
         if (distance({x,y}, player) < radius) {
           if (type === 'throw') {
             const before=p.hp;
-            hit(dressed ? 12 : 24);
+            hit(dressed ? 12 : 24,false,foe);
             if (p.hp<before) {
               player.x=clamp(x-113*Math.cos(dir),65,895);
               player.y=clamp(y-113*Math.sin(dir),161,544);
               burst(player.x,player.y,gold,'一本！',53);
             }
-          } else hit(type==='second'?16:13 + 2 * gap, type === 'shout');
+          } else {
+            const before=p.hp;
+            hit(type==='second'?16:13 + 2 * gap, type === 'shout',foe);
+            if (foe.counter && p.hp<before) {
+              foe.counter.hit=true;
+              player.flinch=time+.16;
+            }
+          }
         }
-        if (type==='pair' && status==='playing') {
+        if (type==='pair' && status==='playing' && time>=foe.silence) {
           foe.cast={type:'second',text:'連撃・二の手',dir,radius:126,
             x:x+Math.cos(dir)*68,y:y+Math.sin(dir)*68,start:time,end:time+.8+(club === 'study' ? .3 : 0)};
         }
@@ -592,7 +982,7 @@
         for (let i = 0; i < n; i++) {
           const a = dir + (type === 'pen' ? i * tau / n : (i - (n - 1) / 2) * (n === 10 ? .165 : .29));
           const speed = type === 'ball' ? 375 : type === 'baton' ? 450 : 235;
-          shots.push({type, x, y, damage: foe === boss ? 11 + 2 * gap : 5 + gap, dir: a,
+          shots.push({type, x, y, source:foe, damage: foe === boss ? 11 + 2 * gap : 5 + gap, dir: a,
             vx: speed * Math.cos(a), vy: speed * Math.sin(a)});
         }
       }
@@ -607,7 +997,7 @@
         move(foe, target, stride * 620);
         const along = (player.x - x) * Math.cos(dir) + (player.y - y) * Math.sin(dir);
         if (foe.moving && along >= 0 && along <= length && distance(foe, player) < 44)
-          hit(match === 'kendo' ? (dressed ? 13 : 26) : 14);
+          hit(match === 'kendo' ? (dressed ? 13 : 26) : 14,false,foe);
         if (time >= until && status === 'playing') {
           foe.dash = null;
           if (kind === 'turf') {
@@ -642,10 +1032,12 @@
       const dx = (foe.x - other.x) / rx, dy = (foe.y - other.y) / ry;
       const d = Math.hypot(dx, dy);
       if (d >= 1) return;
+      const ox=foe.x,oy=foe.y;
       const x = other.x + (d ? dx / d : 1) * rx;
       const y = other.y + (d ? dy / d : 0) * ry;
       foe.x = x < 65 ? other.x + rx : x > 895 ? other.x - rx : x;
       foe.y = y < 161 ? other.y + ry : y > 544 ? other.y - ry : y;
+      space?.slide?.(foe,ox,oy);
     }
 
     function tick(dt, input) {
@@ -660,12 +1052,28 @@
       if (status !== 'playing') return;
       if (pool) { inspect(dt); return; }
       collect();
-      if ((!boss && time + 1e-8 >= entryAt) || (armed && time + 1e-8 >= returnAt)) enter();
+      if (swing?.pending && time+1e-8>=swing.start+contact*swing.life) punchImpact();
+      if (status !== 'playing') return;
+      if (mastery) progressTechnique();
+      if (status !== 'playing') return;
+      if (technique) progressSkill();
+      if (status !== 'playing') return;
+      // Announce the nearest approach three seconds before the leader arrives.
+      // Once shown, the marker stays put, even if the player moves or sets a trap.
+      if (classroom && !boss && !entrance && time + 1e-8 >= entryAt-3) entrance = closest(player,[door,board]);
+      if (!boss && time + 1e-8 >= entryAt) enter();
+      if (armed) tripDoor();
+      if (status !== 'playing') return;
       if (reserves.length && time >= reserves[0].at) {
         const arrival = reserves.shift();
-        const y = distance(arrival, player) < 125 ? 700 - arrival.y : arrival.y;
-        opponent(arrival.x, y, 'enemy', arrival.variant, 38, 1.6);
-        burst(arrival.x, y - 65, gold, '援軍！', 58);
+        let {x, y} = arrival;
+        if (distance(arrival, player) < 125) {
+          // On the campus, use the open strip between the two school wings.
+          if (outdoor) { x = x < 480 ? 300 : 640; y = 440; }
+          else y = 700 - y;
+        }
+        opponent(x, y, 'enemy', arrival.variant, 38, 1.6);
+        burst(x, y - 65, gold, '援軍！', 58);
       }
       if ((input.fire || pendingShot) && status === 'playing') fire(input.aim);
       const pace = dt * (gear('watch') ? .72 : 1);
@@ -681,14 +1089,26 @@
         }
         separate(foe, player, 62, 90);
       }
+      if (armed && status === 'playing') tripDoor();
       for (let i = shots.length - 1; i >= 0 && status === 'playing'; i--) {
         const shot = shots[i];
         shot.x += shot.vx * pace;
         shot.y += shot.vy * pace;
-        if (distance(player, shot) < 24) {
+        if (technique?.id==='tennis' && distance(player,shot)<52) {
+          shots.splice(i,1);
+          const opponent=closest(player,enemies.filter(foe=>foe.resolve));
+          if (opponent) {
+            trail('tennis',opponent,gold);
+            // Rapid barrages can include ten sheets of paper at once. Reflect
+            // each actual projectile rather than applying ten full smashes.
+            strike(opponent,15+shot.damage*2);
+          }
+          onSound('hit');
+        } else if (distance(player, shot) < 24) {
           shots.splice(i, 1);
-          hit(shot.damage);
-        } else if (shot.x < 24 || shot.x > 936 || shot.y < 130 || shot.y > 575) {
+          hit(shot.damage,false,shot.source);
+        } else if (outdoor ? shot.x < -80 || shot.x > 1050 || shot.y < 0 || shot.y > 680 :
+                   shot.x < 24 || shot.x > 936 || shot.y < 130 || shot.y > 575) {
           shots.splice(i, 1);
         }
       }
@@ -703,11 +1123,12 @@
       }
     }
 
-    function draw(ctx, cameraX = 0, width = 960) {
+    function draw(ctx, cameraX = 0, width = 960, cameraY = 0, height = 600) {
       const pulse = Math.sin(time * 5);
       const left = Math.ceil(entryAt - time);
       ctx.save();
-      globalThis.JohokuRooms.draw(ctx, room, {time, year: senior ? seniorYear : year, label, armed, open: time < openUntil});
+      if(!outdoor) globalThis.JohokuRooms.draw(ctx, room, {time, year: senior ? seniorYear : year,
+        label:space?.label||label, armed, open: time < openUntil});
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
       ctx.lineJoin = ctx.lineCap = 'round';
@@ -970,10 +1391,37 @@
         ctx.restore();
       }
 
+      // The closer combatant (or his health bar) can hide an impact.
+      // Project both hands first, then put the spark between them.
+      const contacts=[];
+      let guardHand;
+      function impact({point,dir,phase,hero,rapid}) {
+        const fade=clamp((.58-phase)/(.58-contact),0,1);
+        const gap=hero && guardHand ? distance(point,guardHand) : 0;
+        const intercept=gap>6 && gap<40;
+        ctx.save();
+        ctx.translate(point.x,point.y);
+        ctx.rotate(intercept?angle(point,guardHand):dir);
+        ctx.globalAlpha=fade;
+        if (intercept) {
+          line(0,0,gap,0,'#ffad5b85',6*fade);
+          line(0,0,gap,0,cream,2*fade);
+          ctx.translate(gap*.5,0);
+        }
+        for(const s of [-1,1]){
+          if (rapid) line(-31,s*8,-5,s*3,gold,2.5*fade);
+          line(1,s*3,5+8*fade,s*9,gold,2*fade);
+          line(-2,s*4,-6,s*10,cream,1.3*fade);
+        }
+        line(2,0,8+7*fade,0,cream,2.5*fade);
+        diamond(0,0,5*fade,cream);
+        ctx.restore();
+      }
+
       function character(actor) {
         const hero = actor === player, chief = actor === boss, guard = actor === inspector;
         const bow = actor.resolve === 0;
-        const height = chief ? 73 : hero ? 70 : 65;
+        const height = heightFor(actor);
         const {x, y} = actor;
         if (pool && x > 95 && x < 865 && y > 212 && y < 525) {
           const r = (time * (actor.moving ? 2 : .8)) % 1;
@@ -1003,32 +1451,54 @@
         }
         // Keep the floor anchor and pointer hit area fixed. The foremost row is
         // just a little closer to the camera than the row alongside the board.
-        const depth=.97+(y-161)*.00029;
+        const depth=space?1:.97+(y-161)*.00029;
         ctx.save();
         ctx.translate(x,y);
         ctx.scale(depth,depth);
         ctx.translate(-x,-y);
         if (hero && invincible > time && Math.sin(time * 30) > .3) ctx.globalAlpha = .62;
-        const striking = hero && swing && actor.attack > time;
-        globalThis.JohokuPeople.draw(ctx, x, y, {
-          kind: actor.kind, height, dir: striking ? swing.dir : actor.dir, moving: actor.moving, phase: actor.phase,
-          melee: striking ? swing.id : hero && !pool && hand() ? (p.weapon === 0 ? 'fists' : p.melee || 'wipe') : '',
-          swing: striking ? (time-swing.start)/swing.life : 0, punchSide: striking ? swing.side : 1,
+        const cast=actor.cast;
+        const extending=cast && cast.end-time<contact*.27 && counter(actor,cast,cast.end);
+        const stroke=extending || actor.attack>time && (hero?swing:actor.counter);
+        const phase=stroke ? (time-stroke.start)/stroke.life : 0;
+        // On the depth axis the fighters' feet are further apart to keep
+        // both bodies visible. Meet an incoming fist with a raised guard.
+        const bracing=!stroke && !bow && actor===swing?.target && player.attack>time &&
+          actor.kind==='enemy' && (!match || match==='shorinji');
+        const brace=bracing ? Math.sin(swing.dir)**2*Math.sin(Math.PI*Math.min(1,(time-swing.start)/swing.life*1.55)) : 0;
+        const appearance = {
+          year: hero ? year : actor.kind==='enemy' ? opponentYear : undefined,
+          kind: actor.kind, height, dir: stroke ? stroke.dir : bracing ? swing.dir+Math.PI : actor.dir, moving: actor.moving, phase: actor.phase,
+          melee: stroke ? stroke.id : hero && !pool && hand() ? (p.weapon === 0 ? 'fists' : p.melee || 'wipe') : '',
+          swing: phase, punchSide: bracing ? -swing.side : stroke?.side || 1, brace,
+          recoil: actor.flinch>time ? Math.sin(Math.PI*(actor.flinch-time)/.16) : 0,
           variant: actor.variant, bald: hero && p.bald, outfit:hero?p.outfit:undefined, t: time,
           martial:hero&&!dressed?'':match, hasBag:!match,
           honors:actor.kind==='enemy' && roomTag==='選抜クラス',
           coach:chief?coach:'',
-          pose: bow ? 'bow' : actor.attack > time || actor.dash ? 'attack' : pool ? 'idle' : 'guard'
-        });
+          pose: bow ? 'bow' : extending || actor.attack > time || actor.dash ? 'attack' : pool ? 'idle' : 'guard'
+        };
+        const knuckle=globalThis.JohokuPeople.draw(ctx,x,y,appearance);
+        if (knuckle) {
+          const point={x:x+(knuckle.x-x)*depth,y:y+(knuckle.y-y)*depth};
+          if(bracing)guardHand=point;
+          if(stroke?.hit && phase<.58)contacts.push({point,dir:stroke.dir,phase,hero,rapid:stroke.rapid});
+        }
         ctx.restore();
         if (bow || guard) return;
-        const top = y - height*depth - 11;
+        const top = y - (globalThis.JohokuPeople.apparentHeight?.(appearance) ?? height)*depth - 11;
+        // A straight up/down exchange takes place exactly under the front
+        // fighter's bar. Clear that lane until the one-two has finished.
+        const other=hero ? swing?.target : actor===swing?.target ? player : null;
+        const clear=other && other.y<y ? clamp((55-Math.abs(x-other.x))/23,0,1)*
+          clamp((swing.start+.42-time)/.12,0,1) : 0;
+        const barX=x+clear*(x-cameraX<80 ? 1 : -1)*(chief ? 58 : 46);
         if (hero) {
-          bar(x,top,50,p.hp / p.maxHp,p.hp > 30 ? mint : red);
-          diamond(x,top-7,6,ink);
-          diamond(x,top-7,4,mint);
+          bar(barX,top,50,p.hp / p.maxHp,p.hp > 30 ? mint : red);
+          diamond(barX,top-7,6,ink);
+          diamond(barX,top-7,4,mint);
         } else {
-          bar(x,top,chief ? 72 : 37,actor.resolve / actor.max,chief ? gold : red);
+          bar(barX,top,chief ? 72 : 37,actor.resolve / actor.max,chief ? gold : red);
           if (time < actor.weak) text('威力２倍！',x,top-14,17,mint,true);
           else if (time < actor.silence) text('沈黙',x,top-14,17,mint,true);
           else if (actor.cast) {
@@ -1082,9 +1552,201 @@
         ctx.restore();
       }
 
+      function ball(id,x,y,spin) {
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(spin);
+        const r=id==='tennis'?6:id==='hand'?10:13;
+        const base={tennis:'#c3e346', hand:'#51a9cb', basket:'#c4591f', soccer:'#e7ded2'}[id];
+        oval(0,0,r,r,ink,glaze(-r,2*r,'#fffbe3',base,base,'#473421'),1.5);
+        if (id==='soccer') {
+          oval(0,0,5,5,null,ink);
+          for(let i=0;i<5;i++){
+            ctx.rotate(tau/5);
+            line(0,4,0,11,ink,1);
+            oval(0,10,3.1,2,null,ink);
+          }
+        } else if (id==='tennis') {
+          for(const s of [-1,1])line(s*2,-4,s*4,3,cream,1.4);
+        } else {
+          line(-r,0,r,0,ink,1);
+          line(0,-r,0,r,ink,1);
+          oval(0,0,r*.54,r,ink,null,1);
+        }
+        ctx.restore();
+      }
+
+      // Long-lived skills keep their actual bounds on the floor. Foreground
+      // particles stay translucent so the next enemy warning is still visible.
+      function skillField(move) {
+        const {id,x,y}=move;
+        const age=time-move.start;
+        ctx.save();
+        if (id==='railway') {
+          for(const s of [-1,1]){
+            line(0,y+s*54,960,y+s*54,mint+'55',1.5);
+            line(0,y+s*19,960,y+s*19,'#0f1918b3',6);
+            line(0,y+s*19,960,y+s*19,'#e4e1bdcd',2);
+          }
+          for(let i=3;i<960;i+=22)line(i,y-26,i,y+26,'#ffdaa346',6);
+          ctx.translate(x,y);
+          if(move.back)ctx.scale(-1,1);
+          for(let i=0;i<5;i++)line(-38,-10-i*9,-90-i*17,-10-i*9,mint+'63',1.8);
+          oval(1,0,70,13,null,'#170f16a8');
+          for(const u of [-46,-28,30,48])oval(u,-5,6,6,ink,'#736855');
+          box(-62,-61,124,53,ink);
+          box(-60,-59,120,49,glaze(-59,49,'#ffffeb','#b0c2c5','#897a64'));
+          box(-60,-27,120,7,'#1e5a84');
+          box(-60,-17,120,2,'#78d4e3');
+          box(-51,-64,42,4,'#999080');
+          for(let u=-56;u<57;u+=23){
+            box(u,-52,19,21,ink);
+            box(u+1,-51,17,19,glaze(-51,19,'#21292e','#2e505f','#76b3c4'));
+            line(u+3,-34,u+14,-49,'#d7fff439',3);
+          }
+          oval(56,-15,4,3,ink,cream);
+          line(61,-15,80,-15,gold+'83',4);
+        } else if (id==='basket' || id==='chemistry') {
+          const r=id==='basket'?155:135;
+          oval(x,y,r,r,'#0f1c1bbb',mint+'22',5);
+          oval(x,y,r,r,mint,null,1.8);
+          if(id==='basket'){
+            oval(x,y,Math.max(1,r*(1-age/.4)),Math.max(1,r*(1-age/.4)),gold,null,2);
+          }else for(let i=0;i<32;i++){
+            const t=(age*1.3+i*.227)%1, a=i*2.4;
+            const dist=r*(.22+.72*((i*.794)%1));
+            const u=x+dist*Math.cos(a)+Math.sin(i+t)*6, v=y+dist*Math.sin(a)-26*t;
+            ctx.globalAlpha=1-t;
+            oval(u,v,4+7*t,4+7*t,mint,'#469eac78',1.2);
+            oval(u-2,v-3,1.7,1.3,null,cream);
+          }
+        } else {
+          ctx.translate(player.x,player.y);
+          if(id==='home'||id==='track'){
+            ctx.rotate(player.dir+Math.PI);
+            for(let i=0;i<10;i++){
+              const t=(age*3+i*.277)%1;
+              ctx.globalAlpha=1-t;
+              line(10+35*t,3*i-14,26+73*t,3*i-14,id==='home'?gold:mint,2.8-2*t);
+            }
+          }else if(id==='tennis'){
+            oval(0,0,52,52,mint,mint+'16');
+            for(const d of [1,-1])ball('tennis',52*d*Math.cos(age*9),52*d*Math.sin(age*9),age*8);
+          }else if(id==='football'){
+            oval(0,-36,44,50,gold,'#ee9f2a2c',2.7);
+            for(const s of [-1,1])line(0,15,s*29,-1,cream,2);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawTechnique(move) {
+        if (move.rays) {
+          for (const ray of move.rays) if (!ray.spent) {
+            const color=move.back?gold:ray.color;
+            ctx.save();
+            ctx.translate(ray.x,ray.y-38);
+            ctx.rotate(ray.dir+(move.back?Math.PI:0));
+            line(-42,0,2,0,color+'52',8);
+            line(-38,0,0,0,color,2);
+            if (move.id==='return') {
+              for(const s of [-1,1]) {
+                line(-11,s*7,-2,0,color,2);
+                line(-21,s*7,-12,0,color,1.5);
+              }
+              ctx.rotate((time-move.start)*26);
+            }
+            box(-9,-4,18,8,ink);
+            box(-8,-3,16,6,color);
+            line(-7,-2,6,-2,cream,1.5);
+            oval(8,0,2,3,ink,cream,1);
+            ctx.restore();
+          }
+        } else if (move.id!=='combo') {
+          // Count the parry window down around the defender. A second
+          // set of inward arrows identifies the wider counterattack.
+          const upgraded=move.id==='counter',color=upgraded?gold:mint;
+          const left=clamp(1-(time-move.start)/1.25,0,1);
+          ctx.save();
+          ctx.translate(player.x,player.y-36);
+          oval(0,0,33,33,ink,color+'22',3);
+          ctx.beginPath();
+          ctx.arc(0,0,33,-tau*.25,(left-.25)*tau);
+          ctx.strokeStyle=color;
+          ctx.lineWidth=3;
+          ctx.stroke();
+          for(let i=0;i<4;i++) {
+            diamond(0,-33,3,cream);
+            if(upgraded)for(const s of [-1,1])line(5*s,-46,0,-38,gold,2.5);
+            ctx.rotate(tau*.25);
+          }
+          ctx.restore();
+        }
+      }
+
+      function skillTrail(fx,t) {
+        const {x,y,id,color}=fx;
+        const dx=fx.tx-x,dy=fx.ty-y, dist=Math.hypot(dx,dy);
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(Math.atan2(dy,dx));
+        if(id==='broadcast'){
+          for(let i=0;i<3;i++){
+            const r=dist*(.45+.55*t)-i*24;
+            if(r<=0)continue;
+            ctx.beginPath();
+            ctx.arc(0,0,r,-.24,.24);
+            ctx.strokeStyle=mint;
+            ctx.lineWidth=3*(1-t);
+            ctx.stroke();
+          }
+        }else{
+          const end=dist*(1-(1-t)**3),begin=Math.max(0,end-(1-t)*dist*.56);
+          ctx.globalAlpha=1-t*t;
+          line(begin,0,end,0,color+'45',10);
+          line(begin,0,end,0,color,2.5);
+          if(id==='soccer'||id==='tennis'||id==='hand')ball(id,end,0,9*t);
+          else if(id==='archery'){
+            line(end-48,0,end,0,'#9e6135',3.4);
+            for(const s of [-1,1]){
+              line(end-47,s*5,end-36,0,mint,3);
+              line(end-8,s*4,end,0,cream,3);
+            }
+          }else if(id==='badminton'){
+            for(let i=-2;i<=2;i++)line(end-22,i*4,end,0,cream,2.6);
+            oval(end,0,4,4,ink,gold,1.3);
+          }else if(id==='judo'){
+            ctx.beginPath();
+            ctx.arc(end,-6,31,Math.PI*t,tau*t+Math.PI);
+            ctx.strokeStyle=gold;
+            ctx.lineWidth=4*(1-t);
+            ctx.stroke();
+          }else if(id==='kendo'){
+            line(0,12-30*t,end,-6,cream,6-4*t);
+            line(end+8,-31,end-4,17,gold,3);
+          }else diamond(end,0,7,cream);
+        }
+        ctx.restore();
+      }
+
       function effect(fx) {
         const {x, y, color} = fx, t = fx.age / fx.life;
-        if (fx.type === 'sweep') {
+        if (fx.type === 'ring') {
+          ctx.save();
+          ctx.globalAlpha=1-t;
+          oval(x,y,fx.range,fx.range,mint,mint+'17',2);
+          for(let i=0;i<3;i++) {
+            const a=t*tau+i*tau/3;
+            ctx.beginPath();
+            ctx.arc(x,y,fx.range-5,a,a+1.6);
+            ctx.strokeStyle=cream;
+            ctx.lineWidth=5-4*t;
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (fx.type === 'skill') {
+          skillTrail(fx,t);
+        } else if (fx.type === 'sweep') {
           // The implement itself is attached to the wrist in people.js.
           // This short afterimage ends at the point of contact.
           ctx.save();
@@ -1092,17 +1754,15 @@
           ctx.rotate(fx.dir);
           const reach = Math.max(27, fx.range), fade = Math.sin((1-t)*2.35);
           ctx.globalAlpha = fade;
-          if (fx.id === 'fists') {
-            // Short, alternating knuckle arcs stay next to the sleeve.
-            const d = Math.sin(t*Math.PI);
-            ctx.translate(15+14*d,fx.side*5);
-            ctx.rotate(fx.side*(t-.5)*1.7);
-            for (const r of [8,13]) {
+          if (fx.id === 'hook') {
+            const end=Math.PI*(Math.min(1,t*2)-.5);
+            for(const r of [reach,reach*.72]){
               ctx.beginPath();
-              ctx.arc(0,0,r,-.9,.88);
-              ctx.lineWidth=r===8 ? 3.2 : 1.2;
-              ctx.strokeStyle=r===8 ? '#ffc57399' : cream;
+              ctx.arc(0,0,r,Math.max(-Math.PI/2,end-(1-t)*2.5),end);
+              ctx.strokeStyle=r===reach ? gold : cream;
+              ctx.lineWidth=(1-t)*(r===reach ? 4.5 : 2);
               ctx.stroke();
+              diamond(r*Math.cos(end),r*Math.sin(end),6*(1-t),cream);
             }
           } else if (fx.id === 'ruler') {
             const r = reach * (.78 + .22 * Math.sin(t*Math.PI));
@@ -1131,7 +1791,7 @@
           ctx.restore();
         } else if (fx.type === 'drop') {
           ctx.save();
-          ctx.translate(x, y + 115 * t * t);
+          ctx.translate(x+(fx.tx-x)*t, y+(fx.ty-y)*t*t);
           ctx.rotate(t * 4);
           box(-22,-10,44,20,ink);
           box(-20,-8,40,7,glaze(-8,8,'#ffda89','#a76a2f'));
@@ -1167,14 +1827,15 @@
             oval(x,y,fx.radius*spread,fx.radius*spread,color+'65',null,10);
             oval(x,y,fx.radius*spread,fx.radius*spread,color,null,2);
           }
-          if (t<.34) {
+          if (t<.34 && fx.radius) {
             const flare=1-t/.34;
             line(x-29*flare,y+12*flare,x+26*flare,y-9*flare,color+'85',6*flare);
             line(x-29*flare,y+12*flare,x+26*flare,y-9*flare,cream,2*flare);
             diamond(x,y,12*flare,color);
             diamond(x,y,7*flare,cream);
           }
-          for (let i=0;i<22;i++) {
+          const chips=fx.radius ? 22 : 0;
+          for (let i=0;i<chips;i++) {
             const a=i*2.4+x, dx=Math.cos(a), dy=Math.sin(a);
             const r=fx.radius*spread*(.33+i%5*.2);
             const px=x+r*dx, py=y+r*dy+24*t*t;
@@ -1196,7 +1857,8 @@
       visible.push(player);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0,150,960,450);
+      if(outdoor)ctx.rect(cameraX,cameraY,width,height);
+      else ctx.rect(0,150,960,450);
       ctx.clip();
       for (const actor of visible) castShadow(actor);
       if (destination) {
@@ -1205,6 +1867,21 @@
         ctx.setLineDash([]);
       }
       if (pool) poolMarkers();
+      if (technique) skillField(technique);
+      if (armed) {
+        const {x,y} = threshold;
+        oval(x,y,trapRadius,trapRadius,'#181611d9','#e8c45a23',5);
+        ctx.setLineDash([7,5]);
+        oval(x,y,trapRadius,trapRadius,gold,null,2.5);
+        ctx.setLineDash([]);
+        oval(x,y,trapRadius-5+pulse*3,trapRadius-5+pulse*3,'#ffe9be55',null,1.3);
+      }
+      if (entrance && !boss) {
+        const x=entrance.x, y=197;
+        oval(x,y,33,14,ink,'#ff8c3538',4);
+        oval(x,y,33,14,gold,null,2);
+        for (const s of [-1,1]) line(x+s*10,y-5+pulse*4,x,y+2+pulse*4,gold,3);
+      }
       for (const item of loot) pickup(item);
       for (const foe of enemies) if (foe.cast) forecast(foe);
       ctx.restore();
@@ -1212,10 +1889,21 @@
       const clear = x => x-cameraX >= 100 && cameraX+width-x >= 100 &&
         !visible.some(a => Math.abs(a.x - x) < 97 && a.y < 255);
       if (!senior && clear(480)) tag(pool ? (cards.length ? '掲示板' : '補習を消す') : 'チョーク補給',480,155,mint);
-      if (!senior && classroom && has('wipe') && clear(808)) tag(armed ? '仕掛け済み' : resetAt > time ?
-        '扉　あと' + Math.ceil(resetAt - time) + '秒' : '黒板消しをセット',808,155,armed ? mint : gold);
-      visible.sort((a,b) => a.y - b.y).forEach(character);
+      if (classroom && has('wipe') && clear(808)) tag(armed ? '仕掛け済み' : remaining(resetAt)>0 ?
+        '扉　あと' + Math.ceil(remaining(resetAt)) + '秒' : '黒板消しをセット',808,155,armed ? mint : gold);
+      if(space?.desks) visible.push(...space.desks);
+      for(const u of visible.sort((a,b)=>a.y-b.y)){
+        if(u.tile!==undefined)globalThis.JohokuHallArt.desk(ctx,u);
+        else character(u);
+      }
+      for(const spark of contacts)impact(spark);
+      if (technique?.id==='basket') {
+        const {x,y,fromX,fromY,start}=technique;
+        const t=(time-start)/.4;
+        ball('basket',fromX+(x-fromX)*t,fromY-40+(y-fromY+40)*t-350*t*(1-t),8*t);
+      }
       for (const shot of shots) projectile(shot);
+      if (mastery) drawTechnique(mastery);
       for (const fx of effects) effect(fx);
       if (objected === 3) {
         const x = clamp(boss.x + (boss.x < 480 ? 167 : -167), 140, 820);
@@ -1245,10 +1933,10 @@
       const color = pool ? alert > .55 ? red : mint : gold;
       ctx.save();
       const portrait = teacher && drawChief ? 72 : 0;
-      const hudScale = width < 700 ? (portrait ? .75 : .83) : 1;
+      const hudScale = outdoor ? (height<500?.68:.81) : width < 700 ? (portrait ? .75 : .83) : 1;
       const panelWidth = (242+portrait)*hudScale;
-      const cover = player.x-cameraX < panelWidth+12 && player.y < 209;
-      ctx.translate(cameraX + (cover ? width-panelWidth : 0), 0);
+      const cover = !outdoor&&player.x-cameraX < panelWidth+12 && player.y < 209;
+      ctx.translate(cameraX + (cover ? width-panelWidth : 0),cameraY+(outdoor?Math.min(136,height*.165):0));
       ctx.scale(hudScale,hudScale);
       if (portrait) {
         panel(15,15,70,91);
@@ -1262,6 +1950,7 @@
       let note;
       if (objected === 3) note = '号令大暴走';
       else if (pool) note = inSight() ? '警戒中　光の外へ！' : '点検の光を避けろ';
+      else if (!boss && entrance) note = (entrance === door ? '扉から' : '黒板前に') + '登場　' + left + '秒';
       else if (!boss) note = time < 1.25 ? '腕章隊が仕掛けるぞ' : '登場まで　' + left + '秒';
       else if (boss.cast) note = boss.cast.text;
       else if (boss.weak > time) note = '計算ミス！　威力２倍';
@@ -1276,10 +1965,10 @@
         if (help && !(pool && club === 'study')) tag(help,121,124,mint);
       }
       ctx.restore();
-      if (p.hp < 30 || time < invincible - .5) {
+      if (p.hp < 30 || time < hurtUntil) {
         ctx.globalAlpha=.6+.22*pulse;
-        ctx.translate(cameraX,0);
-        for (const [x,y,angle,length] of [[0,0,0,width],[width,0,tau/4,600],[width,600,tau/2,width],[0,600,3*tau/4,600]]) {
+        ctx.translate(cameraX,cameraY);
+        for (const [x,y,angle,length] of [[0,0,0,width],[width,0,tau/4,height],[width,height,tau/2,width],[0,height,3*tau/4,height]]) {
           ctx.save();
           ctx.translate(x,y);
           ctx.rotate(angle);
@@ -1293,6 +1982,11 @@
     return {
       act, step, draw, player, isEnemy,
       get status() { return status; },
+      get armed() { return armed; },
+      get doorWait() { return remaining(resetAt); },
+      get areaWait() { return remaining(nextArea); },
+      get specialWait() { return remaining(nextSpecial); },
+      get techniqueWait() { return remaining(nextTechnique); },
       get isSenior() { return senior; },
       get isTeacher() { return teacher; },
       get teacherPresent() { return teacherPresent(); },
@@ -1308,7 +2002,7 @@
         return leader + (boss ? 'の威勢を削れ' : 'の登場まで ' + Math.ceil(entryAt - time) + '秒');
       },
       get hint() {
-        if (senior) return '赤い予告から離れよう';
+        if (senior) return has('wipe') && !armed && !remaining(resetAt) ? '扉に黒板消し' : '赤い予告から離れよう';
         const item = nearestUse();
         if (item === door) return '扉に黒板消し';
         if (pool) return item === board ? '掲示板へ戻る' : '札を回収';
@@ -1317,5 +2011,5 @@
     };
   }
 
-  globalThis.JohokuCombat = { create, melee };
+  globalThis.JohokuCombat = { create, melee, fieldRivals };
 })();

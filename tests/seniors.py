@@ -13,12 +13,18 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda err: errors.append(str(err)))
         page.goto(game)
         dialog = page.locator("dialog[open]")
+        combat = page.locator("#game[data-view=study][data-combat]")
+        speech = page.locator("#speech[data-do=story]")
 
         def tap(text):
             page.get_by_role("button", name=text, exact=True).tap()
 
         def view(name):
             page.locator(f"#game[data-view={name}]").wait_for()
+
+        def at_door(label):
+            hall = page.locator("#game[data-view=corridor]:not([data-guiding]):not([data-stairs])")
+            hall.get_by_role("button", name=label+"に入る", exact=True).wait_for(timeout=45000)
 
         def saved():
             return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
@@ -36,17 +42,18 @@ with sync_playwright() as pw:
             assert label in page.locator("#location").inner_text() and not dialog.count()
 
         def challenge(label):
-            view("fight")
+            combat.wait_for()
             duty = page.evaluate("label => JohokuHall.duty(label)", label)
-            assert duty and duty in dialog.inner_text() and label in dialog.inner_text()
-            page.keyboard.press("Escape")
-            assert dialog.count() and dialog.get_by_role("button").count() == 1
-            tap("迎え撃つ")
-            for cmd in ("board", "door", "object", "law"):
+            assert not dialog.count(), "a senior should engage as soon as the pupil enters"
+            assert duty+"先輩" in speech.inner_text() and label in page.locator("#chapter").inner_text()
+            for cmd in ("board", "object", "law"):
                 assert not page.locator(f"#dock [data-do={cmd}]").count(), cmd
-            dock = page.locator("#dock").bounding_box()
-            attack = page.locator("[data-do=fire]").bounding_box()
-            assert attack["width"] > .9 * dock["width"], "the single attack key should fill the second phone row"
+            for cmd in ("door", "area", "special", "fire"):
+                assert page.locator(f"#dock [data-do={cmd}]").is_enabled(), cmd
+            assert page.locator("#dock [data-do=fire]").evaluate("""b => {
+                const r=b.getBoundingClientRect();
+                return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+            }"""), "the attack key must be reachable on a phone"
 
         # Check every class at every player grade, including 高入生 and all four 選抜.
         rooms = page.evaluate("""() => JohokuCampus.classrooms.map(r => {
@@ -65,7 +72,7 @@ with sync_playwright() as pw:
             assert "上級生と戦闘" not in page.locator("#detail").inner_text()
             tap(label+"に入る")
             view("study")
-            assert not dialog.count(), label
+            assert not combat.count() and not dialog.count(), label
 
         outside("中2D組")
         assert "上級生と戦闘" in page.locator("#detail").inner_text()
@@ -79,11 +86,16 @@ with sync_playwright() as pw:
         first = saved()
         tap("中2E組に入る")
         challenge("中2E組")
-        for key in ("r", "t", "e"):
+        speech.tap()
+        assert "先輩に勝ってから黒板" in dialog.inner_text() and "坊主" in dialog.inner_text()
+        tap("戻る")
+        for key in ("r", "q", "t", "e"):
             page.keyboard.press(key)
+        assert combat.count() and page.locator("#dock [data-do=door]").is_disabled()
         assert "チョーク 3本" in page.locator("#detail").text_content()
         assert "85 / 100" in page.locator("#health").text_content()
         page.keyboard.press("Escape")
+        assert "廊下へ戻る" not in dialog.inner_text()
         tap("戦闘をやり直す")
         tap("入口へ")
         view("corridor")
@@ -94,15 +106,16 @@ with sync_playwright() as pw:
         page.keyboard.down("Space")
         try:
             for _ in range(200):
-                if page.locator("#game").get_attribute("data-view") != "fight":
+                if not combat.count():
                     break
                 if int(page.locator("#health").text_content().split()[1]) < 50:
                     page.keyboard.press("4")
                 page.wait_for_timeout(200)
         finally:
             page.keyboard.up("Space")
-        view("study")
-        assert "中2E組" in page.locator("#location").inner_text()
+        page.locator("#game[data-view=study]:not([data-combat])").wait_for()
+        assert not dialog.count() and "中2E組" in page.locator("#location").inner_text()
+        assert "通ってよし" in page.locator("#toast").inner_text()
         won = saved()
         for key in ("year", "stage", "won", "practiced", "level", "points", "money", "owned", "evidence"):
             assert won[key] == first[key], key
@@ -111,9 +124,11 @@ with sync_playwright() as pw:
         tap("教室に戻る")
         assert saved()["chalk"] == 12
         tap("廊下へ")
+        # Pressing ↑ during the walk out would cancel it inside the classroom.
+        at_door("中2E組")
         page.keyboard.down("ArrowUp")
         try:
-            view("fight")
+            combat.wait_for()
         finally:
             page.keyboard.up("ArrowUp")
         challenge("中2E組")
@@ -138,7 +153,7 @@ with sync_playwright() as pw:
         tap("カバンを取りに行く")
         assert "高1G組の前の廊下" in dialog.inner_text()
         tap("受け取る")
-        view("corridor")
+        at_door("高1G組")
         assert not dialog.count() and saved()["bento"] == before["bento"]
         tap("高1G組に入る")
         challenge("高1G組")

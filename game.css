@@ -21,13 +21,14 @@ button svg,.badge svg,.item{width:32px;height:32px;flex:none;display:block}
 .item{background:url("art/items.webp") no-repeat;background-size:400% 400%;filter:drop-shadow(0 1px 1px #160c0585)}
 .item.backpack,.item.satchel{background-image:var(--bags);background-size:200% 100%}
 .item.satchel{background-position:right top}
+#dock:empty{display:none}
 #dock svg{filter:saturate(.52) sepia(.32) drop-shadow(0 2px 1px #15100d99)}
 button > *{pointer-events:none}
 small{font-size:12px;font-weight:700}
 #game{isolation:isolate;position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:var(--grain),radial-gradient(ellipse at center,#574133,#201d19 60%,#0f0f0e 95%)}
 #frame{position:absolute;inset:0;display:grid;place-items:center;touch-action:none}
 #ambience{display:none;position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;filter:blur(12px);opacity:.36;mask-image:radial-gradient(ellipse 74% 78%,#000 17%,#0005 97%)}
-#game:is([data-view=fight],[data-view=result],[data-view=study]) #ambience{display:block}
+#game[data-view=study] #ambience{display:block}
 #field{display:block;outline:0;touch-action:none;cursor:crosshair}
 #game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=title]) #frame{inset:calc(var(--header) + var(--top)) 0 calc(var(--footer) + var(--bottom))}
 #game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=title]) #field{box-shadow:0 0 0 2px #26190f,0 0 0 3px #bb9361,0 0 0 6px #110e0b,0 14px 40px #0a0705ba}
@@ -163,6 +164,11 @@ header button,footer button{pointer-events:auto}
 .credit{position:absolute;bottom:2px;left:6px;color:#fff7e7;font:500 10px/1.5 var(--sans);text-shadow:1px 1px 2px #000,0 0 3px #040e17;text-decoration:none}
 #game:not([data-view=road])>.credit{display:none}
 footer{bottom:var(--bottom);flex-direction:column;align-items:center;gap:8px}
+#speech{display:flex;gap:10px;align-items:center;width:fit-content;max-width:min(755px,100%);padding:4px 12px 4px 5px;color:var(--cream);font:600 14px/1.45 var(--sans);text-align:left;background:linear-gradient(110deg,#181913f7,#2d221aeb);box-shadow:var(--brass);border:1px solid #bc9868}
+#speaker{width:40px;height:48px;flex:none;border:1px solid #947346}
+#more{flex:none;color:#ffdd99;font-size:12px}
+#more:not(:empty)::after{content:" ›"}
+#speech:not([hidden])+#hint,#more:empty{display:none}
 #hint,#toast{color:#fff0cd;background:linear-gradient(90deg,#100d0900,#140f0be8 11%,#140f0be8 89%,#100d0900);text-shadow:0 1px 3px #000,0 0 5px #000;text-align:center;font-size:13px;font-weight:600;line-height:1.55;letter-spacing:.04em;padding:5px 26px;text-wrap:balance}
 #hint strong,#toast strong{color:#ffd581}
 #hint:empty,#toast:empty{display:none}
@@ -176,13 +182,18 @@ footer{bottom:var(--bottom);flex-direction:column;align-items:center;gap:8px}
 .key.primary,.key.active{background:var(--grain),var(--lacquer);color:#ffe8ba;box-shadow:inset 0 0 0 1px #e9bb7a,inset 0 0 0 3px #3a160d,inset 0 0 0 4px #f5b97361,0 0 0 1px #160a07}
 .key.active{background:linear-gradient(#825a28,#533311);box-shadow:inset 0 0 0 2px #ffdb87,inset 0 0 10px 2px #ad701e}
 .key.emerald{background:var(--grain),linear-gradient(#395348,#16362f);color:#e2f5e6;box-shadow:inset 0 0 0 1px #94ac8e,inset 0 -3px #121e19,0 0 0 1px #141210}
-#game[data-view=fight] .key{font-size:13px;min-width:68px;padding:6px;gap:4px;touch-action:none}
-#game[data-view=fight] .key kbd{position:absolute;left:1px;top:0;padding:2px 3px}
-#game[data-view=fight] #dock{gap:5px}
-#game[data-view=fight] .key :is(svg,.item){width:33px;height:33px}
+#game[data-combat] .key{font-size:13px;min-width:68px;padding:6px;gap:4px;touch-action:none}
+#game[data-combat] .key kbd{position:absolute;left:1px;top:0;padding:2px 3px}
+#game[data-combat] #dock{gap:5px;max-width:100%;flex-wrap:nowrap}
+#game[data-combat] .key:disabled{color:#d5c6ae}
+#game[data-combat] .key:disabled :is(svg,.item){opacity:.52}
+#game[data-combat] .key :is(svg,.item){width:33px;height:33px}
 #cursor{border:2px solid #ffce67;border-radius:100%;pointer-events:none;position:absolute;width:22px;height:22px;transform:translate(-50%,-50%)}
 dialog{position:absolute;inset:0;width:min(560px,calc(100vw - 36px));max-width:none;margin:auto;padding:0;overflow:auto;overscroll-behavior:contain;max-height:calc(100% - 56px);color:var(--ink);background:radial-gradient(ellipse,#fff2d5 14%,#f2e4c6 65%,#dac39e 115%);border-radius:2px;border:2px solid var(--ink);box-shadow:0 0 0 1px #ffda90,0 0 0 4px #19130f,0 0 0 5px #af8b59,0 18px 60px #0c0805b3,inset 0 0 0 3px #dcc69f,inset 0 0 0 4px #a3875d;scrollbar-width:thin;scrollbar-color:#b69b6e #f8edcf}
 dialog[open]{animation:rise .16s ease-out}
+dialog.notes[open]{display:flex;flex-direction:column;overflow:hidden}
+.notes :is(.sheetHead,.choices){flex:none}
+.notes .sheetText{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 @keyframes rise{from{transform:translateY(10px);opacity:.5}to{transform:translateY(0);opacity:1}}
 dialog::backdrop{background:#0c09068c;backdrop-filter:blur(2px)}
 dialog.scene{margin: auto auto calc(var(--bottom) + 4px);width:min(700px,calc(100vw - 34px))}
@@ -247,8 +258,31 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   .pause .choices{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 #game:has(.scene[open]) footer,#game:has(dialog[open]) :is(#toast,#lens){visibility:hidden}
+.clubTop{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.clubTop p{flex:1}
+.clubTop button{max-width:9.5em}
+@media(max-width:460px){
+  .clubTop{display:block}
+  .clubTop button{max-width:none}
+}
 .keyGrid,.gearGrid,.two{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:13px}
 .keyGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.branches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.branches section{display:grid;grid-template-rows:auto 1fr auto 1fr;text-align:center}
+.branches h3{color:#694427;letter-spacing:.3em}
+.branches section>i{font:900 20px/1.4 serif;color:#9d6329}
+.branches .move{display:flex;flex-direction:column;padding:10px 6px;line-height:1.35;min-width:0}
+.branches .move :is(.item,svg){width:38px;height:38px}
+.branches .move small{font-size:12px;font-weight:500;flex-grow:1}
+.branches .move span{font-size:12px;border-top:1px solid #b9834a80;padding-top:4px;color:#20604f}
+.branches .move.active span{color:#ffe092}
+.branches .move:disabled{opacity:.75;filter:grayscale(.7)}
+@media(max-width:480px){
+  .branches{gap:5px}
+  .branches .move.paper{font-size:clamp(10px,3.1vw,14px);padding:6px 2px;gap:3px}
+  .branches .move small,.branches .move span{font-size:clamp(10px,2.85vw,12px)}
+  .branches .move :is(.item,svg){width:28px;height:28px}
+}
 .keyGrid button,.gear{text-align:left;line-height:1.45;justify-content:flex-start;gap:8px;padding:8px}
 .keyGrid button{display:block;text-align:center}
 .keyGrid small,.gear small{display:block;font-size:11px;font-weight:550;opacity:.9;line-height:1.5}
@@ -272,10 +306,10 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
 
 @media(max-width:1080px){
   #dock .key kbd{display:none}
-  #game[data-view=fight] #dock{gap:3px;flex-wrap:nowrap}
+  #game[data-combat] #dock{gap:3px}
   .key{padding:5px 8px}
-  .key :is(svg,.item),#game[data-view=fight] .key :is(svg,.item){width:26px;height:26px}
-  #game[data-view=fight] .key{min-width:55px;font-size:12px;padding:4px 3px}
+  .key :is(svg,.item),#game[data-combat] .key :is(svg,.item){width:26px;height:26px}
+  #game[data-combat] .key{min-width:55px;font-size:12px;padding:4px 3px}
 }
 @media(max-width:880px){
   :root{--x:max(9px,env(safe-area-inset-left));--top:max(10px,env(safe-area-inset-top));--header:90px;--footer:105px}
@@ -289,15 +323,15 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   #mission{min-width:240px;padding:7px 12px}
   #location{font-size:18px}
   .key{flex-direction:column;gap:3px;font-size:12px;min-width:60px}
-  #game[data-view=fight]{--footer:116px}
-  #game[data-view=fight] .key{font-size:11px;min-width:51px}
+  #game[data-view=study]{--footer:116px}
+  #game[data-combat] .key{font-size:11px;min-width:51px}
   #dock{gap:4px;padding:4px}
   #hint{font-size:12px;padding:4px 8px}
   .key small{font-size:9px;padding-top:0}
 }
 @media(max-width:625px){
   :root{--header:100px;--footer:183px}
-  #game[data-view=fight]{--footer:211px}
+  #game[data-view=study]{--footer:211px}
   .profile{padding:7px 8px}
   .portrait{display:none;min-width:0}
   .status{width:95px}
@@ -315,16 +349,23 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   #dock{justify-content:center;max-width:100%;gap:4px}
   .key{min-width:55px;gap:2px;padding:6px;flex-grow:1}
   .key small{font-size:10px}
-  #game[data-view=fight] #dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
-  #game[data-view=fight] .key{font-size:11px;padding:5px 2px;min-width:0;gap:1px}
-  #game[data-view=fight] .key[data-do=w3]>span{font-size:min(1em,3.1vw)}
-  #game[data-view=fight] #dock:not(:has(> :nth-child(10))) .key[data-do=fire]{grid-column:span 2}
-  #game[data-view=fight] #dock .key[data-do=fire]:nth-child(6){grid-column:1/-1}
-  #game[data-view=fight] .key[data-do=use]{grid-column:span 3}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) #dock:has(:nth-child(5)){display:grid;grid-template-columns:repeat(3,1fr);width:100%}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) #dock:has(:nth-child(5)):not(:has(:nth-child(6))) .key:last-child{grid-column:span 2}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) #dock:has(:nth-child(5)) .key{flex-direction:row;padding:7px 3px;min-height:45px;font-size:11px;gap:3px}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) .key :is(svg,.item){width:21px;height:21px}
+  #game[data-combat] #dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
+  #game[data-combat] #dock:has(> :nth-child(11)){grid-template-columns:repeat(6,minmax(0,1fr))}
+  #game[data-combat] #dock .key[data-do=fire]:nth-child(11){grid-column:span 2}
+  #speech{font-size:12px;line-height:1.4;gap:6px;padding-right:6px}
+  #speaker{width:32px;height:40px}
+  #more{font-size:11px;max-width:4.2em}
+  #game[data-combat] .key{font-size:11px;padding:5px 2px;min-width:0;gap:1px}
+  #game[data-combat] .key:is([data-do=w3],[data-do=technique])>span{font-size:min(1em,2.92vw)}
+  #game[data-combat] #dock:not(:has(> :nth-child(10))) .key[data-do=fire]{grid-column:span 2}
+  #game[data-combat] #dock .key[data-do=fire]:nth-child(6){grid-column:1/-1}
+  #game[data-combat] .key small{font-size:min(10px,2.75vw);white-space:nowrap}
+  #game[data-combat] .key[data-do=special]>span{font-size:min(11px,2.76vw)}
+  #game[data-combat] .key[data-do=use]{grid-column:span 3}
+  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)){display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)):not(:has(> :nth-child(6))) .key:last-child{grid-column:span 2}
+  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key{flex-direction:row;padding:7px 3px;min-height:45px;font-size:11px;gap:3px}
+  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) .key :is(svg,.item){width:21px;height:21px}
   .outfits{gap:5px}
   .outfits .paper{font-size:11px;min-width:0}
   .outfits .paper small{font-size:10px}
@@ -355,6 +396,8 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   header{align-items:center;gap:5px}
   #mission{padding:4px 10px;min-width:200px}
   #chapter,.portrait,.key kbd,#pathMeter{display:none}
+  #game[data-view=corridor] #chapter{display:inline;font-size:10px;margin-right:8px;letter-spacing:.02em}
+  #game[data-view=corridor] #location{display:inline;font-size:13px}
   .pupil{font-size:12px;line-height:18px}
   .profile{padding:5px 9px}
   .status{width:203px;display:grid;grid-template-columns:89px 107px;gap:3px 7px}
@@ -365,13 +408,16 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   #detail{font-size:10px}
   #menu{height:38px;width:38px}
   #dock{padding:3px;gap:4px}
-  #game[data-view=fight]{--footer:72px}
-  #game[data-view=fight] #dock,#game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) #dock:has(:nth-child(5)){display:flex}
-  #game[data-view=fight] .key,.key{padding:3px 5px;min-height:35px;min-width:0;flex-direction:row;gap:2px;font-size:11px}
-  #game[data-view=fight] .key{padding-inline:3px}
-  #game[data-view=fight] .key :is(svg,.item),.key :is(svg,.item){height:21px;width:21px}
+  #game[data-view=study]{--footer:72px}
+  #game[data-combat] #dock,#game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)){display:flex}
+  #game[data-combat] .key,.key{padding:3px 5px;min-height:35px;min-width:0;flex-direction:row;gap:2px;font-size:11px}
+  #game[data-combat] .key{padding-inline:3px}
+  #game[data-combat] .key :is(svg,.item),.key :is(svg,.item){height:21px;width:21px}
   .key small{font-size:9px}
   footer{gap:3px}
+  #speech{padding:2px 6px 2px 2px;font-size:11px;line-height:1.3;gap:5px}
+  #speaker{width:25px;height:30px}
+  #more{font-size:11px}
   #hint{font-size:10px;padding:2px 8px}
   #toast{top:calc(60px + var(--top));font-size:12px}
   .credit{font-size:8px}
@@ -387,31 +433,31 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   .outfits{margin:4px 0}
 }
 @media(max-height:580px) and (orientation:landscape) and (max-width:750px){
-  #game[data-view=fight] .key{flex-direction:column;min-width:46px;font-size:10px;padding:4px 3px;min-height:42px}
-  #game[data-view=fight] .key small{display:none}
-  #game[data-view=fight] .key[data-do=w3].active::after{content:"▾";position:absolute;right:4px;top:1px;color:#ffdb87}
-  #game[data-view=fight] .key[data-do=board] small{display:inline;font-size:9px;margin-left:3px}
-  #game[data-view=fight] #hint{display:none}
-  #game[data-view=fight]{--footer:58px}
+  #game[data-combat] .key{flex-direction:column;min-width:min(46px,8vw);font-size:10px;padding:4px 3px;min-height:42px}
+  #game[data-combat] .key small{display:none}
+  #game[data-combat] .key[data-do=w3].active::after{content:"▾";position:absolute;right:4px;top:1px;color:#ffdb87}
+  #game[data-combat] .key[data-do=board] small{display:inline;font-size:9px;margin-left:3px}
+  #game[data-combat] #hint{display:none}
+  #game[data-view=study]{--footer:58px}
   .balance{gap:1px}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) #dock:has(:nth-child(5)) .key{min-height:34px;font-size:10px;padding:3px}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) #dock:has(:nth-child(5)) .key :is(svg,.item){width:18px;height:18px}
+  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key{min-height:34px;font-size:10px;padding:3px}
+  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key :is(svg,.item){width:18px;height:18px}
   #location{font-size:13px}
   #hint{padding:1px 5px;line-height:1.2}
 }
 @media(max-height:580px) and (min-aspect-ratio:2/1) and (min-width:700px){
-  #game:is([data-view=fight],[data-view=result],[data-view=study]){--header:4px}
-  #game:is([data-view=fight],[data-view=result],[data-view=study]) .profile{padding:6px}
-  #game:is([data-view=fight],[data-view=result],[data-view=study]) .status{display:block;width:94px}
-  #game:is([data-view=fight],[data-view=result],[data-view=study]) .pupil{font-size:11px}
-  #game:is([data-view=fight],[data-view=result],[data-view=study]) .meter{margin:4px 0}
-  #game:is([data-view=fight],[data-view=result],[data-view=study]) #mission{width:calc(50vw - 80dvh + 40px);max-width:240px;text-wrap:balance;padding:7px;min-width:0}
-  #game:is([data-view=fight],[data-view=result],[data-view=study]) .tools{position:absolute;right:0;top:106px}
-  #game:is([data-view=fight],[data-view=result],[data-view=study]) #location{font-size:12px}
+  #game[data-view=study]{--header:4px}
+  #game[data-view=study] .profile{padding:6px}
+  #game[data-view=study] .status{display:block;width:94px}
+  #game[data-view=study] .pupil{font-size:11px}
+  #game[data-view=study] .meter{margin:4px 0}
+  #game[data-view=study] #mission{width:calc(50vw - 80dvh + 40px);max-width:240px;text-wrap:balance;padding:7px;min-width:0}
+  #game[data-view=study] .tools{position:absolute;right:0;top:106px}
+  #game[data-view=study] #location{font-size:12px}
 }
 @media(max-width:365px){
   #health{font-size:9px;white-space:nowrap;letter-spacing:0}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]) #dock:has(:nth-child(5)) .key[data-do=north]{font-size:10px;white-space:nowrap}
+  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key[data-do=north]{font-size:10px;white-space:nowrap}
   #menu{height:34px;width:31px}
   #mission{padding:7px}
   .pupil b{padding:0 2px}

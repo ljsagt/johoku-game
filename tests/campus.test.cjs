@@ -21,7 +21,7 @@ test('common facilities can be visited independently of the selected year', () =
   }
 });
 
-test('the library and assembly hall are optional visits, except that the one festival owns the hall', () => {
+test('even on festival day the assembly hall is a separate visit from the open passage', () => {
   const ctx = new Proxy({}, {get: () => () => {}});
   for (const year of [1,3,4,6]) {
     draw(ctx,{year,selected:year,practiced:[],time:0});
@@ -29,14 +29,28 @@ test('the library and assembly hall are optional visits, except that the one fes
     assert.deepEqual(hit(375,482,year),{type:'hall'});
   }
   draw(ctx,{year:4,selected:4,practiced:[],stage:{kind:'festival'},time:0});
-  assert.deepEqual(hit(375,482,4),{type:'stage'});
+  assert.deepEqual(hit(375,482,4),{type:'hall'});
+  assert.deepEqual(hit(260,261,4),{type:'stage'});
+  assert.deepEqual(hit(290,193,4),{type:'field',court:'handball'});
 });
 
-test('the ground name opens the covered walk without hijacking active games or the pool', () => {
+test('from the shared stair, handball is nearest, soccer is left and rugby is right', () => {
+  const {courts,atrium,steps,buildings}=JohokuCampus.site;
+  assert.equal(atrium.x,buildings.common.x+buildings.common.w);
+  assert.equal(atrium.x+atrium.w,buildings.senior.x);
+  assert.equal(steps.y+steps.h,atrium.y);
+  assert.ok(courts.soccer.x+courts.soccer.w<courts.rugby.x);
+  assert.ok(courts.rugby.y+courts.rugby.h<courts.handball.y);
+  assert.equal(courts.handball.y+courts.handball.h,steps.y);
   const ctx = new Proxy({}, { get: () => () => {} });
+  draw(ctx, {year:1});
+  assert.deepEqual(hit(266,254,1),{type:'passage'});
+  for(const [court,r] of Object.entries(courts)){
+    assert.deepEqual(hit(r.x+r.w/2,r.y+r.h/2,1),{type:'field',court});
+  }
   for (const kind of ['relay','turf','soccer','pool']) {
     draw(ctx, { year: 6, stage: {kind} });
-    assert.deepEqual(hit(290, 193, 6), {type: 'passage'});
+    assert.deepEqual(hit(290, 193, 6), {type: 'field',court:'handball'});
     assert.deepEqual(hit(...(kind === 'pool' ? [218, 236] : [307, 135]), 6), {type: 'stage'});
   }
 });
@@ -196,7 +210,7 @@ test('the dirt ground contains the only handball court, both goals and a separat
     assert.ok(outlines.some(r => insideGround(r) && r.w <= 12 && r.h >= 10 &&
       Math.abs(r.x + r.w / 2 - end) < 9 && Math.abs(r.y + r.h / 2 - label.y) < 4), 'a goal at each end');
   }
-  assert.equal(hit(label.x, label.y, 6), null);
+  assert.deepEqual(hit(label.x, label.y, 6), {type:'field',court:'handball'});
   assert.deepEqual(hit(307, 135, 6), { type: 'stage' });
-  assert.ok(court.x + court.w < 277, 'the handball court leaves room for the story flag');
+  assert.ok(court.y > 135+29, 'the handball court is in front of the field flag');
 });

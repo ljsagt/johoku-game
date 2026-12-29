@@ -17,6 +17,13 @@
     gates: [[85,75,'南門'],[432,205,'西門'],[304,554,'正門']],
     office: [[222,456],[271,494],[249,526],[200,491]],
     ground: {x:159,y:96,w:261,h:138},
+    atrium: {x:239,y:239,w:54,h:30},
+    steps: {x:250,y:220,w:32,h:19},
+    courts: {
+      soccer: {x:178,y:111,w:100,h:65},
+      rugby: {x:286,y:111,w:116,h:65},
+      handball: {x:221,y:182,w:90,h:38}
+    },
     buildings: {
       budo: {x:34,y:92,w:53,h:108},
       junior: {x:39,y:257,w:83,h:113},
@@ -43,7 +50,6 @@
     [[591,257,216,153]], [[591,257,216,153]],
     [[606,198,246,105],[592,429,220,73]], [[587,225,215,144]]
   ];
-  const passage = {x:206, y:173, w:168, h:42};
   const canteen = {x:478,y:454,w:132,h:47};
   const computer = {x:701,y:469,w:110,h:53};
   const budo = {x:24,y:142,w:74,h:50};
@@ -86,10 +92,14 @@
 
   function goal(year, stage) {
     if (!stage) return null;
+    if(stage.spot){
+      const point=globalThis.JohokuWalk?.spots.find(s=>s.id===stage.spot);
+      if(point)return point;
+    }
     switch (stage.kind) {
       case 'dojo': return { x: 66, y: 111 };
       case 'pool': return { x: 218, y: 236 };
-      case 'festival': return { x: 374, y: 438, hall: true };
+      case 'festival': return { x: 266, y: 254 };
       case 'relay':
       case 'soccer':
       case 'turf': return { x: 307, y: 135 };
@@ -106,8 +116,12 @@
     for (const [left,top,w,h] of gardens[selected] || []) {
       if (x>=left && x<left+w && y>=top && y<top+h) return {type:selected<3?'junior':'senior'};
     }
-    if (contains(passage, x, y)) return { type: 'passage' };
-    if (contains(hall, x, y)) return { type: flag?.hall ? 'stage' : 'hall' };
+    if (contains(site.atrium,x,y)||contains(site.steps,x,y)) return { type: 'passage' };
+    for(const [court,area] of Object.entries(site.courts)){
+      if(contains(area,x,y))return {type:'field',court};
+    }
+    if(contains(site.ground,x,y))return {type:'field'};
+    if (contains(hall, x, y)) return { type: 'hall' };
     for (const tab of tabs) if (contains(tab, x, y)) return { type: 'year', year: tab.year };
     for (const wing of wings) if (contains(wing, x, y)) return { type: 'year', year: wing.year };
     for (const service of services) if (contains(service, x, y)) return { type: service.type };
@@ -293,9 +307,6 @@
       const x = 164 + (i * 97) % 247, y = 101 + (i * 53) % 128;
       rect(x,y,.7+rand(2),.25+rand(.95), i % 2 ? '#f9dfa257' : '#6c382255');
     }
-    edge(170, 106, 239, 117, ivory, 2);
-    for (const x of [289, 362]) rect(x, 106, 2, 117, '#fffae4cb');
-    for (let y = 108; y < 221; y += 13) rect(341, y, 2, 6, '#fffaf0ad');
     for (let x=161;x<415;x+=18) {
       line('#261c1647',1,x,98,x+18,115);
       line('#443f2d',1.2,x,92,x,101);
@@ -306,25 +317,34 @@
       line('#383324',1,u,95,u,231);
     }
 
-    // The handball court shares the dirt surface. Keep the field flag to its right.
-    edge(178, 114, 89, 48, ivory, 2);
-    rect(222, 114, 1.5, 48, ivory);
-    for (const side of [1, -1]) {
-      const end = side === 1 ? 178 : 267;
-      g.beginPath();
-      g.arc(end, 138, 15, -Math.PI / 2, Math.PI / 2, side === -1);
-      g.stroke();
-      const x = side === 1 ? end - 8 : end;
-      rect(x, 129, 8, 18, '#784937');
-      edge(x, 129, 8, 18, ivory, 2);
-      for (let y = 131; y < 146; y += 6) rect(end - 2, y, 4, 3, red);
+    // The middle of the stairs is the spectator's viewpoint.
+    for(const [id,{x,y,w,h}] of Object.entries(site.courts)){
+      const cx=x+w/2,cy=y+h/2;
+      edge(x,y,w,h,ivory,1.6);
+      line(ivory,1,cx,y,cx,y+h);
+      for(const side of [1,-1]){
+        const end=side===1?x:x+w;
+        if(id==='rugby'){
+          line(ivory,1,end+9*side,y,end+9*side,y+h);
+          for(let Y=y+4;Y<y+h;Y+=10)rect(end+23*side,Y,1,5,ivory);
+          continue;
+        }
+        if(id==='soccer')edge(end-(side===1?0:15),cy-18,15,36,ivory,1);
+        else {
+          g.beginPath();g.arc(end,cy,11,-Math.PI/2,Math.PI/2,side===-1);g.stroke();
+        }
+        const post=side===1?end-6:end;
+        rect(post,cy-8,6,16,'#784937');edge(post,cy-8,6,16,ivory,1.5);
+        if(id==='handball')for(let j=-7;j<7;j+=5)rect(end-1,cy+j,3,2,red);
+      }
+      const name={soccer:'サッカー',rugby:'ラグビー',handball:'ハンドボール'}[id];
+      const mx=cx+(id==='rugby'?14:0),width=id==='handball'?78:58;
+      rect(mx-width/2,cy-10,width,20,'#502e1eeb');
+      edge(mx-width/2,cy-10,width,20,'#ffdda7',.85);
+      text(name,mx,cy,12,ivory,width-5);
     }
-    rect(183,128,79,20,'#502e1eeb');
-    edge(183,128,79,20,'#ffdda7',.85);
-    text('ハンドボール', 222, 138, 12, ivory, 74);
-    plate(passage.x,passage.y,passage.w,passage.h);
-    text('土のグラウンド', 281, 193, 16, ink, 134);
-    text('▶', 357, 193, 14, teal, 16);
+    plate(318,182,91,36);
+    text('土のグラウンド',363,200,13,ink,84);
   }
 
   function campus(selected, stage) {
@@ -421,8 +441,8 @@
     const {common,arts,archery} = site.buildings;
     building(arts.x,arts.y,arts.w,arts.h-14,'#aa8c73');
     building(common.x,common.y,common.w,common.h-14,'#71868f');
-    if (stage?.kind==='pool') titlePlate('共通棟・プール',216,258,120);
-    else titlePlate('共通棟',206,258,76);
+    if (stage?.kind==='pool') titlePlate('共通棟・プール',186,258,102);
+    else titlePlate('共通棟',191,258,75);
     for (const wing of wings) {
       const {x,y,w,h,year}=wing;
       const middle=year===1;
@@ -448,10 +468,14 @@
       text(middle?'中１・中２':'中３〜高３',center,336,12,ink,75);
     }
     building(hall.x,hall.y,hall.w,hall.h-14,'#a2644e');
-    if (stage?.kind==='festival') titlePlate('城北祭',375,483,64,red);
+    plate(341,459,65,37);
+    text('講堂',374,477,17,ink,56);
+    const {steps,atrium}=site;
+    for(let n=0;n<8;n++)rect(steps.x,steps.y+n*2.4,steps.w,2.5,n%2?'#887761':'#d2c6af');
+    rect(atrium.x,atrium.y,atrium.w,atrium.h,'#244c5f');
+    if(stage?.kind==='festival')titlePlate('吹き抜け・城北祭',343,261,119,red);
     else {
-      plate(341,459,65,37);
-      text('講堂',374,477,17,ink,56);
+      text('吹き抜け',266,255,12,ivory,48);
     }
     poly('#706c47',31,380,110,395,102,458,26,439);
     for(let y=393;y<=436;y+=13){
@@ -763,7 +787,7 @@
     // and for the two enlarged pages, including after a viewport rotation.
     const doc=ctx.canvas?.ownerDocument;
     if (doc) {
-      const key=[year,selected,!!stage,stage?.kind,stage?.room,...practiced].join('/');
+      const key=[year,selected,!!stage,stage?.kind,stage?.room,stage?.spot,...practiced].join('/');
       if (!spread) {
         spread=doc.createElement('canvas');
         spread.width=1920;

@@ -16,7 +16,8 @@ with sync_playwright() as playwright:
         page.goto(game)
         page.evaluate("""() => {
             const pupil = JohokuSchool.fresh();
-            Object.assign(pupil, { name: '散策生', year: 2, place: 'campus' });
+            Object.assign(pupil, { name: '散策生', year: 2, place: 'campus',
+                memories:['chemistry','rugby','omura'] });
             localStorage.setItem('johoku.rokunen.v1', JSON.stringify(pupil));
         }""")
         page.reload()
@@ -24,7 +25,7 @@ with sync_playwright() as playwright:
             page.get_by_role("button", name=name, exact=True).tap()
 
         def expect_view(name):
-            page.locator('#game[data-view="' + name + '"]').wait_for()
+            page.locator('#game[data-view="' + name + '"]:not([data-guiding]):not([data-stairs])').wait_for(timeout=45000)
 
         tap("続きから")
         expect_view("campus")
@@ -36,6 +37,7 @@ with sync_playwright() as playwright:
         rect = page.locator("#field").bounding_box()
         page.touchscreen.tap(rect["x"] + rect["width"] * 181 / 960,
                              rect["y"] + rect["height"] * 348 / 600)
+        page.locator("#game[data-guiding][data-stairs]").wait_for()
         expect_view("library")
         tap("背景を見る")
         assert not page.locator(".sheetText").is_visible()
@@ -49,9 +51,14 @@ with sync_playwright() as playwright:
         tap("背景を見る")
         page.keyboard.press("Escape")
         assert page.locator(".sheetText").is_visible()
-        tap("校内図へ")
+        tap("廊下へ")
+        expect_view("corridor")
+        assert "図書館" in page.locator("#location").inner_text()
+        tap("校内図")
         expect_view("campus")
-        tap("校内散策")
+        tap("廊下へ")
+        tap("屋外へ")
+        expect_view("walk")
         tap("行き先")
         back = page.get_by_role("button", name="戻る", exact=True).bounding_box()
         assert back["y"] + back["height"] <= width, "landscape needs room for the exit"
@@ -69,16 +76,22 @@ with sync_playwright() as playwright:
         plan = page.locator("#field").bounding_box()
         page.touchscreen.tap(plan["x"] + plan["width"] * (516 - 445) / 515,
                              plan["y"] + plan["height"] * 339 / 600)
+        page.locator("#game[data-guiding]").wait_for()
         expect_view("corridor")
+        assert "中1E組" in page.locator("#location").inner_text()
         assert not page.locator("dialog[open]").count()
         tap("中1E組に入る")
         expect_view("study")
         assert not page.locator("dialog[open]").count()
+        room = page.locator("#field").bounding_box()
         tap("模擬戦")
-        page.get_by_text("放課後の模擬戦", exact=True).wait_for()
-        assert "中1E組" in page.locator("#sheet").inner_text()
-        tap("教室に戻る")
-        tap("廊下へ")
+        page.locator("#game[data-view=study][data-combat]").wait_for()
+        assert not page.locator("dialog[open]").count()
+        assert "中1E組" in page.locator("#chapter").inner_text()
+        assert page.locator("#field").bounding_box() == room
+        tap("メニュー")
+        tap("廊下へ戻る")
+        expect_view("corridor")
         tap("校内図")
         tap("全体")
         assert abs(page.locator("#field").bounding_box()["width"] - rect["width"]) < 1

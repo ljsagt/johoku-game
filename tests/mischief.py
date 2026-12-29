@@ -44,6 +44,7 @@ with sync_playwright() as playwright:
     def canteen():
         tap("寄り道")
         tap("食堂", False)
+        page.locator("#game[data-view=canteen]:not([data-guiding])").wait_for(timeout=30000)
 
     def mother():
         portrait = dialog.locator("img.portrait")
@@ -81,7 +82,10 @@ with sync_playwright() as playwright:
     assert saved()["bad"] == 20 and saved()["bento"] == 4 and saved()["suspensions"] == 0
     tap("食堂を出る")
     resume()
-    canteen()
+    # The walk to lunch persists. Reload at the cafeteria door on the common wing's first floor.
+    page.locator("#game[data-view=corridor]:not([data-guiding]):not([data-stairs])").wait_for()
+    tap("食堂に入る")
+    page.locator("#game[data-view=canteen]").wait_for()
     assert page.get_by_role("button", name="見本を食べる").is_disabled()
     assert saved()["bento"] == 4
 
@@ -119,8 +123,20 @@ with sync_playwright() as playwright:
     assert saved()["summons"] == 1 and not dialog.count()
 
     for outcome, action in [("friends", None), ("caught", "今すぐ行く"), ("stars", "ゾノと当番を交代する")]:
-        load(place="walk", year=4, stage=1, outside={"x":330,"y":452})
-        tap("講堂に入る")
+        load(place="walk", year=4, stage=3, outside={"x":330,"y":452})
+        # The assembly hall stays accessible. Only the passage hosts the preparations.
+        page.keyboard.press("h")
+        page.locator("#game[data-view=hall]").wait_for()
+        assert "最後に、一点だけ" in dialog.inner_text()
+        tap("散策に戻る")
+        page.locator("#dock [data-do=guide]").tap()
+        # This route now walks around the building and up to the landing.
+        # Check both ends of the walk, as well as the scene it leads into.
+        page.locator("#game[data-view=walk][data-guiding]").wait_for()
+        page.locator("#game[data-view=preparation]:not([data-guiding])").wait_for(timeout=30000)
+        landing = page.evaluate("JohokuWalk.spots.find(s=>s.id==='passage')")
+        assert saved()["outside"] == {"x":landing["x"], "y":landing["y"]}
+        assert "吹き抜け" in dialog.inner_text()
         tap("幕を上げる")
         tap("ＪＯＹ焼きそばを買いに行く")
         assert "ワル度" in dialog.inner_text()
@@ -132,7 +148,7 @@ with sync_playwright() as playwright:
         assert ("彼女" in dialog.inner_text()) == (outcome == "stars")
         tap("ＭＤをしまう")
         p=saved()
-        assert p["festival"] == outcome and p["stage"] == 2
+        assert p["festival"] == outcome and p["stage"] == 4
         assert p["bad"] == (12 if action else 0) and p["scolded"] == (1 if outcome == "caught" else 0)
     assert not errors, errors
     assert not outbound, outbound
