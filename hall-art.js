@@ -162,7 +162,13 @@
         }
       }
       sign(g,door,target===door.label,near===door);
-      if(door.tag && door.tag!=='普通教室'){
+      if(H.senior(door,p.year)){
+        // Tapping a distant door can take the pupil straight over its threshold.
+        rect(g,'#ecb46d',x-66,-163,132,26);
+        rect(g,'#701f15',x-64,-161,128,22);
+        g.fillStyle='#ffeac1';g.font='bold 14px sans-serif';
+        g.fillText(door.tag==='高入生'?'高入生と対決':'上級生と対決',x,-150);
+      }else if(door.tag && door.tag!=='普通教室'){
         rect(g,'#23221be6',x-41,-162,82,22);
         g.fillStyle='#efdda5';g.font='bold 13px sans-serif';g.fillText(door.tag,x,-151);
       }

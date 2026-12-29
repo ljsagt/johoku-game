@@ -8,6 +8,34 @@ const host = {window:{}};
 runInNewContext(readFileSync(join(__dirname, '../people.js'), 'utf8'), host);
 const {bagStyle} = host.window.JohokuPeople;
 
+test('close combat moves both arms, renders distinct implements and keeps chalk out of the fists', () => {
+  const scene = {window:{}, Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname, '../people.js'), 'utf8'), scene);
+  function pose(melee, swing, punchSide = 1, martial = '') {
+    const moves = [], drawing = [];
+    const canvas = new Proxy({
+      canvas:{},
+      createLinearGradient: () => ({addColorStop() {}}),
+      translate(x,y) { moves.push([x,y]); },
+      stroke() { drawing.push(this.strokeStyle); }
+    }, {get: (target,key) => target[key] ?? (() => {})});
+    scene.window.JohokuPeople.draw(canvas,0,0,{kind:'hero',height:70,pose:'attack',dir:.35,
+      melee, swing, punchSide, martial});
+    assert.ok(moves.flat().every(Number.isFinite));
+    return {moves, drawing};
+  }
+  const styles = new Set();
+  for(const id of ['fists','wipe','ruler','broom','bag']) {
+    const contact = pose(id,.38);
+    assert.ok(!contact.drawing.includes('#ffefd0'), id + ' should have no chalk in its hand');
+    assert.notDeepEqual(contact.moves,pose(id,.9).moves, id + ' should retract after contact');
+    styles.add(JSON.stringify(contact.drawing));
+  }
+  assert.equal(styles.size,5,'each held weapon gets its own drawing');
+  assert.notDeepEqual(pose('fists',.38,-1).moves,pose('fists',.38,1).moves,'alternate fists');
+  assert.notDeepEqual(pose('fists',.38,1,'kendo'),pose('broom',.38,1,'kendo'),'a uniform cannot override the weapon');
+});
+
 test('the hero carries a nylon backpack with the school uniform and a long-handled bag with unofficial clothes', () => {
   assert.equal(bagStyle({kind:'hero'}), 'backpack');
   for (const outfit of ['standard', 'schoolKnit', 'crestShirt'])

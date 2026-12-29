@@ -4,7 +4,32 @@ require('../route.js');
 require('../school.js');
 require('../campus.js');
 require('../walk.js');
-const {JohokuCampus:C, JohokuSchool:S, JohokuWalk:W} = globalThis;
+require('../hallway.js');
+const {JohokuCampus:C, JohokuSchool:S, JohokuWalk:W, JohokuHall:H} = globalThis;
+
+test('each homeroom has one fixed duty surname, independent of the visitor and of story characters', () => {
+  const names=C.classrooms.map(r=>H.duty(r.label));
+  assert.equal(new Set(names).size,45);
+  for(const [i,r] of C.classrooms.entries()){
+    assert.match(names[i],/^\p{Script=Han}{2}$/u);
+    assert.notEqual(names[i],'小川');
+    assert.equal(H.duty(H.create(r.label).near.label),names[i]);
+    assert.equal(H.duty(H.study(r.label).label),names[i]);
+  }
+  assert.equal(H.duty('中3F組　選抜クラス'),H.duty('中3F組'));
+  assert.equal(H.duty('高2C組　黒板'),H.duty('高2C組'));
+  for(const label of ['別室','Ａ階段','ＰＣルーム','中1G組','卒業おめでとう',null])assert.equal(H.duty(label),'');
+});
+
+test('the higher-grade challenge warning excludes selected classes, peers, younger students and staircases', () => {
+  for(let year=1;year<=6;year++){
+    for(const r of C.classrooms){
+      const door=H.create(r.label).near;
+      assert.equal(H.senior(door,year),r.year>year&&r.tag!=='選抜クラス',r.label);
+    }
+    for(const door of [undefined,{label:'Ａ階段'},{link:'computer'}])assert.equal(H.senior(door,year),false);
+  }
+});
 
 test('gate discipline is applied once without placing a pupil into a story or map', () => {
   const p = S.fresh();

@@ -19,14 +19,18 @@
       <h1 id="gameTitle">城北学園</h1>
       <div class="subtitle">仁義なき六年間</div>
     </div>
+    <button type="button" class="titleTool" id="files" data-do="slots" aria-label="セーブ一覧" hidden>セーブ一覧</button>
+    <button type="button" class="titleTool" id="account" data-do="account" hidden>登録・ログイン</button>
     <nav class="start" aria-label="ゲーム開始">
-      <button type="button" id="start" data-do="start">入学する</button>
+      <div class="entries">
+        <button type="button" id="start" data-do="start" aria-label="続きから" hidden>続きから</button>
+        <button type="button" id="newGame" data-do="new">新規ゲーム</button>
+      </div>
       <div class="titleLinks">
-        <button type="button" data-do="new" hidden>はじめから</button>
         <button type="button" data-do="album">校内アルバム</button>
         <button type="button" data-do="help">遊び方</button>
       </div>
-      <small id="storageNote" hidden></small>
+      <small id="storageNote" role="status" hidden></small>
     </nav>
     <small class="fiction">非公式の創作ゲーム</small>
   </section>
@@ -70,6 +74,7 @@
   <img id="portraitArt" src="art/portrait.webp" alt="">
   <img id="bagsArt" src="art/bags.webp" alt="">
   <img id="facesArt" src="art/faces.webp" alt="">
+  <img id="motherArt" src="art/mother.webp" alt="">
   <img id="staffArt" src="art/staff.webp" alt="">
   <img id="staffRightArt" src="art/staff-right.webp" alt="">
   <img id="classroomArt" src="art/classroom.webp" alt="">
@@ -88,6 +93,7 @@
 </div>
 <script src="route.js"></script>
 <script src="school.js"></script>
+<script src="saves.js"></script>
 <script src="people.js"></script>
 <script src="landmarks.js"></script>
 <script src="title.js"></script>

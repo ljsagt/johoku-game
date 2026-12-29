@@ -193,10 +193,13 @@
       line('#f7f5daac', 1.5, 314, 122, 345, 94, 359, 122, 314, 122, 339, 112, 345, 94);
       line('#f7f5daac', 1.5, 339, 112, 359, 122);
       box(607, 51, 1, 76, '#fffee093');
-      writing('日', 645, 60, 13, 16);
-      writing('直', 645, 77, 13, 16);
-      writing('オ', 623, 92, 14, 16);
-      writing('カ', 623, 109, 14, 16);
+      const duty = globalThis.JohokuHall?.duty(label);
+      if (duty) {
+        writing('日', 645, 60, 13, 16);
+        writing('直', 645, 77, 13, 16);
+        writing(duty[0], 623, 84, 18, 19, '#fff7dc', true);
+        writing(duty[1], 623, 107, 18, 19, '#fff7dc', true);
+      }
     } else if (kind === 'pool') {
       for (const x of [313, 605]) {
         for (const y of [81, 90]) {

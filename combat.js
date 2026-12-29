@@ -9,6 +9,13 @@
   const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
   const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const board = {x: 480, y: 155}, door = {x: 808, y: 155};
+  const fists = {range: 96, power: 10, delay: .26};
+  const melee = Object.freeze({
+    wipe: Object.freeze({name:'黒板消し', hint:'周囲をまとめて攻撃', range:112, power:11, delay:.48}),
+    ruler: Object.freeze({name:'長定規', hint:'長い間合いで一人を突く', range:166, power:17, delay:.47}),
+    broom: Object.freeze({name:'掃除ほうき', hint:'前方半円をなぎ払う', range:148, power:17, delay:.56}),
+    bag: Object.freeze({name:'通学カバン', hint:'振りは遅いが一撃が重い', range:106, power:32, delay:.72})
+  });
 
   function closest(point, list) {
     let best, range = Infinity;
@@ -35,17 +42,20 @@
     actor.phase = (actor.phase + travel * .062) % tau;
   }
 
-  function create({kind, year, label, profile: p, practice = false, roomTag, drawChief, onToast = () => {}, onSound = () => {}}) {
+  function create({kind, year, label, profile: p, practice = false, seniorYear, roomTag, drawChief, onToast = () => {}, onSound = () => {}}) {
     const room = ['soccer','relay'].includes(kind) ? 'turf' : kind;
     const match = kind.endsWith('Match') ? kind.slice(0, -5) : '';
     const dressed = match && p.clothes?.includes(match + 'Gi');
     const classroom = kind === 'classroom', pool = kind === 'pool';
-    const leader = practice ? '巡回顧問' : {
+    const senior = classroom && !practice && roomTag !== '選抜クラス' &&
+      Number.isInteger(seniorYear) && seniorYear > year && seniorYear <= 6;
+    const gap = senior ? seniorYear - year : 0;
+    const leader = senior ? label + 'の先輩' : practice ? '巡回顧問' : {
       judoMatch:'柔道部の先輩', kendoMatch:'剣道部の先輩', shorinjiMatch:'少林寺拳法部の先輩',
       classroom: ({3: '代筆屋', 5: '校正委員長'})[year] || '仮入部主任',
       pool: '点検主任', dojo: '怒号の顧問', soccer: '十頁大将', relay: 'ゾノ', turf: '肉'
     }[kind];
-    const teacher = !match && !pool && kind !== 'relay' && (!classroom || practice || ![3,5].includes(year));
+    const teacher = !senior && !match && !pool && kind !== 'relay' && (!classroom || practice || ![3,5].includes(year));
     const coach = teacher && !practice ? (classroom ? 'recruit' : kind) : '';
     const player = person(480, 450, 'hero', 0);
     player.dir = -Math.PI / 2;
@@ -54,23 +64,42 @@
     const inspector = person(480, 317, 'teacher', 2);
     let status = 'playing', time = 0, destination, boss, alert = 0;
     let focus = null, cursor = null, pendingShot = false, chasing = false;
+    let emptyHold = false, swing = null, punchSide = 1;
     let cooldown = 0, invincible = 0, shielded = false, nextTip = 0;
     let armed = false, openUntil = 0, returnAt = 0, resetAt = 0;
     let covered = false, miscount = false;
     let objected = 0, nextObjection = 0;
     const club = p.club === match ? '' : p.club;
+    // Only the PE teacher responds to badness. Seniors respond to the grade gap.
+    const recovery = 1.72 - (teacher ? .003 * clamp(p.bad || 0, 0, 100) : .08 * gap);
     let combo = 0, diskRead = false;
     const entryAt = 6;
     const reserves = !practice && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
       ? [{at: 13.5, x: 85, y: 285, variant: 4}, {at: 18.5, x: 875, y: 415, variant: 5}] : [];
     const gear = id => p.equipped === id;
     const skill = i => p.ability?.[i] || 0;
-    const teacherPresent = () => status === 'playing' && teacher && !!boss;
-    const canObject = () => teacherPresent() && time + 1e-8 >= nextObjection;
-    const canLawyer = () => teacherPresent() &&
+    const teacherPresent = () => teacher && !!boss;
+    const canObject = () => status === 'playing' && teacherPresent() && time + 1e-8 >= nextObjection;
+    const canLawyer = () => status === 'playing' && teacherPresent() &&
       (kind !== 'turf' || (miscount && boss.resolve * 2 <= boss.max));
-    const weaponRange = () => (p.weapon === 3 ? 112 : p.weapon === 2 ? 440 : 360) * (gear('ruler') ? 1.4 : 1);
-    const cost = () => p.weapon === 3 ? 0 : p.weapon === 2 ? 3 : 1;
+    const has = id => !Array.isArray(p.weapons) || p.weapons.includes(id);
+    const hand = () => p.weapon === 0 ? fists : p.weapon === 3 ? melee[p.melee || 'wipe'] : null;
+    const weaponRange = () => (hand()?.range || (p.weapon === 2 ? 440 : 360)) * (gear('ruler') ? 1.4 : 1);
+    const cost = () => p.weapon === 1 ? 1 : p.weapon === 2 ? 3 : 0;
+    // Use the same proportion as the 62 x 90 body clearance below. A jab
+    // stays within arm's reach on both axes of the oblique view.
+    const strikingDistance = foe => p.weapon === 0 ?
+      Math.hypot((foe.x-player.x)*90/62, foe.y-player.y) : distance(player, foe);
+
+    function checkWeapon() {
+      if (pool || p.weapon === 0) return;
+      if (p.weapon === 1 && has('chalk')) return;
+      if (p.weapon === 2 && has('chalk') && has('sling')) return;
+      const id = p.melee || 'wipe';
+      if (p.weapon === 3 && Object.hasOwn(melee, id) && has(id)) return;
+      p.weapon = 0;
+    }
+    checkWeapon();
 
     function enemyAt(x, y) {
       const hits = enemies.filter(foe => foe.resolve > 0 && Math.abs(x - foe.x) <= 34 &&
@@ -88,6 +117,7 @@
     // Lock the actor, not the patch of floor the actor occupied on pointerdown.
     // A released tap is owed one shot. A held pointer can keep firing while moving.
     function select(input) {
+      if (!input.fire) emptyHold = false;
       const point = input.fire && input.aim;
       if (point && (!cursor || cursor.x !== point.x || cursor.y !== point.y)) {
         const hit = enemyAt(point.x, point.y);
@@ -116,8 +146,14 @@
       openingAssist();
     } else if (!pool) {
       const positions = [[255, 278], [693, 268], [121, 395], [837, 391]];
-      for (let i = 0; i < (kind === 'relay' || kind === 'turf' ? 4 : year > 1 ? 3 : 2); i++) {
-        opponent(...positions[i], 'enemy', i, 44 + 5 * year, 1.25 + i * .63);
+      const count = senior ? 2 + Math.floor((gap-1)/2) : kind === 'relay' || kind === 'turf' ? 4 : year > 1 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        opponent(...positions[i], 'enemy', i, 44 + 5 * year + 15 * gap, 1.25 + i * .63);
+      }
+      // Everyone is already in their own classroom. No six-second teacher entrance.
+      if (senior) {
+        boss = opponent(480, 211, 'enemy', 4, 270 + 32 * seniorYear + 78 * gap, 1);
+        openingAssist();
       }
     }
 
@@ -161,6 +197,7 @@
         const amount = item.type === 'chalk' ? Math.min(12 - p.chalk, item.amount) : item.amount;
         if (amount <= 0) continue;
         p[item.type] = (p[item.type] || 0) + amount;
+        if (item.type === 'chalk' && !has('chalk')) p.weapons.push('chalk');
         onSound('tap');
         loot.splice(i, 1);
         const label = item.type === 'chalk' ? 'チョーク×' + amount : item.title;
@@ -177,7 +214,7 @@
       foe.cast = foe.dash = null;
       burst(foe.x, foe.y, mint, '降参', 65);
       if (foe === boss) finish('won');
-      else if (foe.kind === 'enemy') drop(foe);
+      else if (!senior && foe.kind === 'enemy') drop(foe);
     }
 
     function hit(amount, shout = false) {
@@ -206,36 +243,52 @@
       if (p.hp === 0) finish('lost');
     }
 
-    function fire(aim) {
-      if (pool || time < cooldown) return false;
-      const eraser = p.weapon === 3, sling = p.weapon === 2;
+    function fire(aim, allowAir = false) {
+      if (pool) return false;
       if (p.chalk < cost()) {
-        pendingShot = false;
-        tip('チョーク不足！　黒板で補給か、黒板消しに持ち替えよう');
-        return false;
+        // A held ranged attack is not permission to run into the crowd.
+        // Close opponents can still be punched. Release to start a new pursuit.
+        p.weapon = 0;
+        emptyHold = true;
+        allowAir = false;
+        tip('チョーク不足！　素手に変更。黒板で補給できる');
       }
+      if (time < cooldown) return false;
+      const tool = hand(), sling = p.weapon === 2;
       const range = weaponRange();
       const active = enemies.filter(e => e.resolve > 0);
-      const nearby = active.filter(e => distance(e, player) <= range);
+      const nearby = active.filter(e => strikingDistance(e) <= range);
       if (focus && !nearby.includes(focus)) return false;
       const first = focus || closest(aim ? {x: aim.x, y: aim.y + 30} : player, nearby);
-      if (!eraser && !first) {
-        if (active.length) tip('射程外！　少し近づこう');
+      if (!first && !(tool && allowAir)) {
+        if (!tool && active.length) tip('射程外！　少し近づこう');
         return false;
       }
-      const damage = (eraser ? 11 + Math.floor(p.level / 2) : (sling ? 28 : 14) + p.level)
-        * (gear('stamp') ? 1.25 : 1) * (eraser ? 1 : 1 + .1 * skill(1));
+      const damage = (tool ? tool.power + Math.floor(p.level / 2) : (sling ? 28 : 14) + p.level)
+        * (gear('stamp') ? 1.25 : 1) * (tool ? 1 : 1 + .1 * skill(1));
       p.chalk -= cost();
       pendingShot = false;
-      onSound(eraser ? 'dust' : 'chalk');
-      cooldown = time + (eraser ? .48 : sling ? .64 : .4);
-      player.attack = time + .19;
+      cooldown = time + (tool ? tool.delay : sling ? .64 : .4);
       if (first) player.dir = angle(player, first);
-      if (eraser) {
-        burst(player.x, player.y, cream, '', range);
-        effects.push({type: 'sweep', x: player.x, y: player.y - 20, dir: player.dir, range, age: 0, life: .31});
-        for (const foe of nearby) if (foe.resolve) loseResolve(foe, damage);
+      if (tool) {
+        const id = tool === fists ? 'fists' : p.melee || 'wipe';
+        const life = Math.min(.4, tool.delay * .8);
+        if (tool === fists) punchSide *= -1;
+        swing = {id, dir:player.dir, start:time, side:punchSide, life};
+        player.attack = time + life;
+        onSound(first && (tool === fists || tool === melee.bag) ? 'hit' : 'dust');
+        if (tool === melee.wipe) burst(player.x, player.y, cream, '', range);
+        effects.push({type:'sweep', x:player.x, y:player.y-32, dir:player.dir, id, age:0, life,
+          range:first ? distance(player,first) : range * .6, side:punchSide});
+        for (const foe of nearby) {
+          const inFront = Math.cos(angle(player, foe) - player.dir) >= 0;
+          if (foe === first || tool === melee.wipe || (tool === melee.broom && inFront)) loseResolve(foe, damage);
+          if (status !== 'playing') break;
+        }
       } else {
+        swing = null;
+        player.attack = time + .19;
+        onSound('chalk');
         // One sling shot cannot bounce back and farm a single opponent.
         let from = player, to = first;
         const struck = new Set();
@@ -301,12 +354,14 @@
           burst(480, 155, mint, '補習撤回！', 125);
           finish('won');
         } else {
+          if(p.weapon===0&&p.chalk<3)onToast('補給完了。遠くを狙うなら'+(has('sling')?'チョークかパチンコ':'チョーク')+'に持ち替えよう。');
           p.chalk = 12;
+          if (!has('chalk')) p.weapons.push('chalk');
           onSound('tap');
           burst(480, 164, cream, '補給 12', 56);
         }
       } else if (item === door) {
-        if (armed || resetAt > time) return;
+        if (!has('wipe') || armed || resetAt > time) return;
         armed = true;
         onSound('stamp');
         returnAt = boss ? time + 1.9 : entryAt;
@@ -322,7 +377,7 @@
 
     function nearestUse() {
       if (pool && cards.length) return closest(player, cards);
-      if (classroom && !armed && time >= resetAt && distance(player, door) < distance(player, board)) return door;
+      if (classroom && has('wipe') && !armed && time >= resetAt && distance(player, door) < distance(player, board)) return door;
       return board;
     }
 
@@ -333,13 +388,18 @@
 
     function act(name) {
       if (status !== 'playing') return false;
+      if (senior && ['board','use','door'].includes(name)) return false;
       if (name === 'cancel') {
         clearAim();
+        emptyHold = false;
         destination = null;
         return true;
       }
       if (['fire','board','door','use'].includes(name)) clearAim();
-      if (name === 'fire') return fire(null);
+      if (name === 'fire') {
+        checkWeapon();
+        return fire(null, true);
+      }
       if (name === 'miss') {
         if (!canObject()) return false;
         nextObjection = time + 2.5;
@@ -379,7 +439,7 @@
         burst(player.x, player.y - 24, mint, '＋' + heal, 68);
         return true;
       }
-      if (name === 'door' && (!classroom || armed || resetAt > time)) return false;
+      if (name === 'door' && (!classroom || !has('wipe') || armed || resetAt > time)) return false;
       if (!['door','board','use'].includes(name)) return false;
       destination = name === 'use' ? nearestUse() : name === 'door' ? door : board;
       if (inReach(destination)) {
@@ -400,8 +460,10 @@
         move(player, {x: player.x + dx * 30, y: player.y + dy * 30}, speed * dt);
       } else if (destination || input.target) {
         move(player, destination || input.target, speed * dt);
-      } else if (chasing && p.chalk >= cost() && distance(player, focus) > weaponRange()) {
-        move(player, focus, speed * dt);
+      } else if (!pool && !emptyHold && p.chalk >= cost()) {
+        const auto = input.fire && !input.aim && hand();
+        const target = chasing ? focus : auto && closest(player, enemies.filter(e => e.resolve));
+        if (target && strikingDistance(target) > weaponRange()) move(player, target, speed * dt);
       }
       if (destination && inReach(destination)) {
         interact(destination);
@@ -454,6 +516,12 @@
           type='dash';text='踏み込み面';
         } else if (match === 'shorinji') {
           type='pair';text='連撃・一の手';radius=138;
+        } else if (senior) {
+          if (turn % 2) {
+            type = 'patrol'; text = 'そこ、俺の席！'; radius = 80 + 8 * gap;
+          } else {
+            text = '後輩、何の用だ？';
+          }
         } else if (practice) {
           type = 'patrol'; text = '立ち止まるな！'; radius = 80;
         } else if (kind === 'dojo') {
@@ -498,7 +566,7 @@
       const cast = foe.cast;
       const {type, dir, x, y, radius} = cast;
       foe.cast = null;
-      foe.wait = match ? .98 : foe === boss ? 1.72 : 2.96;
+      foe.wait = match ? .98 : foe === boss ? recovery : 2.96;
       foe.attack = time + .27;
       if (type === 'dash') {
         foe.dash = {...cast, until: time + .51};
@@ -513,7 +581,7 @@
               player.y=clamp(y-113*Math.sin(dir),161,544);
               burst(player.x,player.y,gold,'一本！',53);
             }
-          } else hit(type==='second'?16:13, type === 'shout');
+          } else hit(type==='second'?16:13 + 2 * gap, type === 'shout');
         }
         if (type==='pair' && status==='playing') {
           foe.cast={type:'second',text:'連撃・二の手',dir,radius:126,
@@ -524,7 +592,7 @@
         for (let i = 0; i < n; i++) {
           const a = dir + (type === 'pen' ? i * tau / n : (i - (n - 1) / 2) * (n === 10 ? .165 : .29));
           const speed = type === 'ball' ? 375 : type === 'baton' ? 450 : 235;
-          shots.push({type, x, y, damage: foe === boss ? 11 : 5, dir: a,
+          shots.push({type, x, y, damage: foe === boss ? 11 + 2 * gap : 5 + gap, dir: a,
             vx: speed * Math.cos(a), vy: speed * Math.sin(a)});
         }
       }
@@ -586,6 +654,7 @@
         effects[i].age += dt;
         if (effects[i].age >= effects[i].life) effects.splice(i, 1);
       }
+      checkWeapon();
       select(input);
       walk(dt, input);
       if (status !== 'playing') return;
@@ -638,7 +707,7 @@
       const pulse = Math.sin(time * 5);
       const left = Math.ceil(entryAt - time);
       ctx.save();
-      globalThis.JohokuRooms.draw(ctx, room, {time, year, label, armed, open: time < openUntil});
+      globalThis.JohokuRooms.draw(ctx, room, {time, year: senior ? seniorYear : year, label, armed, open: time < openUntil});
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'center';
       ctx.lineJoin = ctx.lineCap = 'round';
@@ -940,8 +1009,11 @@
         ctx.scale(depth,depth);
         ctx.translate(-x,-y);
         if (hero && invincible > time && Math.sin(time * 30) > .3) ctx.globalAlpha = .62;
+        const striking = hero && swing && actor.attack > time;
         globalThis.JohokuPeople.draw(ctx, x, y, {
-          kind: actor.kind, height, dir: actor.dir, moving: actor.moving, phase: actor.phase,
+          kind: actor.kind, height, dir: striking ? swing.dir : actor.dir, moving: actor.moving, phase: actor.phase,
+          melee: striking ? swing.id : hero && !pool && hand() ? (p.weapon === 0 ? 'fists' : p.melee || 'wipe') : '',
+          swing: striking ? (time-swing.start)/swing.life : 0, punchSide: striking ? swing.side : 1,
           variant: actor.variant, bald: hero && p.bald, outfit:hero?p.outfit:undefined, t: time,
           martial:hero&&!dressed?'':match, hasBag:!match,
           honors:actor.kind==='enemy' && roomTag==='選抜クラス',
@@ -1012,26 +1084,55 @@
 
       function effect(fx) {
         const {x, y, color} = fx, t = fx.age / fx.life;
-        if (fx.type === 'drop' || fx.type === 'sweep') {
+        if (fx.type === 'sweep') {
+          // The implement itself is attached to the wrist in people.js.
+          // This short afterimage ends at the point of contact.
           ctx.save();
-          ctx.translate(x,y);
-          if (fx.type === 'drop') {
-            ctx.translate(0, 115 * t * t);
-            ctx.rotate(t * 4);
-          } else {
-            ctx.rotate(fx.dir + 3.4 * (t - .5));
-            const r=fx.range*.68;
-            for (let i=0;i<16;i++) {
-              const a=i*.087;
+          ctx.translate(x, y);
+          ctx.rotate(fx.dir);
+          const reach = Math.max(27, fx.range), fade = Math.sin((1-t)*2.35);
+          ctx.globalAlpha = fade;
+          if (fx.id === 'fists') {
+            // Short, alternating knuckle arcs stay next to the sleeve.
+            const d = Math.sin(t*Math.PI);
+            ctx.translate(15+14*d,fx.side*5);
+            ctx.rotate(fx.side*(t-.5)*1.7);
+            for (const r of [8,13]) {
               ctx.beginPath();
-              ctx.arc(0,0,r+5*Math.sin(i*4.2),-a-.14,-a);
-              ctx.lineWidth=10-i*.55;
-              ctx.strokeStyle='rgba(255,237,192,'+(.82-i*.048)+')';
+              ctx.arc(0,0,r,-.9,.88);
+              ctx.lineWidth=r===8 ? 3.2 : 1.2;
+              ctx.strokeStyle=r===8 ? '#ffc57399' : cream;
               ctx.stroke();
-              oval(r*Math.cos(a),-r*Math.sin(a)-i*.5,1.5,1,null,cream);
             }
-            ctx.translate(r,0);
+          } else if (fx.id === 'ruler') {
+            const r = reach * (.78 + .22 * Math.sin(t*Math.PI));
+            const start = Math.min(r, 18+t*r);
+            line(start,0,r,0,'#ffc57351',8*fade);
+            line(start,0,r,0,cream,1.9*fade);
+            for (const side of [-1,1]) line(start,side*7,r*.92,side*3,'#ffdba595',1.5*fade);
+          } else {
+            const arc = fx.id === 'broom' ? Math.PI : fx.id === 'bag' ? 1.95 : 3.4;
+            const r = reach * (.77 + .17 * Math.sin(t*Math.PI));
+            ctx.rotate(arc * (Math.sqrt(t) - .37));
+            for (let i=0;i<14;i++) {
+              const a=i*arc*.035;
+              ctx.beginPath();
+              ctx.arc(0,0,r,-a-.04*arc,-a);
+              ctx.lineWidth=(14-i)*.7;
+              ctx.strokeStyle='rgba(255,212,137,'+(.55-i*.038)+')';
+              ctx.stroke();
+              ctx.lineWidth=1.3;
+              ctx.strokeStyle=cream;
+              ctx.stroke();
+              const spark = r + Math.sin(i*4.2)*12*t;
+              oval(spark*Math.cos(a),-spark*Math.sin(a),1.3,.85,null,gold);
+            }
           }
+          ctx.restore();
+        } else if (fx.type === 'drop') {
+          ctx.save();
+          ctx.translate(x, y + 115 * t * t);
+          ctx.rotate(t * 4);
           box(-22,-10,44,20,ink);
           box(-20,-8,40,7,glaze(-8,8,'#ffda89','#a76a2f'));
           box(-20,0,40,8,glaze(0,8,'#439786','#123e45'));
@@ -1110,8 +1211,8 @@
 
       const clear = x => x-cameraX >= 100 && cameraX+width-x >= 100 &&
         !visible.some(a => Math.abs(a.x - x) < 97 && a.y < 255);
-      if (clear(480)) tag(pool ? (cards.length ? '掲示板' : '補習を消す') : 'チョーク補給',480,155,mint);
-      if (classroom && clear(808)) tag(armed ? '仕掛け済み' : resetAt > time ?
+      if (!senior && clear(480)) tag(pool ? (cards.length ? '掲示板' : '補習を消す') : 'チョーク補給',480,155,mint);
+      if (!senior && classroom && has('wipe') && clear(808)) tag(armed ? '仕掛け済み' : resetAt > time ?
         '扉　あと' + Math.ceil(resetAt - time) + '秒' : '黒板消しをセット',808,155,armed ? mint : gold);
       visible.sort((a,b) => a.y - b.y).forEach(character);
       for (const shot of shots) projectile(shot);
@@ -1192,18 +1293,22 @@
     return {
       act, step, draw, player, isEnemy,
       get status() { return status; },
+      get isSenior() { return senior; },
       get isTeacher() { return teacher; },
+      get teacherPresent() { return teacherPresent(); },
       get canObject() { return canObject(); },
       get objected() { return objected; },
       get exposed() { return objected === 3; },
       get canLawyer() { return canLawyer(); },
       get objective() {
         if (pool) return cards.length ? '永久補習の札　' + (3 - cards.length) + ' / 3' : '掲示板で補習を消せ';
+        if (senior) return leader + 'を退けろ';
         if (objected === 3) return '号令大暴走　命令撤回';
         if (objected && status === 'playing') return leader + '　矛盾 ' + objected + ' / 3';
         return leader + (boss ? 'の威勢を削れ' : 'の登場まで ' + Math.ceil(entryAt - time) + '秒');
       },
       get hint() {
+        if (senior) return '赤い予告から離れよう';
         const item = nearestUse();
         if (item === door) return '扉に黒板消し';
         if (pool) return item === board ? '掲示板へ戻る' : '札を回収';
@@ -1212,5 +1317,5 @@
     };
   }
 
-  globalThis.JohokuCombat = { create };
+  globalThis.JohokuCombat = { create, melee };
 })();

@@ -3,6 +3,20 @@
   'use strict';
   const {classrooms} = JohokuCampus;
   const room = label => classrooms.find(r=>r.label===label);
+  // Each row follows the classroom letters, independent of the floor plan's drawing order.
+  const surnames=[
+    ['佐藤','鈴木','田中','斎藤','松田','中村'],
+    ['山口','高橋','伊藤','渡辺','小林','野村'],
+    ['山本','森田','加藤','山田','青木','近藤'],
+    ['吉田','山崎','遠藤','橋本','前田','福田','石川','木村','坂本'],
+    ['西田','松本','池田','今井','菊地','中島','清水','原田','西村'],
+    ['竹内','内田','石井','小野','金子','藤田','村上','井口','和田']
+  ];
+  function duty(label){
+    const group=typeof label==='string'&&room(label.split('　')[0]);
+    return group?surnames[group.year-1][group.n-1]:'';
+  }
+  const senior=(door,year)=>door?.year>year&&door.tag!=='選抜クラス';
   const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
   const stride = 332;
   const wingName = wing => wing==='junior'?'中学棟':'高校棟';
@@ -161,5 +175,5 @@
     }
     return {label,actor,desks,go,step,stop};
   }
-  globalThis.JohokuHall={create,study,room,wingName,stride,landing};
+  globalThis.JohokuHall={create,study,room,duty,senior,wingName,stride,landing};
 })();

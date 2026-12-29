@@ -36,14 +36,15 @@
   const outlines=new Map();
   function draw(g,x,y,{
     kind='student', height=48, dir=Math.PI/2, phase=0, moving=false,
-    variant=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null
+    variant=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
+    melee='', swing=0, punchSide=1
   }={}) {
     const hero=kind==='hero', student=kind==='student', teacher=kind==='teacher';
     const enemy=kind==='enemy', rival=kind==='rival', visitor=kind==='visitor';
     const passer=kind==='passer', clerk=kind==='clerk', style=variant%6;
     const boy=hero||student||enemy;
     // Keep each classmate recognizable when the camera turns or a fight starts.
-    // The first pair are Oka and Yosuke. More of the selected class wear glasses.
+    // The first pair are Ogawa and Yosuke. More of the selected class wear glasses.
     const glasses=hero||(student||enemy)&&(style===1||style===2||style===4||(honors&&style!==5))||
       (passer&&!(style%2));
     const round=(student||enemy)&&style===1;
@@ -54,7 +55,8 @@
     const graduate=pose==='graduate',whistle=pose==='whistle';
     const linked=graduate&&friend?Math.sign(friend.x-x):0;
     const guard=!training&&!attack&&!bow&&(pose==='guard'||enemy||rival);
-    const carrying=bagStyle({kind,variant,outfit,honors,hasBag,martial});
+    const armed=hero&&!!melee, shinaiHeld=kendo&&!armed;
+    const carrying=armed&&melee==='bag'?'':bagStyle({kind,variant,outfit,honors,hasBag,martial});
     const heldBag=carrying==='satchel',pack=carrying==='backpack';
     const schoolKnit=hero&&outfit==='schoolKnit', crestShirt=hero&&outfit==='crestShirt';
     const sweater=hero&&outfit==='knit', shirt=hero&&outfit==='shirt';
@@ -71,11 +73,15 @@
     const turn=bust?Math.PI*.4:dir;
     const fx=Math.cos(turn), fz=Math.sin(turn), side=Math.abs(fx), back=fz<-.28;
     const near=fx>=0?-1:1;
+    const leadHand=heldBag?-1:melee==='fists'?punchSide:near;
+    // Start quickly, then let the shoulder and wrist return to guard.
+    const thrust=armed&&attack ? Math.sin(Math.PI*Math.pow(swing,.72)) : 0;
+    const sweep=armed&&attack ? Math.sin(Math.PI*swing*2) : 0;
     const beat=moving?Math.sin(phase):0, pass=moving?Math.cos(phase):0;
     const breath=Math.sin(t*2.7+style)*.38;
     const gait=moving?1-2.4*pass*pass:breath;
-    const drop=attack?5:training||guard?3+gait:gait;
-    const reach=attack?6:training||guard?3.7:moving?2:0;
+    const drop=armed?3+3*thrust+gait:attack?5:training||guard?3+gait:gait;
+    const reach=armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0;
     const sway=beat*1.1*fz+(guard ? .84 : 0)*breath;
     const width=rugby?19.3:recruit?15.6:teacher?16.4:rival||training?14:visitor?11.7:
       student||enemy?[13.65,12.6,12.1,13.2,13.75,12.3][style]:12.9;
@@ -513,9 +519,53 @@
       g.restore();
     }
 
-    function hand(x,y,held=false){
+    // The same grip point drives the whole tool, including its follow-through.
+    // Painted wood, felt and woven straw catch light along different edges.
+    function implement(){
+      g.save();
+      if(melee==='bag'){
+        g.rotate(-1.58*fx*thrust+.48*fz*sweep);
+        satchel();
+      }else if(melee==='wipe'){
+        g.rotate(-.19*fx+1.12*sweep);
+        g.fillStyle=grad(0,-7,0,0,'#ffd98a','#ac6230');
+        g.fillRect(-3,-7,21,6);
+        shape(grad(0,-1,0,6,'#5eae95','#295762','#0e2c3b'),
+          'M-4-1 L19-1 L18 6 L-3 6Z',ink);
+        line('#eeddb9',1,-3,-6,16,-6);
+        line('#142131',3.7,8,-7,8,4);
+      }else{
+        const broom=melee==='broom';
+        const axis=turn+(broom ? -1.2*sweep : 0);
+        const dx=Math.cos(axis)-.58*fz*(1-thrust);
+        const dy=.52*Math.sin(axis)+(broom ? .52 : -.52)*(1-thrust);
+        g.rotate(Math.atan2(dy,dx));
+        g.scale(.7+.3*Math.abs(dx),1);
+        if(broom){
+          line(ink,5,-18,0,54,0);
+          line('#b27a42',3.3,-18,0,54,0);
+          line('#ffe5a1',1,-18,-.9,54,-.9);
+          shape(grad(50,-5,78,8,'#644127','#daa153','#ffdf8e','#986439'),
+            'M48-4 L59-8 L79-13 L81 11 L59 7 L48 4Z',ink);
+          for(let i=-4;i<=4;i++)line(i%2?'#efc478':'#a87443',1.1,57,i*1.47,80-i%3,i*2.83);
+          line('#85271d',4.6,54,-6,54,6);
+          line('#ef864b',1.3,55,-6,55,6);
+          line('#613d22',2,63,-9,63,8);
+        }else{
+          shape(grad(0,-4,0,4,'#fff2b3','#e9b761','#a4612b'),
+            'M-7-4 H64 V4 H-7Z',ink,1.2);
+          line('#ffedba',1.1,-6,3,63,3);
+          for(let i=1;i<=15;i++)line(i%5?'#634024':'#a12717',i%5?.75:1.5,i*4,-3.6,i*4,i%5?-1.2:1.4);
+        }
+      }
+      g.restore();
+    }
+
+    function hand(x,y,held=false,grip=false){
       g.save();g.translate(x,y);
       if(held)satchel();
+      if(grip&&melee!=='fists')implement();
+      if(armed&&melee==='fists'&&!held)g.scale(1.27,1.27);
       if(kendo) {
         oval(navy[0],0,0,4.9,4.4);
         oval(navy[1],-.6,-.75,4.1,3.65);
@@ -525,7 +575,7 @@
           'M-3.1-3 L1.6-3 L3-1 L3.4 2 L2 4 L-2 3.6 L-3.4 .2Z',skin[0]);
         line(skin[1],.73,1,-1,1.6,1.2,.5,1.7);
         line(skin[0],.53,-2,2.1,.6,2.45);
-        if(hero&&(attack||guard)&&!held&&!training)line('#ffefd0',2.1,-.4,0,fx*4.7-1,fz*2.3-2.8);
+        if(hero&&!armed&&(attack||guard)&&!held&&!training)line('#ffefd0',2.1,-.4,0,fx*4.7-1,fz*2.3-2.8);
       }
       g.restore();
     }
@@ -677,7 +727,7 @@
     }
 
     // The shinai fixes both hand positions, even while the feet turn.
-    const handle=kendo?joint(-2,15,attack?82:68):null;
+    const handle=shinaiHeld?joint(-2,15,attack?82:68):null;
     // Offset the guard across the body. Seen from behind, the blade should
     // pass beside the head, underneath the overhead health bar.
     const bladeX=(attack ? .95 : .78)*fx+.5*fz;
@@ -709,6 +759,7 @@
 
     function arm(s){
       const held=s===1&&heldBag;
+      const grip=armed&&s===leadHand;
       const extended=attack&&(training?s===-1:s===(heldBag?-1:near));
       const jointS=joint(s*shoulder,reach+s*beat*1.7,88.75-drop);
       jointS[0]+=sway;
@@ -721,6 +772,15 @@
         elbow=[(jointS[0]+wrist[0])*.5,(jointS[1]+wrist[1])*.5-3];
       }else if(whistle&&s===1){
         wrist=[11,-87+drop];elbow=[21,-67];
+      }else if(grip){
+        const low=melee==='bag', wide=low||melee==='broom'||melee==='wipe';
+        const cross=wide ? 13*sweep : 0;
+        const forward=low?7:18, high=low?51:back?75:81;
+        wrist=joint(s*(low?21:11)+cross,forward+(44-forward)*thrust,high+(88-high)*thrust+beat);
+        elbow=joint(s*(width+4)+cross*.52,5+20*thrust,67+17*thrust+beat);
+      }else if(armed&&!held){
+        wrist=joint(s*12,16-6*thrust,79+beat);
+        elbow=joint(s*(width+3),4-7*thrust,67-beat);
       }else if(training){
         const lift=shorinji?88:78;
         wrist=kendo?[handle[0]+(s<0?14*bladeX:0),handle[1]+(s<0?14*bladeY:0)]:
@@ -756,7 +816,7 @@
       }
       if(s===linked)line(skin[1],4.2,...cuff,wx,wy);
       else if(s===-linked)diploma(wx,wy,s);
-      if(!kendo)hand(wx,wy,held);
+      if(!shinaiHeld)hand(wx,wy,held,grip);
       if(s===linked){
         for(let i=-1;i<=1;i++)line(skin[2],1.4,wx+i*1.86,wy+1,wx+i*1.86-s*.52,wy+4.6-i*i*.6);
       }else if(whistle&&s===1){
@@ -825,7 +885,7 @@
     if(!farHandle&&(!forward||back))hands.push(arm(-near));
     if((back&&training)||hideFist){
       hands.push(arm(near));
-      if(kendo){shinai();for(const h of hands)hand(...h);}
+      if(shinaiHeld){shinai();for(const h of hands)hand(...h);}
     }
     g.save();
     g.translate(sway,drop);
@@ -839,7 +899,7 @@
     g.restore();
     if(!farHandle&&forward&&!back)hands.push(arm(-near));
     if(!hideFist&&(!back||!training))hands.push(arm(near));
-    if(kendo&&!back){shinai();for(const h of hands)hand(...h);}
+    if(shinaiHeld&&!back){shinai();for(const h of hands)hand(...h);}
 
     const stoop=student&&(style===1||style===2||style===5)?1.17:0;
     g.translate(sway+fx*(reach+1.25+stoop),-108+drop+.38*fz+stoop);

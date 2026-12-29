@@ -16,6 +16,11 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 
 | 確認対象 | コマンド |
 | --- | --- |
+| 登録、別ブラウザでの再開、新規の別枠、旧記録の取り込みと競合 | `python3 -B tests/accounts.py webkit chrome firefox` |
+| 入学初日の名簿、説明、初戦開始と引き返し | `python3 -B tests/introduction.py webkit chrome firefox` |
+| 上級生に絡まれる条件、選抜、勝利と再訪 | `python3 -B tests/seniors.py webkit chrome firefox` |
+| 素手、武器の持ち替え、没収と再調達 | `python3 -B tests/melee.py webkit` |
+| ワル度、食堂の見本、停学と保護者呼び出し | `python3 -B tests/mischief.py webkit` |
 | 上板橋、校門、校内、廊下と教室の人物の縮尺 | `python3 -B tests/street-scale.py webkit chrome firefox` |
 | 自由探索、教室に入る判定、向きの切り替えと戦闘 | `python3 -B tests/explore.py webkit chrome firefox` |
 | 階段、ＰＣ室、案内中断、敗北とカバンの回収 | `python3 -B tests/stairs.py webkit chrome firefox` |
@@ -29,4 +34,6 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 
 既定は WebKit。Chrome と Playwright 用 Firefox があれば `python3 -B tests/pause-menu.py webkit chrome firefox` で３種類を比較できる。画面外のボタンは自動スクロールで不具合が隠れるので、タップ前に画面上の中心を押せるか確認する。
 
-通しプレイは１回につき１種類のブラウザで実行する。ほかの２種類は末尾の `webkit` を `chrome` または `firefox` に変更する。通学路の偶発イベントの抽選を固定し、校門を通過しても操作が止まらないこと、対象の教室だけで授業が進むことを確認する。卒業を確認する場合は最後の証書と保存結果まで待つ。エラーが出たらブラウザ、画面サイズ、再現操作を記録し、同じ条件で再検証する。実施したテストと未確認の環境を分けて伝える。
+`accounts.py` は OpenSSL で一時証明書を作り、ローカルの HTTPS とメモリ内の保存先を使う。公開サイトの利用者の記録には触れない。
+
+通しプレイと `melee.py`、`mischief.py` は１回につき１種類のブラウザで実行する。ほかの２種類は末尾の `webkit` を `chrome` または `firefox` に変更する。通学路の偶発イベントの抽選を固定し、校門を通過しても操作が止まらないこと、対象の教室だけで授業が進むことを確認する。卒業を確認する場合は最後の証書と保存結果まで待つ。エラーが出たらブラウザ、画面サイズ、再現操作を記録し、同じ条件で再検証する。実施したテストと未確認の環境を分けて伝える。

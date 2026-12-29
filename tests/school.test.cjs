@@ -1,8 +1,229 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-require('../route.js');
+// The server imports school.js on its own, without index.html or any browser globals.
 require('../school.js');
 const S = globalThis.JohokuSchool, R = globalThis.JohokuRoute;
+
+test('the first classroom sets up the unwanted rugby signup before the player agrees to fight', () => {
+  const opening=S.nextStage(S.fresh());
+  assert.equal(opening.room,'中1A組');
+  assert.equal(opening.name,'見学者名簿を取り返す');
+  for(const term of ['小川','ラグビー部','見学','名前','体育教師','仮入部主任','全員入部'])assert.ok(opening.line.includes(term),term);
+  assert.doesNotMatch(JSON.stringify([S.stages,S.snacks]),/オカ/);
+});
+
+test('legacy saves with just a classroom label still reopen at that doorway', () => {
+  const p={...S.fresh(),place:'corridor',hall:{label:'高3I組'}};
+  assert.deepEqual(S.restore(p).hall,{label:'高3I組'});
+  assert.deepEqual(S.restore({...p,hall:{label:'中一・五組'}}).hall,{label:'中1E組'});
+  for(const hall of [{label:'高3I組',x:12},{label:'高3I組',x:null,y:null},{label:'<b>'}]){
+    assert.equal(S.restore({...p,hall}).hall,undefined);
+  }
+});
+
+test('new pupils start unarmed and old saves keep their selected weapon without using an equipment slot', () => {
+  const p=S.fresh();
+  assert.equal(p.weapon,0);
+  assert.equal(p.melee,'wipe');
+  assert.deepEqual(p.weapons,['chalk','sling','wipe','ruler','broom','bag']);
+  for(const weapon of [1,2,3]){
+    const old={...p,weapon};
+    delete old.weapons;delete old.melee;
+    assert.deepEqual(S.restore(old),{...p,weapon});
+  }
+  for(const melee of ['wipe','ruler','broom','bag']){
+    const q=S.restore({...p,weapon:3,melee});
+    S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+    assert.equal(q.year,2);
+    assert.equal(q.equipped,'shield');
+    assert.equal(q.weapon,3);
+    assert.equal(q.melee,melee);
+    assert.deepEqual(S.restore(JSON.parse(JSON.stringify(q))),q);
+  }
+});
+
+test('only a PE defeat confiscates weapons, and recovering the school bag or advancing a year cannot restore them', () => {
+  const p={...S.fresh(),weapon:3,melee:'bag',owned:['ruler','disk'],equipped:'ruler',clothes:['kendoGi']};
+  S.lose(p,'classroom','中1F組',true);
+  const q=S.restore(JSON.parse(JSON.stringify(p)));
+  assert.deepEqual(q.bag,{kind:'classroom',label:'中1F組',food:3,confiscated:true});
+  assert.deepEqual(q.weapons,[]);
+  assert.deepEqual(q.owned,['ruler','disk']);
+  assert.deepEqual(q.clothes,['kendoGi']);
+  assert.equal(q.equipped,'ruler');
+  assert.equal(q.weapon,0);
+  assert.equal(q.melee,'wipe');
+  assert.equal(q.chalk,0);
+  S.recover(q);
+  assert.equal(q.bento,3);
+  S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+  assert.equal(q.year,2);
+  assert.deepEqual(q.weapons,[]);
+  assert.equal(q.chalk,0);
+  assert.equal(S.arm(q,'ruler'),true);
+  assert.equal(q.melee,'ruler');
+  assert.equal(q.weapon,0,'picking something up does not force a switch');
+  q.weapon=3;
+  S.lose(q,'pool','',false);
+  assert.ok(!q.bag.confiscated);
+  assert.deepEqual(q.weapons,['ruler']);
+  assert.equal(q.chalk,0);
+  assert.equal(S.arm(q,'constructor'),false);
+  assert.equal(S.arm(q,'chalk'),true);
+  assert.equal(q.chalk,12);
+  q.chalk=1;
+  S.arm(q,'chalk');
+  assert.equal(q.weapon,3);
+  assert.equal(q.chalk,12);
+  assert.deepEqual(q.weapons,['ruler','chalk']);
+  assert.deepEqual(S.restore(q),q);
+});
+
+test('cloud profiles preserve side quests, aliases, daily flags and positions across repeated restores', () => {
+  const p={...S.fresh(),name:'𠮷田 太郎',year:5,stage:1,place:'corridor',day:13,trip:8,shopStop:8,
+    m:R.shopTurn,side:-1.75,direction:-1,threat:331,phone:'held',firstAid:true,lawUsed:true,
+    scolded:4,baldDays:2,bald:true,shaves:2,won:8,encounters:2,festival:'stars',psyWins:3,
+    treats:6,snackYear:4,arcadeWin:true,arcadeBest:820,owned:['box','disk'],equipped:'disk',
+    practiced:['中3F組','高3I組'],clothes:['schoolKnit','judoGi'],outfit:'schoolKnit',
+    evidence:['poster','witness','pages'],sparred:['judo'],ability:[2,1,3],level:7,
+    hall:{label:'高2G組',x:2355.5,y:81.4},outside:{x:304.8,y:539}};
+  for(const [club,ally] of [['track','バスケ部'],['soccer','バドミントン部'],['rugby','アメフト部'],['judo','柔道部']]){
+    const saved={...p,club,ally};
+    assert.deepEqual(S.restore(S.restore(JSON.parse(JSON.stringify(saved)))),saved);
+  }
+  assert.equal(S.restore({...p,ally:'剣道部',club:'track'}).club,'kendo');
+  assert.equal(S.restore({...p,hall:{...p.hall,label:'高二・七組'}}).hall.label,'高2G組');
+});
+
+test('saved markup, unknown IDs and nested objects cannot reach inventory, ally or lost-bag HTML', () => {
+  const bad='<img>',obj={toString:null};
+  const p=S.restore({...S.fresh(),name:bad,ally:bad,club:'constructor',outfit:obj,phone:bad,
+    owned:[bad,'constructor','disk','disk',obj],equipped:bad,evidence:['pages',bad],
+    ability:[2,bad,obj,5],bento:bad,points:bad,festival:obj,day:obj,extra:bad,
+    weapons:[obj,'ruler',bad],weapon:2,melee:bad,practiced:['中1G組','高3I組',obj,bad],
+    clothes:[obj,'judoGi',bad],sparred:[obj,'kendo',bad],outside:{x:9,y:22,html:bad},
+    hall:{label:bad,x:42,y:95},bag:{food:1,kind:'dojo',label:bad,html:bad}});
+  assert.ok(p);
+  assert.equal(p.name,'');
+  assert.equal(p.ally,'');
+  assert.equal(p.club,'');
+  assert.equal(p.outfit,'standard');
+  assert.deepEqual(p.ability,[2,0,0]);
+  assert.deepEqual(p.owned,['disk']);
+  assert.equal(p.equipped,'');
+  assert.deepEqual(p.evidence,['pages']);
+  assert.deepEqual(p.weapons,['ruler']);
+  assert.equal(p.weapon,0);
+  assert.equal(p.chalk,0);
+  assert.equal(p.melee,'wipe');
+  assert.deepEqual(p.clothes,['judoGi']);
+  assert.deepEqual(p.sparred,['kendo']);
+  assert.deepEqual(p.practiced,['高3I組']);
+  assert.deepEqual(p.bag,{food:1,kind:'dojo',label:''});
+  assert.deepEqual(p.outside,{x:9,y:22});
+  assert.equal(p.hall,undefined);
+  assert.equal(p.extra,undefined);
+  assert.ok(!JSON.stringify(p).includes(bad));
+  assert.deepEqual(S.restore(p),p);
+});
+
+test('a malformed nurse save cannot start a broken retrieval and invalid positions are discarded', () => {
+  const p=S.fresh();
+  for(const bag of [null,[],true,{kind:'constructor',food:1},{kind:'turf',food:'1'}]){
+    assert.equal(S.restore({...p,place:'nurse',bag}),null);
+  }
+  const q=S.restore({...p,m:1e99,side:-1e99,threat:1e99,hall:{label:'高2A組',x:2,y:'3'},outside:{x:Infinity,y:31}});
+  assert.equal(q.m,R.length);
+  assert.equal(q.side,-4);
+  assert.equal(q.threat,null);
+  assert.equal(q.hall,undefined);
+  assert.equal(q.outside,undefined);
+});
+
+test('old saves start with no disciplinary record and only a deliberate action increases ワル度', () => {
+  const old=S.fresh();
+  for(const key of ['bad','suspensions','summons','motherDue','styleYear','sampleYear','summonYear'])delete old[key];
+  const p=S.restore(old);
+  assert.equal(p.bad,0);
+  assert.equal(p.suspensions,0);
+  assert.equal(p.summons,0);
+  assert.equal(p.motherDue,false);
+  assert.equal(S.mischief(p,'style').used,false);
+  assert.equal(S.mischief(p,'constructor').used,false);
+  S.prepare(p,'shirt');
+  assert.equal(p.bad,0);
+  assert.equal(S.mischief(p,'style').gain,8);
+  S.prepare(p,'knit');
+  assert.equal(S.mischief(p,'style').used,false);
+  assert.equal(S.mischief(p,'arcade').gain,5);
+  assert.equal(S.mischief(p,'date').gain,12);
+  assert.equal(p.bad,25);
+  const q=S.restore(p);
+  assert.equal(S.mischief(q,'style').used,false);
+  assert.equal(S.inspect(q,()=>0).caught,true);
+  assert.equal(q.scolded,1);
+  assert.equal(q.bad,25,'the gate check does not count the outfit a second time');
+});
+
+test('a food sample can be taken once per grade, even at full HP, and stricter discipline costs days only', () => {
+  const p=S.fresh();
+  const first=S.mischief(p,'sample',()=>.5);
+  assert.deepEqual(first,{used:true,gain:20,healed:0,caught:false,summoned:false});
+  assert.equal(p.bento,4);
+  const q=S.restore(p);
+  assert.equal(S.mischief(q,'sample').used,false);
+  assert.deepEqual(q,p);
+  S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+  q.hp=50;q.bad=60;q.bald=true;q.baldDays=3;
+  const day=q.day;
+  const second=S.mischief(q,'sample',()=>.5);
+  assert.equal(second.caught,true);
+  assert.equal(second.healed,30);
+  assert.equal(q.bento,5);
+  assert.equal(q.hp,80);
+  assert.equal(q.bad,80);
+  assert.equal(q.suspensions,1);
+  assert.equal(q.day,day+3);
+  assert.equal(q.bald,false);
+  assert.equal(q.year,2);
+  assert.equal(S.nextStage(q).kind,'pool');
+  assert.deepEqual(S.restore(q),q);
+});
+
+test('a pending parent visit survives saving and can be resolved once without skipping the current event', () => {
+  const p=S.fresh();
+  for(let i=0;i<20;i++)S.mischief(p,'arcade',()=>.999);
+  assert.equal(p.bad,100);
+  assert.equal(p.summons,1);
+  assert.equal(p.motherDue,true);
+  const q=S.restore(p);
+  assert.equal(S.meetMother(q),true);
+  assert.equal(S.meetMother(q),false);
+  assert.equal(q.day,2);
+  assert.equal(q.motherDue,false);
+  assert.equal(S.nextStage(q).kind,'classroom');
+  assert.equal(S.mischief(q,'arcade',()=>0).summoned,false);
+  S.win(q,'classroom');S.homeward(q);S.nextYear(q);
+  assert.equal(S.mischief(q,'arcade',()=>.999).summoned,true);
+  assert.equal(q.bad,100);
+  assert.equal(q.summons,2);
+  assert.equal(S.restore({...p,bad:500}).bad,100);
+});
+
+test('the gate uses the displayed risk and visible phones are always confiscated', () => {
+  for(const [bad,shirt,knit] of [[0,.15,.27],[100,.70,.90]]){
+    const p={...S.fresh(),bad};
+    assert.equal(S.risk(p,'shirt'),shirt);
+    assert.equal(S.risk(p,'knit'),knit);
+    for(const id of ['standard','schoolKnit','crestShirt'])assert.equal(S.risk(p,id),0);
+    S.prepare(p,'knit');
+    p.phone='visible';
+    const report=S.inspect(p,()=>.5);
+    assert.equal(report.caught,bad===100);
+    assert.equal(p.phone,'held');
+    assert.equal(p.scolded,1);
+  }
+});
 
 test('the six screen puzzle changes only neighbours, never connects the right edge to the next row', () => {
   assert.equal(S.flipScreens(0,0),0b001011);

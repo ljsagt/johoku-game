@@ -33,6 +33,7 @@ with sync_playwright() as playwright:
                 if (image.id === 'staffArt' || image.id === 'staffRightArt') {
                     const col = image.id === 'staffRightArt' ? 1 : 0;
                     cast.staff[this.canvas.id] = col+2*Math.floor(args[1]/image.naturalWidth);
+                    if (this.canvas.id === 'field') this.canvas.dataset.coach = cast.staff.field;
                 }
                 return draw.call(this, image, ...args);
             };
@@ -77,7 +78,7 @@ with sync_playwright() as playwright:
         enter.click()
 
     def start(coach=None):
-        page.evaluate("cast.staff = {}")
+        page.evaluate("() => {cast.staff = {};delete document.querySelector('#field').dataset.coach;}")
         arrive()
         dialog.wait_for()
         if coach is not None:
@@ -85,7 +86,7 @@ with sync_playwright() as playwright:
         click("開始する")
         view("fight")
         if coach is not None:
-            page.wait_for_function("id => cast.staff.field === id", arg=coach)
+            page.locator(f'#field[data-coach="{coach}"]').wait_for()
         else:
             assert page.evaluate("cast.staff.field") is None
 
@@ -116,14 +117,19 @@ with sync_playwright() as playwright:
                 raise AssertionError(errors)
             if dialog.count():
                 break
-            hp, chalk = page.evaluate("""() => [
+            hp, chalk, unarmed = page.evaluate("""() => [
                 Number(health.textContent.split(' ')[1]),
-                Number(detail.textContent.match(/([0-9]+)本/)[1])
+                Number(detail.textContent.match(/([0-9]+)本/)[1]),
+                !!document.querySelector('#dock [data-do=w0].active')
             ]""")
             if hp < 50:
                 page.keyboard.press("4")
             if chalk < 3:
                 page.keyboard.press("r")
+            elif unarmed:
+                # Empty shots switch to fists. Restocking at the board does
+                # not change weapons, so resume the ranged build deliberately.
+                page.keyboard.press("2")
             page.wait_for_timeout(520)
         else:
             raise AssertionError((page.locator("#game").get_attribute("data-view"),hp,chalk,errors))
@@ -152,7 +158,7 @@ with sync_playwright() as playwright:
         page.locator(f'#dock [data-do=bag] .item.{bag}').wait_for()
         print("Entering school year", year, flush=True)
 
-    click("入学する")
+    click("新規ゲーム")
     assert "1999年４月１日" in dialog.inner_text()
     page.get_by_label("主人公の名前").fill("北野")
     click("登校する")

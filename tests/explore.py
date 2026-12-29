@@ -42,12 +42,12 @@ with sync_playwright() as pw:
                 page.get_by_role("button",name=label+"に入る",exact=True).wait_for()
                 peaceful()
 
-            tap("入学する")
+            tap("新規ゲーム")
             page.get_by_label("主人公の名前").fill("寄り道")
             tap("登校する")
             tap("早送り")
             tap("先へ進む")
-            page.wait_for_function("!['road','sweets'].includes(game.dataset.view)")
+            page.locator('#game:not([data-view="road"]):not([data-view="sweets"])').wait_for()
             assert page.locator('#game').get_attribute('data-view')=="walk", "gate must leave control with the player"
             peaceful()
             assert saved()["phone"]=="held"
@@ -102,7 +102,10 @@ with sync_playwright() as pw:
                 JohokuCombat.create=opts=>{
                     const fight=create(opts),step=fight.step;
                     fight.step=(dt,input)=>{
-                        if(input.target && !window.aimed) window.aimed={...input.target};
+                        if(input.target && !window.aimed){
+                            window.aimed={...input.target};
+                            document.querySelector('#field').dataset.aimed='yes';
+                        }
                         step(dt,input);
                     };
                     return fight;
@@ -116,7 +119,7 @@ with sync_playwright() as pw:
             # still land there, never at x=260 (the centre of the cropped canvas).
             rect=page.locator("#field").bounding_box()
             page.touchscreen.tap(rect["x"]+rect["width"]*.5,rect["y"]+rect["height"]*.64)
-            page.wait_for_function("window.aimed")
+            page.locator('#field[data-aimed]').wait_for()
             point=page.evaluate("window.aimed")
             assert abs(point["x"]-480)<3 and abs(point["y"]-384)<3,point
             assert not errors and not external,(errors,external)

@@ -1,6 +1,6 @@
 """Offline album controls must never create or overwrite a campaign save."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
 with sync_playwright() as playwright:
@@ -16,7 +16,7 @@ with sync_playwright() as playwright:
         page.get_by_role("button", name=label, exact=True).tap()
 
     def location(name):
-        page.wait_for_function("v => document.querySelector('#location').innerText === v", arg=name)
+        expect(page.locator("#location")).to_have_text(name,use_inner_text=True)
 
     def save():
         return page.evaluate("localStorage.getItem('johoku.rokunen.v1')")
@@ -56,7 +56,7 @@ with sync_playwright() as playwright:
     location("中学棟の中庭")
     page.locator("#field").tap()
     location("中学棟の中庭")
-    page.wait_for_function("document.querySelector('#hint').innerText.includes('ドラッグ')")
+    expect(page.locator("#hint")).to_contain_text("ドラッグ")
     page.set_viewport_size({"width": 390, "height": 844})
     rect = page.locator("#field").bounding_box()
     page.mouse.move(rect["x"]+15,rect["y"]+15)
@@ -71,7 +71,7 @@ with sync_playwright() as playwright:
     rect = page.locator("#field").bounding_box()
     page.touchscreen.tap(rect["x"]+rect["width"]-4,rect["y"]+rect["height"]-4)
     page.set_viewport_size({"width": 844, "height": 390})
-    page.wait_for_function("document.querySelector('#field').clientWidth > 390")
+    assert page.locator("#field").evaluate("c=>new Promise(ok=>requestAnimationFrame(()=>ok(c.clientWidth>390)))")
     assert covered(), "rotating after magnifying an edge must not reveal a blank border"
     assert page.locator("#game").get_attribute("data-zoom") is not None
     tap("風景一覧")

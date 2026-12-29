@@ -26,7 +26,8 @@ with sync_playwright() as playwright:
         window.mismatch = [];
         JohokuCombat.create = options => {
             const battle = create({...options, onSound(cue, n) {
-                if (cue === 'chalk') window.shots++;
+                if (cue === 'chalk' && ++window.shots === 6)
+                    document.querySelector('#field').dataset.sixShots='yes';
                 options.onSound(cue, n);
             }});
             const draw = battle.draw;
@@ -41,9 +42,10 @@ with sync_playwright() as playwright:
         };
     }""")
     page.get_by_role("button", name="開始する").click()
+    page.get_by_role("button", name="チョーク", exact=True).click()
     page.get_by_role("button", name="攻撃", exact=True).hover()
     page.mouse.down()
-    page.wait_for_function("shots >= 6")
+    page.locator('#field[data-six-shots]').wait_for()
     page.mouse.up()
     released = page.evaluate("shots")
     page.wait_for_timeout(800)

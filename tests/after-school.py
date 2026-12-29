@@ -31,20 +31,26 @@ with sync_playwright() as playwright:
 
     def screen49(restored):
         # Sample the centre of the CRT glass, independent of screen size.
-        page.wait_for_function("""restored => {
-            const canvas = document.querySelector('#field');
-            const {width:w,height:h} = canvas;
-            const {data} = canvas.getContext('2d').getImageData(373*w/960,372*h/600,36*w/960,42*h/600);
-            let red = 0, teal = 0;
-            for (let i=0; i<data.length; i+=4) {
-                if (data[i]-data[i+1] > 64) red++;
-                if (data[i+1]-data[i] > 40) teal++;
+        # Poll the pixels directly across frames, without re-evaluating source
+        # in the document (the standalone game's policy blocks eval).
+        assert page.locator('#field').evaluate("""async (canvas,restored) => {
+            const end=performance.now()+12500;
+            while(performance.now()<end) {
+                await new Promise(requestAnimationFrame);
+                const {width:w,height:h} = canvas;
+                const {data} = canvas.getContext('2d').getImageData(373*w/960,372*h/600,36*w/960,42*h/600);
+                let red = 0, teal = 0;
+                for (let i=0; i<data.length; i+=4) {
+                    if (data[i]-data[i+1] > 64) red++;
+                    if (data[i+1]-data[i] > 40) teal++;
+                }
+                if (restored ? teal > data.length/12 && !red : red > data.length/32) return true;
             }
-            return restored ? teal > data.length/12 && !red : red > data.length/32;
-        }""", arg=restored)
+            return false;
+        }""", restored), ("CRT 49 restored",restored)
 
     page.set_viewport_size({"width":320,"height":568})
-    tap("入学する")
+    tap("新規ゲーム")
     assert "1999年４月１日" in text()
     # On a narrow phone the day marker 日 must stay on the same line as the year.
     assert page.locator(".sheetHead small").evaluate("""el => {

@@ -1,14 +1,17 @@
 // Story flags and inventory are serializable so closing a tab cannot consume a rare event twice.
 (() => {
+  // In the browser index.html has already loaded the route. The save API loads this file directly.
+  if(!globalThis.JohokuRoute&&typeof require==='function')require('./route.js');
   const R=globalThis.JohokuRoute;
   const titles=['見学だけでもＯＫ','静座中に、声がでかい','模試より難しい一行','三組ぶんの「なんで？」','白い悪魔を止めろ','最後の自主練'];
   const grade=['中１','中２','中３','高１','高２','高３'];
   const stages=[
     [
-      {kind:'classroom',name:'見学者名簿を取り返す',label:'中1A組',room:'中1A組',line:'オカが勝手に俺の名前を書いた。「見学だけ」なのに背番号の欄がある。腕章の生徒が先に仕掛けてくるぞ。顧問が来る前に右奥の扉へ！',drop:'shield'}
+      {kind:'classroom',name:'見学者名簿を取り返す',label:'中1A組',room:'中1A組',
+        line:'隣の席の小川「ラグビー部の見学、お前の名前も書いといたぞ！」\n体育教師・仮入部主任「見学者は全員入部！　今日から居残りだ！」',drop:'shield'}
     ],
     [
-      {kind:'pool',name:'プールの永久補習を消す',label:'共通棟・温水プール',line:'オカの後ろで委員長が白状した。「鳴ったの、俺のだ」。連帯責任で全員の予定表に「永久補習」。\n点検主任「点検の前に、前回の点検をしたか点検する！」\n視線の外で札を３枚回収し、掲示板の命令を消そう。人への攻撃はできない。',drop:'watch'},
+      {kind:'pool',name:'プールの永久補習を消す',label:'共通棟・温水プール',line:'小川の後ろで委員長が白状した。「鳴ったの、俺のだ」。連帯責任で全員の予定表に「永久補習」。\n点検主任「点検の前に、前回の点検をしたか点検する！」\n視線の外で札を３枚回収し、掲示板の命令を消そう。人への攻撃はできない。',drop:'watch'},
       {kind:'dojo',name:'怒号の顧問と静座対決',label:'武道館・柔道場',line:'「静かにしろおおお！」 声が壁を一周して戻り、二度叱られた。床の輪を避けて、居残り命令を止めろ。',drop:'slipper'}
     ],
     [
@@ -69,15 +72,15 @@
     ]
   };
   const snacks=[
-    {name:'きなこ棒',price:10,hp:12,line:'オカ「当たりだ！」　もう一本もらって、帰る理由が一つ減った。'},
+    {name:'きなこ棒',price:10,hp:12,line:'小川「当たりだ！」　もう一本もらって、帰る理由が一つ減った。'},
     {name:'ソースせんべい',price:30,hp:25,line:'ヨウスケ「ソースが足りない。１枚目の判断ミスが最後まで響く。入試と一緒だ」'},
     {name:'袋入りのポテト',price:50,hp:40,line:'背後で袋が鳴った。振り返ると、全員が「一枚だけ」と言っている。'},
     {name:'棒アイス',price:60,hp:45,line:'「ここ、半分に割れるぞ」　大きいほうをくれた。明日は俺がおごろう。'}
   ];
   const styles={
     standard:{name:'標準の学ラン',risk:0,favor:0},
-    shirt:{name:'指定外のシャツ',risk:.25,favor:1},
-    knit:{name:'指定外のセーター',risk:.45,favor:2},
+    shirt:{name:'指定外のシャツ',risk:.15,strict:.70,favor:1},
+    knit:{name:'指定外のセーター',risk:.27,strict:.90,favor:2},
     crestShirt:{name:'校章入りシャツ',risk:0,favor:0},
     schoolKnit:{name:'指定セーター',risk:0,favor:0}
   };
@@ -115,12 +118,16 @@
     else p.hp=Math.min(p.maxHp,p.hp+(item.hp||20+Math.floor(random()*31)));
     return true;
   }
-  const wearable=(p,id)=>Object.hasOwn(styles,id)&&(['standard','knit','shirt'].includes(id)||p.clothes.includes(id));
+  const wearable=(p,id)=>typeof id==='string'&&Object.hasOwn(styles,id)&&(['standard','knit','shirt'].includes(id)||p.clothes.includes(id));
   const martial={
     judo:{name:'柔道部',label:'武道館・柔道場',hint:'一本背負い。赤い円を見たら、つかまれる前に外へ。',quote:'「受け身、上手いな」「卒業まで、理不尽を受け流す予定です」'},
     kendo:{name:'剣道部',label:'武道館・剣道場',hint:'踏み込み面。細長い赤い帯の横に出て、振り向く前に反撃しよう。',quote:'「返事は腹から！」「帰ります！」「いい声だ。もう一本！」'},
     shorinji:{name:'少林寺拳法部',label:'高校棟３階　高2D組',hint:'二段の連撃。最初の赤い円を出た後、二の手が来る。足を止めるな。',quote:'「一人じゃ組演武にならないだろ。次はそっち側に立つ」'}
   };
+  // Some teams share a combat effect but retain their own name in the alliance menu.
+  const allies={track:['陸上部','バスケ部'],soccer:['サッカー部','バドミントン部','テニス部'],
+    hand:['ハンドボール部'],rugby:['ラグビー部','アメフト部'],study:['選抜クラス']};
+  for(const [id,team] of Object.entries(martial))allies[id]=[team.name];
   function signClub(p,id){
     if(!Object.hasOwn(martial,id)||p.sparred.includes(id))return false;
     p.sparred.push(id);p.money+=50;
@@ -135,46 +142,101 @@
   const favor=p=>styles[p.outfit||'standard'].favor;
   const skills=[['着実','被ダメージを８％軽減'],['勤勉','投げる技の威力＋10％'],['自主','移動速度＋５％']];
   const nextStage=p=>stages[p.year-1][p.stage]||null;
+  const melee=['wipe','ruler','broom','bag'],weapons=['chalk','sling',...melee];
+  function arm(p,id) {
+    if(!weapons.includes(id))return false;
+    if(!p.weapons.includes(id))p.weapons.push(id);
+    if(id==='chalk')p.chalk=12;
+    if(melee.includes(id))p.melee=id;
+    return true;
+  }
   function pupilName(text) {
-    if(typeof text!=='string')return '';
+    if(typeof text!=='string'||/[<>]/.test(text))return '';
     const name=text.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/g,'').trim().replace(/\s+/g,' ');
     return Array.from(name).length<=10?name:'';
   }
   // Previous saves used Japanese numerals for grade and homeroom.
   function homeroom(label){
-    return typeof label==='string'?label.replace(/^([中高])([一二三])・([一二三四五六七八九])組$/,
-      (_,wing,grade,room)=>wing+('一二三'.indexOf(grade)+1)+'ABCDEFGHI'['一二三四五六七八九'.indexOf(room)]+'組'):label;
+    if(typeof label!=='string')return '';
+    const room=label.replace(/^([中高])([一二三])・([一二三四五六七八九])組$/,
+      (_,wing,grade,room)=>wing+('一二三'.indexOf(grade)+1)+'ABCDEFGHI'['一二三四五六七八九'.indexOf(room)]+'組');
+    return /^(中[123][A-F]|高[123][A-I])組$/.test(room)?room:'';
   }
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  const ids=(values,allowed)=>Array.isArray(values)?[...new Set(values.filter(id=>allowed.includes(id)))]:[];
+  const position=v=>Number.isFinite(v?.x)&&Number.isFinite(v?.y);
   function restore(data) {
     if(data?.version!==1||!Number.isInteger(data.year)||!stages[data.year-1]||
       !Number.isInteger(data.stage)||data.stage<0||data.stage>stages[data.year-1].length||
       !['road','campus','walk','corridor','sweets','north','nurse','graduation','ending'].includes(data.place)||
       !['owned','evidence','ability','practiced'].every(k=>Array.isArray(data[k]))||
-      !['hp','maxHp','level','m','money','side'].every(k=>Number.isFinite(data[k]))||
-      (data.place==='nurse'&&!data.bag))return null;
-    const p={...data,name:pupilName(data.name),practiced:[...new Set(data.practiced.map(homeroom))],
-      sparred:Array.isArray(data.sparred)?data.sparred.filter(id=>Object.hasOwn(martial,id)):[],
-      clothes:Array.isArray(data.clothes)?data.clothes.filter(id=>goods.counter.some(g=>g.id===id)):[]};
+      !['hp','maxHp','level','money'].every(k=>count(data[k]))||!data.maxHp||!data.level||
+      !Number.isFinite(data.m)||!Number.isFinite(data.side))return null;
+    // Both local and synced saves are untrusted. Copy only game fields, never raw display HTML.
+    const p=profile();
+    p.name=pupilName(data.name);p.place=data.place;
+    for(const key of ['year','stage','hp','maxHp','level','money','points','bento','trip','day','baldDays',
+      'psyWins','scolded','shaves','won','encounters','arcadeBest','treats','snackYear','suspensions','summons']){
+      if(count(data[key]))p[key]=data[key];
+    }
+    p.hp=Math.min(p.hp,p.maxHp);
+    if(count(data.bad))p.bad=Math.min(100,data.bad);
+    for(const key of ['styleYear','sampleYear','summonYear']){
+      if(count(data[key])&&data[key]<=p.year)p[key]=data[key];
+    }
+    for(const key of ['bald','tidy','lawUsed','arcadeWin','firstAid','motherDue'])p[key]=data[key]===true;
+    if(['held','hidden'].includes(data.phone))p.phone=data.phone;
+    if(['friends','caught','stars'].includes(data.festival))p.festival=data.festival;
+    if(data.direction===-1)p.direction=-1;
+    if(count(data.shopStop))p.shopStop=data.shopStop;
+    p.m=Math.max(0,Math.min(R.length,data.m));
+    p.side=Math.max(-4,Math.min(4,data.side));
+    p.threat=Number.isFinite(data.threat)&&data.threat>=0&&data.threat<=R.length?data.threat:null;
+    if(position(data.outside))p.outside={x:data.outside.x,y:data.outside.y};
+    const label=homeroom(data.hall?.label);
+    if(label&&position(data.hall))p.hall={label,x:data.hall.x,y:data.hall.y};
+    else if(label&&data.hall.x===undefined&&data.hall.y===undefined)p.hall={label};
+    p.practiced=[...new Set(data.practiced.map(homeroom).filter(Boolean))];
+    p.sparred=ids(data.sparred,Object.keys(martial));
+    p.clothes=ids(data.clothes,goods.counter.map(g=>g.id));
+    if(wearable(p,data.outfit))p.outfit=data.outfit;
+    p.evidence=ids(data.evidence,Object.keys(proof));
+    p.owned=ids(data.owned,Object.keys(gear));
+    if(p.owned.includes(data.equipped))p.equipped=data.equipped;
+    p.ability=skills.map((_,i)=>count(data.ability[i])?data.ability[i]:0);
+    p.club=Object.keys(allies).find(id=>allies[id].includes(data.ally))||
+      (typeof data.club==='string'&&Object.hasOwn(allies,data.club)?data.club:'');
+    if(p.club)p.ally=allies[p.club].includes(data.ally)?data.ally:allies[p.club][0];
+    // Absence means a pre-confiscation save. An empty list means the pupil lost all weapons.
+    if(data.weapons!==undefined)p.weapons=ids(data.weapons,weapons);
+    if(melee.includes(data.melee))p.melee=data.melee;
+    if([1,2,3].includes(data.weapon)&&p.weapons.includes(['','chalk','sling',p.melee][data.weapon]))p.weapon=data.weapon;
+    p.chalk=p.weapons.includes('chalk')&&count(data.chalk)?Math.min(12,data.chalk):0;
+    const bag=data.bag;
+    if(count(bag?.food)&&['classroom','pool','dojo','soccer','relay','turf'].includes(bag.kind)){
+      p.bag={food:bag.food,kind:bag.kind,label:homeroom(bag.label)};
+      if(bag.confiscated===true)p.bag.confiscated=true;
+    }else if(p.place==='nurse')return null;
     // The old sixth year went straight to the field. Keep its result and retries.
     if(p.year===6){
       if(p.place==='graduation'||p.place==='ending')p.stage=stages[5].length;
       else if(p.bag?.kind==='turf')p.stage=1;
     }
-    if(p.club==='study')p.ally='選抜クラス';
-    for(const [id,team] of Object.entries(martial))if(p.ally===team.name)p.club=id;
-    if(!wearable(p,p.outfit))p.outfit='standard';
-    if(data.bag)p.bag={...data.bag,label:homeroom(data.bag.label)};
     return p;
   }
-  function fresh() {
-    const p={
+  function profile() {
+    return {
       version:1,name:'',year:1,stage:0,place:'road',direction:1,m:0,side:0,trip:0,
-      hp:100,maxHp:100,money:500,weapon:1,chalk:12,bento:3,level:1,points:0,
+      hp:100,maxHp:100,money:500,weapon:0,melee:'wipe',weapons:[...weapons],chalk:12,bento:3,level:1,points:0,
       ability:[0,0,0],bald:false,baldDays:0,day:1,phone:'visible',tidy:false,outfit:'standard',
+      bad:0,suspensions:0,summons:0,motherDue:false,styleYear:0,sampleYear:0,summonYear:0,
       evidence:[],lawUsed:false,owned:[],equipped:'',bag:null,psyWins:0,
       scolded:0,shaves:0,won:0,encounters:0,festival:'',arcadeBest:0,arcadeWin:false,
-      treats:0,shopStop:-1,snackYear:0,firstAid:false,club:'',practiced:[],clothes:[],sparred:[]
+      treats:0,shopStop:-1,snackYear:0,firstAid:false,club:'',ally:'',practiced:[],clothes:[],sparred:[]
     };
+  }
+  function fresh() {
+    const p=profile();
     rollEvent(p);
     return p;
   }
@@ -218,8 +280,13 @@
     if(choice==='pay') p.money=Math.max(0,p.money-100);
     if(choice==='help') evidence(p,'witness');
   }
+  function risk(p,outfit=p.outfit) {
+    if(!['shirt','knit'].includes(outfit))return 0;
+    const {risk,strict}=styles[outfit];
+    return (risk*(100-p.bad)+strict*p.bad)/100;
+  }
   function inspect(p,rng=Math.random) {
-    const caught=rng()<styles[p.outfit||'standard'].risk;
+    const caught=rng()<risk(p);
     const phone=p.phone==='visible',scolded=phone||!p.tidy||caught;
     if (scolded) p.scolded++;
     if (phone) p.phone='held';
@@ -262,12 +329,44 @@
     if(p.baldDays>0)p.baldDays--;
     p.bald=p.baldDays>0;
   }
-  function lose(p,kind,practiceLabel) {
+  function suspend(p) {
+    p.suspensions++;
+    for(let i=0;i<3;i++)advanceDay(p);
+  }
+  function meetMother(p) {
+    if(!p.motherDue)return false;
+    p.motherDue=false;advanceDay(p);
+    return true;
+  }
+  // Record the action when it is committed, never on opening a menu or loading a save.
+  function mischief(p,source,rng=Math.random) {
+    const result={used:false,gain:0,caught:false,summoned:false,healed:0};
+    let points;
+    if(source==='style'&&favor(p)>0&&p.styleYear!==p.year){
+      p.styleYear=p.year;points=8;
+    }else if(source==='date')points=12;
+    else if(source==='arcade')points=5;
+    else if(source==='sample'&&p.sampleYear!==p.year){
+      p.sampleYear=p.year;points=20;p.bento++;
+      result.healed=Math.min(30,p.maxHp-p.hp);p.hp+=result.healed;
+    }else return result;
+    result.used=true;
+    result.gain=Math.min(points,100-p.bad);p.bad+=result.gain;
+    if(source==='sample'&&rng()<(10+.7*p.bad)/100){
+      result.caught=true;suspend(p);
+    }
+    if(p.bad>=70&&!p.motherDue&&p.summonYear!==p.year&&(p.bad===100||rng()<(p.bad-60)/40)){
+      result.summoned=true;p.motherDue=true;p.summons++;p.summonYear=p.year;
+    }
+    return result;
+  }
+  function lose(p,kind,practiceLabel,teacher=false) {
     advanceDay(p);p.place='nurse';
     p.bald=true;p.baldDays=3;p.shaves++;
     p.money-=Math.ceil(p.money*.1);
     p.bag={food:p.bento+(p.bag?.food||0),kind,label:practiceLabel||''};
-    p.hp=p.maxHp;p.bento=0;p.chalk=12;
+    if(teacher===true){p.bag.confiscated=true;p.weapons=[];p.weapon=0;p.melee='wipe';}
+    p.hp=p.maxHp;p.bento=0;p.chalk=p.weapons.includes('chalk')?12:0;
   }
   function recover(p) {
     if(!p.bag) return;
@@ -281,13 +380,13 @@
   function nextYear(p) {
     if(p.direction!==-1||p.year===6||nextStage(p))return;
     p.year++;p.stage=0;p.place='road';p.m=0;p.side=0;p.direction=1;p.trip++;
-    p.tidy=false;p.phone='visible';p.hp=p.maxHp;p.chalk=12;
+    p.tidy=false;p.phone='visible';p.hp=p.maxHp;p.chalk=p.weapons.includes('chalk')?12:0;
     p.bento=Math.max(p.bento,3);p.money+=150;p.firstAid=false;
     p.baldDays=0;advanceDay(p);rollEvent(p);
   }
   function allocate(p,id) {
     if(p.points>0 && id>=0 && id<3){p.points--;p.ability[id]++;}
   }
-  globalThis.JohokuSchool={fresh,restore,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,avoid,rollEvent,travel,
+  globalThis.JohokuSchool={fresh,restore,arm,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
     begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens};
 })();
