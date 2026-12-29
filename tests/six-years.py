@@ -50,6 +50,16 @@ with sync_playwright() as playwright:
 
     def commute():
         view("road")
+        # The six chapters are grades, not a year offset from admission.
+        pupil = save()
+        grade = ("中１", "中２", "中３", "高１", "高２", "高３")[pupil["year"]-1]
+        label = page.locator("#chapter").inner_text()
+        if pupil["direction"] == -1:
+            assert label.startswith(grade+" 下校"), label
+        elif pupil["year"] == 1:
+            assert label.startswith("1999年４月１日"), label
+        else:
+            assert label.startswith(grade+"の春 登校"), label
         click("早送り")
         click("先へ進む")
 
@@ -143,9 +153,17 @@ with sync_playwright() as playwright:
         print("Entering school year", year, flush=True)
 
     click("入学する")
-    assert "1998年４月１日" in dialog.inner_text()
+    assert "1999年４月１日" in dialog.inner_text()
     page.get_by_label("主人公の名前").fill("北野")
     click("登校する")
+    click("メニュー")
+    click("これまでの話")
+    assert "1999年４月１日" in dialog.inner_text()
+    click("戻る")
+    click("制作メモ")
+    assert "1999年４月１日" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
+    click("戻る")
+    click("戻る")
     commute()
     view("walk")
     assert not dialog.count()
@@ -235,6 +253,7 @@ with sync_playwright() as playwright:
     assert "もう相談済み" in dialog.inner_text()
     click("戦闘に戻る")
     object_to("それだと自主", "23人です", "８組と１人")
+    assert "2004年３月" in page.locator("#detail").text_content()
     click("帰りの礼")
     click("正門まで歩く")
     click("最後の点呼")
@@ -246,7 +265,14 @@ with sync_playwright() as playwright:
     assert (final["place"], final["won"], final["psyWins"]) == ("ending", 10, 3)
     assert final["lawUsed"] and final["festival"] == "caught" and "disk" in final["owned"]
     assert page.evaluate("cast.guests") == ["festival"]
+    # A diploma opened from an existing record must retain the graduation month.
+    page.reload()
+    click("続きから")
+    view("ending")
+    assert "2004年３月" in page.locator("#detail").text_content()
+    click("卒業記録")
+    assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
     assert not errors, errors
     assert not outbound, outbound
-    print("PASS 1998–2004, ten story events, desktop quest, reload, one lawyer and diploma")
+    print("PASS 1999-04-01 to 2004-03, six grades, ten story events, desktop quest, reload, one lawyer and diploma")
     browser.close()

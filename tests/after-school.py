@@ -43,8 +43,17 @@ with sync_playwright() as playwright:
             return restored ? teal > data.length/12 && !red : red > data.length/32;
         }""", arg=restored)
 
+    page.set_viewport_size({"width":320,"height":568})
     tap("入学する")
-    assert "1998年４月１日" in text()
+    assert "1999年４月１日" in text()
+    # On a narrow phone the day marker 日 must stay on the same line as the year.
+    assert page.locator(".sheetHead small").evaluate("""el => {
+        const range = document.createRange(), text = el.firstChild;
+        range.setStart(text, text.data.indexOf("1999"));
+        range.setEnd(text, text.data.indexOf("日")+1);
+        return new Set([...range.getClientRects()].map(r=>Math.round(r.top))).size === 1;
+    }""")
+    page.set_viewport_size({"width":820,"height":1180})
     page.evaluate("""() => {
         const pupil = JohokuSchool.fresh();
         Object.assign(pupil, {name: '部員', place: 'campus', tidy: true, hp: 40, year: 5, money: 1200});

@@ -120,7 +120,7 @@ test('students can orient themselves by the other grades on the shared floors', 
   }
 });
 
-test('the three later middle-school G rooms are unplayable side rooms in the 1998 intake', () => {
+test('the three later middle-school G rooms are unplayable side rooms in the 1999 intake', () => {
   for(const [year,x,y] of [[1,792,196],[2,515,465],[3,515,182]]) {
     const rooms = [];
     const ctx = new Proxy({fillText(name,u,v){

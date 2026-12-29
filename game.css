@@ -156,6 +156,7 @@ dialog.scene{background:linear-gradient(115deg,#2f2822fc,#151515fa);color:#faecd
 .scene .choices>button.primary{border-color:#e8b77d}
 .sheetHead>div{flex:1}
 .sheetHead small{display:block;font-size:11px;letter-spacing:.12em;color:var(--gold);font-weight:750}
+.admission .sheetHead small,#game[data-view=ending] .sheetHead small{word-break:keep-all;text-wrap:balance}
 .sheetHead h2{font-family:var(--serif);font-weight:850;font-size:23px;letter-spacing:.03em;line-height:1.35;margin:2px 0}
 .sheetHead canvas{max-height:66px;width:55px;height:auto;box-shadow:0 0 0 1px #ad8856,0 0 0 3px #17110c,0 2px 5px 2px #12090699}
 .sheetHead .close{width:34px;height:34px;color:#fcf0d8;font-size:22px;border:1px solid #ae8b59;border-radius:1px}

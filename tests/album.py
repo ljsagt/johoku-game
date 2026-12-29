@@ -32,8 +32,18 @@ with sync_playwright() as playwright:
 
     tap("校内アルバム")
     location("校内全景")
+    # The staff page dates the class in the Japanese calendar.
+    page.evaluate("""() => {
+        const paint = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+            if (text.includes('帰宅部の卒業アルバム')) window.albumCaption = text;
+            return paint.call(this, text, ...args);
+        };
+    }""")
     tap("前へ")
     location("先生たち")
+    caption = page.evaluate("window.albumCaption")
+    assert "平成十一年四月一日" in caption and "平成十六年三月" in caption, caption
     assert covered()
     page.locator("#field").tap()
     assert "ドラッグ" in page.locator("#hint").inner_text()

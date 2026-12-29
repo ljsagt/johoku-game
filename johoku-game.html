@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#171615">
-  <meta name="description" content="上板橋駅から始まる、帰宅部の六年間。街を歩き、仲間を集めて放課後を取り戻す、非公式の創作学園アクション。">
+  <meta name="description" content="1999年４月１日、上板橋駅から始まる帰宅部の物語。街を歩き、仲間を集めて放課後を取り戻す、非公式の創作学園アクション。">
   <title>城北学園 〜仁義なき六年間〜｜非公式の創作ゲーム</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23231b14'/%3E%3Cpath d='M10 11V7h12v4M4 11h24v15H4zM4 17h24M16 15v5' stroke='%23f1bc57' fill='none' stroke-width='2'/%3E%3C/svg%3E">
   <style>
@@ -166,6 +166,7 @@ dialog.scene{background:linear-gradient(115deg,#2f2822fc,#151515fa);color:#faecd
 .scene .choices>button.primary{border-color:#e8b77d}
 .sheetHead>div{flex:1}
 .sheetHead small{display:block;font-size:11px;letter-spacing:.12em;color:var(--gold);font-weight:750}
+.admission .sheetHead small,#game[data-view=ending] .sheetHead small{word-break:keep-all;text-wrap:balance}
 .sheetHead h2{font-family:var(--serif);font-weight:850;font-size:23px;letter-spacing:.03em;line-height:1.35;margin:2px 0}
 .sheetHead canvas{max-height:66px;width:55px;height:auto;box-shadow:0 0 0 1px #ad8856,0 0 0 3px #17110c,0 2px 5px 2px #12090699}
 .sheetHead .close{width:34px;height:34px;color:#fcf0d8;font-size:22px;border:1px solid #ae8b59;border-radius:1px}
@@ -750,7 +751,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   }
   const wearable=(p,id)=>Object.hasOwn(styles,id)&&(['standard','knit','shirt'].includes(id)||p.clothes.includes(id));
   const martial={
-    judo:{name:'柔道部',label:'武道館・柔道場',hint:'一本背負い。赤い円を見たら、つかまれる前に外へ。',quote:'「受け身、上手いな」「六年間、理不尽を受け流す予定です」'},
+    judo:{name:'柔道部',label:'武道館・柔道場',hint:'一本背負い。赤い円を見たら、つかまれる前に外へ。',quote:'「受け身、上手いな」「卒業まで、理不尽を受け流す予定です」'},
     kendo:{name:'剣道部',label:'武道館・剣道場',hint:'踏み込み面。細長い赤い帯の横に出て、振り向く前に反撃しよう。',quote:'「返事は腹から！」「帰ります！」「いい声だ。もう一本！」'},
     shorinji:{name:'少林寺拳法部',label:'高校棟３階　高2D組',hint:'二段の連撃。最初の赤い円を出た後、二の手が来る。足を止めるな。',quote:'「一人じゃ組演武にならないだろ。次はそっち側に立つ」'}
   };
@@ -4385,7 +4386,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
 </script>
 <script>
 // campus.js
-// 城北祭パンフレットの組名と教室順に合わせ、1998年当時の中学６学級を配置する。
+// 城北祭パンフレットの組名と教室順に合わせ、1999年入学時の中学６学級を配置する。
 // 上が南門。廊下、階段と中庭は省略図で、配置の異なる階を分けて表示する。
 (() => {
   'use strict';
@@ -15647,6 +15648,8 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   const game=byId('game'),field=byId('field'),frame=byId('frame'),dock=byId('dock');
   const ctx=field.getContext('2d'),sheet=byId('sheet');
   const key='johoku.rokunen.v1';
+  // The six chapters follow school grades. Only the first and last dates are fixed.
+  const admissionDate='1999年４月１日',graduationMonth='2004年３月';
   const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
   const keys=new Set();
   const weapons=['チョーク','パチンコ','黒板消し'];
@@ -15922,7 +15925,8 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
     }else if(view==='road'){
       const morning=p.direction===1,spot=R.next(p.m,p.direction);
       const distance=Math.round(morning?R.length-p.m:p.m);
-      tag=(1997+p.year)+'年 '+S.grade[p.year-1]+(morning?' 登校':' 下校')+'　／　'+(morning?'正門':'南口')+'まで '+distance+' m';
+      const term=morning&&p.year===1?admissionDate:S.grade[p.year-1]+(morning?'の春':'');
+      tag=term+(morning?' 登校':' 下校')+'　／　'+(morning?'正門':'南口')+'まで '+distance+' m';
       title=R.district(p.m);
       line=morning&&p.m<14?'階段を出て左、線路沿いを画面右へ':
         !morning&&p.m<15?'北口の寄り道もできる':'約'+Math.round(Math.abs(p.m-spot.m))+'m　'+(morning?spot.go:spot.back);
@@ -15978,8 +15982,8 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
     } else if(view==='nurse'){
       title='保健室で迎える朝';line='共通棟２階　｜　髪の毛は全ロスト';
     } else {
-      title=sights[view]?.[0]||({festival:'城北祭',sugar:'パジェロ、糖結注意',bow:'漢字、十ページ',graduation:'卒業式',ending:'六年間の下校記録',gate:'城北学園 正門'})[view]||'城北学園';
-      line=subtitle;
+      title=sights[view]?.[0]||({festival:'城北祭',sugar:'パジェロ、糖結注意',bow:'漢字、十ページ',graduation:'卒業式',ending:'帰宅部の下校記録',gate:'城北学園 正門'})[view]||'城北学園';
+      line=view==='ending'?graduationMonth+'　卒業':subtitle;
     }
     byId('chapter').textContent=tag;byId('location').textContent=title;
     byId('detail').textContent=line;byId('hint').textContent=hint;
@@ -16069,8 +16073,8 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   function admission(mode='new'){
     const rename=mode==='rename',old=mode==='old';
     const cancel=view==='title'?leave:menu;
-    show('城北学園　／　'+(rename||old?'生徒手帳':'1998年４月１日　中学一年'),rename?'名前を変更':old?'名前を登録':'入学届',
-      '<p>'+(rename?'今の学年や持ち物は変わりません。':old?'これまでの記録を引き継ぎます。':'合格おめでとう。六年間、みんなに何と呼ばれたい？')+'</p>'+
+    show('城北学園　／　'+(rename||old?'生徒手帳':admissionDate+'　中学一年'),rename?'名前を変更':old?'名前を登録':'入学届',
+      '<p>'+(rename?'今の学年や持ち物は変わりません。':old?'これまでの記録を引き継ぎます。':'合格おめでとう。みんなに何と呼ばれたい？')+'</p>'+
       '<label for="pupilInput">主人公の名前</label>'+
       '<input id="pupilInput" type="text" autocomplete="off" spellcheck="false" placeholder="名前を入力" aria-describedby="pupilHelp" enterkeyhint="done">'+
       '<div id="pupilHelp" class="note" aria-live="polite">１〜10文字。ニックネームでも遊べます。</div>',[
@@ -16126,7 +16130,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   }
   function credits(){
     show('制作メモ','思い出と創作の境目',
-      '<p>卒業生の記憶から生まれた創作ゲームです。1998年４月に入学し、2004年３月に卒業。土のグラウンドと当時の売店に、近年の城北祭の教室図と公式写真を重ねました。学校の公式作品ではありません。</p>'+
+      '<p>卒業生の記憶から生まれた創作ゲームです。'+admissionDate+'に入学し、'+graduationMonth+'に卒業。土のグラウンドと当時の売店に、近年の城北祭の教室図と公式写真を重ねました。学校の公式作品ではありません。</p>'+
       '<p class="note">タイトルの<a href="https://www.johoku.ac.jp/introduction/school_song/" target="_blank" rel="noopener">城北学園の校章</a>は、白黒を反転して表示しています。</p>'+
       '<p>先生たちの絵は、資料を参考に当時の姿を想像して描いています。役柄やせりふ、指導、校則、通学路での出来事はゲームのための創作です。</p>'+
       '<p class="note">公道の線形は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> の道路データを加工（ODbL 1.0）。街並みと建物は描き起こし。川島商店・旧ローソンの位置と外観は記憶をもとにした概略です。現地案内には使えません。</p>'+
@@ -16141,7 +16145,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   function journal(){
     const done=p.year-1+(S.nextStage(p)?0:1);
     show('生徒手帳　／　物語の記録','見学者名簿の裏',
-      '<p>1998年４月１日。帰宅部まで「自主練は全員参加」。<br>入試では、この手の矛盾を指摘すると点がもらえた。</p>'+
+      '<p>'+admissionDate+'。帰宅部まで「自主練は全員参加」。<br>入試では、この手の矛盾を指摘すると点がもらえた。</p>'+
       chronicle.slice(0,done).map((line,i)=>'<p><strong>'+S.grade[i]+'　'+S.titles[i]+'</strong><br>'+line+'</p>').join('')+
       (S.nextStage(p)?'<p>次の目標　<strong>'+S.nextStage(p).name+'</strong></p>':'')+
       '<p class="note">模擬戦を終えた教室 '+p.practiced.length+' / 45　・　川島商店のお菓子 '+p.treats+'個</p>',
@@ -16665,7 +16669,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
       ctx.fillStyle=gold;ctx.font='17px '+serif;ctx.fillText(quote,x+103,478,209);
     });
     ctx.fillStyle='#95724a';ctx.fillRect(70,524,820,1);
-    ctx.fillStyle='#ceb68f';ctx.font='16px '+serif;ctx.fillText('城北学園　　帰宅部の卒業アルバム　　平成十年 〜 平成十六年',480,552);
+    ctx.fillStyle='#ceb68f';ctx.font='16px '+serif;ctx.fillText('城北学園　　帰宅部の卒業アルバム　　平成十一年四月一日 〜 平成十六年三月',480,552);
   }
   function openPhoto(index){
     if(view!=='album')trip=JohokuWalk.create();
@@ -16927,7 +16931,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   }
   function lawyer(){
     const permitted=S.canCall(p,fight.canLawyer);
-    const problem=p.lawUsed?'もう相談済み。六年間で一度だけだ。':!fight.isTeacher?'生徒や点検の札は対象外だ。':
+    const problem=p.lawUsed?'もう相談済み。卒業までに一度だけだ。':!fight.isTeacher?'生徒や点検の札は対象外だ。':
       p.evidence.length<3?'まだ記録が足りない。':!fight.canLawyer?(stage.kind==='turf'?'肉が一度計算を間違え、威勢が半分以下になるまで待とう。':'体育教師の入場を待とう。'):'';
     if(!permitted){
       show('選抜クラスのヨウスケ　／　眼鏡の奥の切り札','弁護士を呼ぶ','<p>'+problem+'</p>'+evidenceText(),
@@ -16936,7 +16940,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
     show('選抜クラスのヨウスケ　／　残り１回','本当に弁護士を呼ぶ？',
       '<p>ヨウスケは眼鏡を押し上げた。「うちの親、弁護士なんだ。掲示と証言、それからこの指示書。今なら説明できる」</p>'+
       '<p>「'+(p.phone==='held'?'携帯は没収中？　大丈夫、職員室の電話を借りた。':'僕から電話するよ。')+'」</p>'+
-      '<p><strong>６年間で一度だけ。</strong> この対決の指導命令を撤回させます。'+(practice?'模擬戦でも１回を使います。':'')+'</p>',[
+      '<p><strong>卒業までに一度だけ。</strong> この対決の指導命令を撤回させます。'+(practice?'模擬戦でも１回を使います。':'')+'</p>',[
         ['まだ呼ばない',leave,'primary'],['ヨウスケの親を呼ぶ',()=>{if(S.call(p,fight))resolveFight('law');},'danger','lawyer']
       ],{who:'yosuke',back:leave});
   }
@@ -17077,7 +17081,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
     }
   }
   function graduation(step){
-    sceneStep=step;subtitle='2004年３月　／　一脚ぶんの遅刻';enter('graduation');
+    sceneStep=step;subtitle=graduationMonth+'　／　一脚ぶんの遅刻';enter('graduation');
     if(step===0) {
       info('最後のドロップ','<strong>ただの赤いチョーク。攻撃力０。説明文は「書き直せる」。</strong><br><span data-pupil></span>は最初の見学者名簿に「次の帰宅部に渡す」と書き、チョークを添えた。裏は９クラスの名前でいっぱいだった。',
         ()=>graduation(1),'hero','帰りの礼');
@@ -17097,7 +17101,7 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
     }
   }
   function record(){
-    show('城北学園　／　卒業証書　2004年３月','帰宅部　<span data-pupil></span> 殿',
+    show('城北学園　／　卒業証書　'+graduationMonth,'帰宅部　<span data-pupil></span> 殿',
       '<p>一刻も早く帰りたかった。卒業の日を除いて。</p>'+
       '<div class="row">'+badge('school','全６学年 修了')+badge('answer','心理戦 '+p.psyWins+'勝')+badge('lawyer','弁護士 '+(p.lawUsed?'１回':'未使用'))+'</div>'+
       '<p>坊主 '+p.shaves+'回　／　先生のお説教 '+p.scolded+'回<br>川島商店のお菓子 '+p.treats+'個　／　ゲーセン '+p.arcadeBest+'点<br>模擬戦 '+p.practiced.length+'教室　／　他校生との遭遇 '+p.encounters+'回</p>'+
