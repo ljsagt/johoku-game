@@ -1,0 +1,16 @@
+// Produce a single offline HTML file. index.html remains the manifest for script order.
+import { readFileSync, writeFileSync } from 'node:fs';
+
+const file = name => new URL(name, import.meta.url);
+const read = name => readFileSync(file(name), 'utf8');
+const html = read('index.html')
+  .replace('<link rel="stylesheet" href="game.css">', () => '<style>\n' + read('game.css') + '</style>')
+  .replace('src="crest.png"', () => 'src="data:image/png;base64,' + readFileSync(file('crest.png')).toString('base64') + '"')
+  .replace(/<script src="([\w.-]+\.js)"><\/script>/g, (_, name) => {
+    const source = read(name);
+    if (/<\/script/i.test(source)) throw new Error('Unescaped script end tag in ' + name);
+    return '<script>\n// ' + name + '\n' + source + '</script>';
+  });
+if (/<script src=|<link rel="stylesheet"|<img [^>]*src="(?!data:)/.test(html)) throw new Error('A local file was not embedded');
+writeFileSync(file('johoku-game.html'), html);
+console.log('johoku-game.html • ' + Buffer.byteLength(html) + ' bytes');

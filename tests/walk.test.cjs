@@ -1,0 +1,93 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../campus.js');
+require('../walk.js');
+require('../walk-art.js');
+const {walkable, create, spots} = globalThis.JohokuWalk;
+
+test('the covered passage starts in the recess under the common wing, off the dirt pitch', () => {
+  const {ground,buildings:{arts}} = JohokuCampus.site;
+  const door = spots.find(s=>s.id==='passage');
+  assert.ok(door.y>ground.y+ground.h && door.y<arts.y);
+  assert.ok(door.x>arts.x && door.x<arts.x+arts.w);
+  assert.ok(walkable(door.x,door.y));
+});
+
+test('a label hidden behind the pupil cannot reopen the field during a ground tap', () => {
+  const trip=create();
+  trip.actor.x=302;trip.actor.y=148;
+  const spot=JohokuWalkArt.point(trip,1000,625,500,264);
+  assert.equal(spot.id,undefined);
+  assert.ok(trip.go(spot));
+  assert.equal(trip.step(.03,{x:0,y:0}),undefined);
+  assert.ok(trip.actor.y<148);
+});
+
+test('the enlarged album signs respond even where they extend past the roof on a phone', () => {
+  const trip=create(), map=JohokuWalkArt.overview;
+  assert.equal(map.point(trip,480-196,1230-164,5.25).id,'junior');
+  assert.equal(map.point(trip,1540+302,968-164,5.25).id,'passage');
+  assert.notEqual(map.point(trip,1540+302,968-164,1.85).id,'passage');
+  assert.equal(trip.near.id,'gate','paging through the album must not move the walker');
+});
+
+test('the same building outlines block walking in both directions, but not the covered passages', () => {
+  for (const {x,y,w,h} of Object.values(JohokuCampus.site.buildings)) {
+    assert.equal(walkable(x+w/2,y+h/2),false);
+  }
+  assert.equal(walkable(234,490),false,'rotated red-brick office');
+  assert.equal(walkable(35,520),false,'outside the sloping boundary');
+  assert.equal(walkable(138,308),true,'the covered way between wings');
+  assert.equal(walkable(383,405),true,'the path behind the auditorium');
+  assert.equal(walkable(227,135),true,'handball is on the dirt pitch');
+});
+
+test('every destination on the map is connected to every other, without walking through a building', () => {
+  const trip=create();
+  assert.equal(trip.near.id,'gate');
+  for (const from of spots) {
+    for (const dest of spots) {
+      const a = trip.actor;
+      a.x=from.x;a.y=from.y;
+      assert.ok(trip.go(dest),from.id+' to '+dest.id);
+      let arrived;
+      for(let i=0;i<1500&&!arrived;i++) {
+        const {x,y}=a;
+        arrived=trip.step(.05,{x:0,y:0});
+        assert.ok(walkable(a.x,a.y),'blocked '+dest.id);
+        assert.ok(Math.hypot(a.x-x,a.y-y)<6,'no teleport');
+      }
+      assert.equal(arrived,dest.id,from.id+' to '+dest.id);
+      assert.equal(trip.near.id,dest.id);
+      assert.equal(trip.step(.02,{x:0,y:0}),undefined,'trigger a visit only once');
+    }
+  }
+});
+
+test('manual travel cancels directions, slides along walls and stays inside the gate', () => {
+  const trip = create(), a = trip.actor;
+  trip.go(spots.find(p=>p.id==='junior'));
+  trip.step(.05,{x:0,y:1});
+  assert.equal(trip.goal,null);
+  for(let i=0;i<250;i++)trip.step(.05,{x:0,y:1});
+  assert.ok(walkable(a.x,a.y) && a.y<556 && a.y>=538);
+  a.x=304;a.y=470;
+  for(let i=0;i<14;i++)trip.step(.05,{x:.97,y:-.24});
+  assert.ok(walkable(a.x,a.y) && a.x<341 && a.y<469);
+  assert.equal(trip.go({x:400,y:450}),false,'ground taps cannot target the auditorium roof');
+  assert.equal(trip.go({x:304,y:538}),true,'the same tap can target a free paving stone');
+  trip.stop();
+  const stopped=a.x;
+  trip.step(.05,{x:0,y:0});
+  assert.equal(a.x,stopped);
+});
+
+test('the same building tapped after a viewport change still directs the student to its entrance', () => {
+  const trip=create();
+  for(const [id,b] of Object.entries(JohokuCampus.site.buildings)){
+    const pick=trip.pick(b.x+b.w/2,b.y+b.h/2);
+    assert.equal(pick.id,id==='arts'?'common':id);
+  }
+  assert.equal(trip.pick(234,489).id,'office');
+  assert.equal(trip.pick(216,171).id,undefined);
+});

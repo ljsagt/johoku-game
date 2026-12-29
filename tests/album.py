@@ -1,0 +1,96 @@
+"""Offline album controls must never create or overwrite a campaign save."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
+with sync_playwright() as playwright:
+    browser = playwright.webkit.launch()
+    page = browser.new_page(viewport={"width": 820, "height": 1180},
+                            has_touch=True, is_mobile=True, locale="ja-JP")
+    page.set_default_timeout(3000)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(game)
+
+    def tap(label):
+        page.get_by_role("button", name=label, exact=True).tap()
+
+    def location(name):
+        page.wait_for_function("v => document.querySelector('#location').innerText === v", arg=name)
+
+    def save():
+        return page.evaluate("localStorage.getItem('johoku.rokunen.v1')")
+
+    def covered():
+        return page.evaluate("""() => {
+            const c = document.querySelector('#field');
+            const pixels = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+            for (let k = 3; k < pixels.length; k += 4093*4)
+                if (pixels[k] < 255) return false;
+            return pixels.at(-1) === 255;
+        }""")
+
+    tap("校内アルバム")
+    location("校内全景")
+    # The left building is the junior school on the same plan used for walking.
+    rect = page.locator("#field").bounding_box()
+    page.touchscreen.tap(rect["x"] + rect["width"] * 80 / 448,
+                         rect["y"] + rect["height"] * (310 * 4 - 164) / 2181)
+    location("中学棟の中庭")
+    page.locator("#field").tap()
+    location("中学棟の中庭")
+    page.wait_for_function("document.querySelector('#hint').innerText.includes('ドラッグ')")
+    page.set_viewport_size({"width": 390, "height": 844})
+    rect = page.locator("#field").bounding_box()
+    page.mouse.move(rect["x"]+15,rect["y"]+15)
+    page.mouse.down()
+    page.mouse.move(rect["x"]+rect["width"]-8,rect["y"]+rect["height"]-8,steps=6)
+    page.mouse.up()
+    assert "ドラッグ" in page.locator("#hint").inner_text(), "a pan should not page through the album"
+    assert covered(), "the corner of a panned picture should fill the canvas"
+    page.locator("#field").tap()
+    location("中学棟の中庭")
+    assert "ドラッグ" not in page.locator("#hint").inner_text()
+    rect = page.locator("#field").bounding_box()
+    page.touchscreen.tap(rect["x"]+rect["width"]-4,rect["y"]+rect["height"]-4)
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.wait_for_function("document.querySelector('#field').clientWidth > 390")
+    assert covered(), "rotating after magnifying an edge must not reveal a blank border"
+    assert page.locator("#game").get_attribute("data-zoom") is not None
+    tap("風景一覧")
+    tap("柔道場")
+    location("柔道場")
+    assert page.locator("#game").get_attribute("data-zoom") is None
+    page.keyboard.press("ArrowRight")
+    location("剣道場")
+    tap("前へ")
+    location("柔道場")
+    tap("全景図")
+    location("校内全景")
+    tap("タイトルへ")
+    assert save() is None
+    page.evaluate("""() => {
+        const pupil = JohokuSchool.fresh();
+        Object.assign(pupil, { name: '帰宅太郎', year: 5, place: 'campus', stage: 1 });
+        localStorage.setItem('johoku.rokunen.v1', JSON.stringify(pupil));
+    }""")
+    page.reload()
+    initial = save()
+    tap("校内アルバム")
+    visited = set()
+    for _ in range(21):
+        title = page.locator("#location").inner_text()
+        assert title not in visited
+        visited.add(title)
+        assert covered(), title
+        tap("次へ")
+    location("校内全景")
+    assert {"文実の夏", "城北祭の朝", "物理の授業", "英語の授業", "ＰＣルーム", "少林寺拳法部", "売店"} <= visited
+    page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+    page.keyboard.press("Escape")
+    tap("続きから")
+    location("角砂糖の魔法")
+    assert save() == initial
+    assert not errors, errors
+    print(f"PASS {len(visited)} views, aerial hit, zoom, pan, rotation, index, arrows and unchanged save")
+    browser.close()

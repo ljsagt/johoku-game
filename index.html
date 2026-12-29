@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#12293a">
+  <meta name="description" content="上板橋駅から始まる、帰宅部の六年間。街を歩き、仲間を集めて放課後を取り戻す、非公式の創作学園アクション。">
+  <title>城北学園 〜仁義なき六年間〜｜非公式の創作ゲーム</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23142b3e'/%3E%3Cpath d='M10 11V7h12v4M4 11h24v15H4zM4 17h24M16 15v5' stroke='%23f1bc57' fill='none' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main id="game" data-view="title">
+  <div id="frame"><canvas id="field" aria-label="上板橋の通学路" tabindex="0"></canvas></div>
+  <section id="titleScreen" aria-labelledby="gameTitle">
+    <div class="masthead">
+      <div class="emblem"><img id="crest" src="crest.png" alt="城北学園の校章" width="370" height="369"></div>
+      <h1 id="gameTitle">城北学園</h1>
+      <div class="subtitle">仁義なき六年間</div>
+    </div>
+    <nav class="start" aria-label="ゲーム開始">
+      <button type="button" id="start" data-do="start">入学する</button>
+      <div class="titleLinks">
+        <button type="button" data-do="new" hidden>はじめから</button>
+        <button type="button" data-do="album">校内アルバム</button>
+        <button type="button" data-do="help">遊び方</button>
+      </div>
+      <small id="storageNote" hidden></small>
+    </nav>
+    <small class="fiction">非公式の創作ゲーム</small>
+  </section>
+  <header>
+    <section class="plate profile" aria-label="主人公の状態">
+      <div class="portrait"><canvas id="face" width="108" height="116"></canvas></div>
+      <div class="status">
+        <div class="pupil"><b id="grade">中１</b><span id="pupilName"></span><small id="level">Lv.1</small></div>
+        <div class="meter"><div id="hp"></div><span id="health"></span></div>
+        <div class="balance"><span id="coin"></span><span id="money"></span><small id="condition"></small></div>
+      </div>
+    </section>
+    <section id="mission" class="plate">
+      <small id="chapter"></small>
+      <h1 id="location"></h1>
+      <div id="detail"></div>
+      <div id="pathMeter"><div></div></div>
+    </section>
+    <button id="menu" class="plate" data-do="menu" type="button" aria-label="メニュー" title="メニュー・遊び方（Esc）"><i></i><i></i><i></i></button>
+  </header>
+  <aside id="toast" role="status" aria-live="polite"></aside>
+  <footer>
+    <div id="hint"></div>
+    <nav id="mapScale" aria-label="校内図の表示範囲">
+      <button type="button" data-panel="all" aria-pressed="true">全体</button>
+      <button type="button" data-panel="site">配置図を拡大</button>
+      <button type="button" data-panel="floors">階別図を拡大</button>
+    </nav>
+    <nav id="dock" aria-label="アクション"></nav>
+  </footer>
+  <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  <div id="cursor" hidden></div>
+  <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+  <noscript>このゲームには JavaScript が必要です。</noscript>
+</main>
+<script src="route.js"></script>
+<script src="school.js"></script>
+<script src="people.js"></script>
+<script src="landmarks.js"></script>
+<script src="title.js"></script>
+<script src="icons.js"></script>
+<script src="town.js"></script>
+<script src="campus.js"></script>
+<script src="walk.js"></script>
+<script src="buildings.js"></script>
+<script src="walk-art.js"></script>
+<script src="grounds.js"></script>
+<script src="pc-room.js"></script>
+<script src="scenery.js"></script>
+<script src="courtyard.js"></script>
+<script src="rooms.js"></script>
+<script src="combat.js"></script>
+<script src="arcade.js"></script>
+<script src="sounds.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
