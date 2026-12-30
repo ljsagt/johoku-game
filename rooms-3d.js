@@ -101,7 +101,10 @@
   // still opens onto the same hall, now at the rear of the classroom.
   function classroom(w,inside,preview){
     const frame='#ded9cc',rail='#b8b7aa',base='#987658';
-    w.box(4.99,depth/2,0,.13,depth,3.15,'#e7e2d3',0,'stucco');
+    // At the west corridor the camera looks along the threshold. Set
+    // the board partition back by the depth of its projected edge.
+    const side=preview==='side',length=side?depth-.78:depth;
+    w.box(4.99,length/2,0,.13,length,3.15,'#e7e2d3',0,'stucco');
     w.box(4.902,depth/2,0,.053,depth,.86,base,0,'wood');
     w.box(4.856,depth/2,.825,.064,depth,.061,trim,0,'wood');
     w.local(5,depth-3.6,0,Math.PI/2,()=>board(w,inside));
@@ -130,7 +133,7 @@
     for(const [x,width] of [[-4.55,.9],[1.2,7.6]]){
       w.box(x,depth,0,width,.135,.714,'#b7b2a2',0,'stucco');
       w.box(x,depth,.68,width,.155,.056,trim,0,'wood');
-      if(!preview)continue;
+      if(!preview||side)continue;
       w.box(x,depth,2.39,width,.15,.09,frame,0,'metal');
       w.box(x,depth,2.98,width,.15,.15,'#c4bda9',0,'concrete');
       const n=Math.round(width/.95);
@@ -141,8 +144,8 @@
       }
     }
     w.box(-3.35,depth,.008,1.5,.216,.023,rail,0,'metal');
-    for(const x of [-4.1,-2.6])w.box(x,depth,0,.07,.193,preview?3.13:.83,frame,0,'metal');
-    if(preview){
+    for(const x of [-4.1,-2.6])w.box(x,depth,0,.07,.193,preview&&!side?3.13:.83,frame,0,'metal');
+    if(preview&&!side){
       w.box(-3.35,depth,2.48,1.45,.051,.51,'#9aaeb4',0,'glass');
       w.box(-3.35,depth,3,1.58,.12,.13,frame,0,'metal');
       w.box(-3.35,depth,2.392,1.54,.161,.09,frame,0,'metal');
@@ -432,7 +435,6 @@
   }
   function furniture(w,id){
     const yard=id==='junior'||id==='senior';
-    if(id==='library')readingRoom(w);
     if(yard){
       w.box(-3.91,.62,0,1.14,.85,1.93,'#a53e30',0,'metal');
       for(let i=0;i<3;i++){
@@ -678,6 +680,12 @@
         w.rod(ring(i,.229,3.05),ring(i+1,.229,3.05),.018,'#e84b22',5);
         for(const j of [-1,1])w.rod(ring(i,.224,3.034),ring(i+j*3,.133,2.689),.008,cream,3);
       }
+    }
+    courtLines(w,paint);
+  }
+  function courtLines(w,paint){
+    for(const s of [-1,1]){
+      const y=depth/2;
       w.box(s*4.54,y,.009,.046,6.52,.004,paint,0,'paint');
       w.box(0,y+s*3.26,.009,9.125,.046,.004,paint,0,'paint');
       for(const dy of [-1,1])w.box(3.57*s,y+dy*.94,.009,1.94,.041,.004,paint,0,'paint');
@@ -779,6 +787,9 @@
     }
     faceClock(w,4.584,.159,1.9);
     w.sign(3.35,.09,2.8,1.8,.41,'温 水 プ ー ル','#195367','#f5efe0');
+    poolWater(w);
+  }
+  function poolWater(w){
     // Shallow color strips reflect the four windows. The play surface stays
     // flat, with all lane markers and floats below the character's ankles.
     w.box(0,4.39,.001,8,6.31,.005,'#237f93',0,'glass');
@@ -817,6 +828,45 @@
       w.box(-4.692,y,.36,.366,2.253,.071,'#c25434',0,'wood');
     }
   }
+  function beds(w){
+    for(const s of [-1,1])for(let i=0;i<3;i++){
+      const x=s*4.41,y=1.4+i*2.7;
+      w.box(x,y,.117,.88,1.93,.483,'#a4a497',0,'metal');
+      w.box(x,y,.6,.928,1.94,.114,'#e6efe7');
+      w.box(x,y-.661,.717,.538,.381,.126,'#fff8ee');
+      w.box(x,y+.316,.724,.91,1.22,.064,'#a6c3bb');
+    }
+  }
+  // Only the floor and its furnishings are visible from the corridor.
+  // These use the same origin as the playable room beyond the threshold.
+  function glimpse(w,id){
+    if(id==='pool')return poolWater(w);
+    if(id==='gym')return courtLines(w,'#913e36');
+    if(id==='library')return furniture(w,id);
+    if(id==='nurse')return beds(w);
+    if(id==='canteen'){
+      for(const x of [-3,0,3])for(const y of [2,4.45,6.9]){
+        w.shade(x,y,.002,3.1,2.12,.48);
+        for(const side of [-1,1]){
+          w.box(x+side*.84,y,0,.065,.69,.708,iron,0,'metal');
+          w.box(x,y+side*.625,.395,2.03,.327,.075,'#976444',0,'wood');
+          for(const u of [-.78,.78])w.box(x+u,y+side*.625,0,.052,.213,.395,iron,0,'metal');
+        }
+        w.box(x,y,.707,2.19,.84,.062,'#cea56d',0,'wood');
+        w.box(x+.79,y,.769,.247,.139,.129,'#9b3827',0,'paint');
+        w.box(x+.79,y,.898,.182,.127,.026,'#f0dcc2');
+      }
+    }else if(id==='counter'){
+      // School clothing and folded uniforms at the shop, never lunch.
+      w.box(-.8,2.01,0,6.52,.74,.92,'#825838',0,'wood');
+      w.box(-.8,2.01,.92,6.66,.84,.072,'#dbcfae',0,'paint');
+      for(let i=0;i<5;i++)for(let j=0;j<4;j++){
+        w.box(-3.34+i*.86,2.1,1+.079*j,.57,.409,.074,i%2?'#dad8cd':'#2b3443',0,'carpet');
+      }
+      w.box(1.821,2.04,.99,.48,.45,.245,'#726f63',0,'metal');
+      w.box(1.821,2.149,1.22,.47,.22,.17,'#d6d1b9',0,'metal');
+    }
+  }
   function build(w,inside,preview=false){
     const id=inside.floor,open=id==='junior'||id==='senior';
     if(id==='classroom')return w.local(322/96,-depth,0,0,()=>{
@@ -832,16 +882,11 @@
       if(id==='kendoMatch')return kendoHall(w);
       walls(w,open);
       if(shelves[id]){
+        if(id==='library')readingRoom(w);
         furniture(w,id);
         if(id==='library')w.sign(-.9,.104,2.42,3,.43,'図 書 館　　静 粛 に','#314535','#fff6d7');
       }else if(id==='infirmary'){
-        for(const s of [-1,1])for(let i=0;i<3;i++){
-          const x=s*4.41,y=1.4+i*2.7;
-          w.box(x,y,.117,.88,1.93,.483,'#a4a497',0,'metal');
-          w.box(x,y,.6,.928,1.94,.114,'#e6efe7');
-          w.box(x,y-.661,.717,.538,.381,.126,'#fff8ee');
-          w.box(x,y+.316,.724,.91,1.22,.064,'#a6c3bb');
-        }
+        beds(w);
         w.sign(0,.085,1.79,2.1,.58,'＋ 保 健 室','#f5f2ea','#30684b');
       }else{
         for(let i=0;i<10;i++)for(let j=0;j<5;j++){
@@ -883,5 +928,5 @@
     const floor=flight.door.floor;
     w.sign(-2.071,-.144,1.5,1.12,.55,floor+' 階','#223e4e','#f6e6c4',Math.PI/2);
   }
-  globalThis.JohokuRooms3D={build,stairs,stepPoint,visit};
+  globalThis.JohokuRooms3D={build,glimpse,stairs,stepPoint,visit};
 })();

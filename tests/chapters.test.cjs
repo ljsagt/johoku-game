@@ -84,6 +84,7 @@ test('legacy saves at the end of a term and mid-retry do not repeat events or br
   }
   const q=S.restore({...old,year:2,stage:1,place:'nurse',bag:{kind:'dojo',food:1}});
   assert.equal(S.nextStage(q).kind,'dojo');
+  assert.match(S.nextStage(q).name,/ジャミ/,'old saves also introduce the coach by his nickname');
   assert.equal(S.nextStage(S.restore({...old,year:3,stage:1,place:'walk'})).kind,'soccer');
   assert.equal(S.nextStage(S.restore({...old,year:1,stage:0,place:'walk'})).kind,'classroom');
   assert.equal(S.restore({...old,year:4,stage:3}),null);

@@ -145,14 +145,14 @@
     }
   }
 
-  function court(x,y,w,h) {
+  function court(x,y,w,h,lower) {
     const c='#fff5d3';
     box('#b69a72',x-6,y-6,w+12,h+12);
-    box('#637e6c',x,y,w,h);
+    box(lower?'#9a815a':'#637e6c',x,y,w,h);
     g.save();
     g.translate(x+w/2,y+h/2);
     if(w<h){g.rotate(Math.PI/2);[w,h]=[h,w];}
-    box('#4b6d64',-w*.43,-h*.4,.86*w,.8*h);
+    box(lower?'#b49a70':'#4b6d64',-w*.43,-h*.4,.86*w,.8*h);
     border(c,-w*.43,-h*.4,.86*w,.8*h);
     border(c,-w*.43,-h*.31,.86*w,.62*h);
     border(c,-w*.23,-h*.31,.46*w,.62*h);
@@ -661,7 +661,14 @@
       pool(100+rand()*2520,804+rand()*1340,82+rand()*286,50+rand()*96,rand()<.45?'#ffda912e':'#62452845');
     }
     paving();
-    for(const [x,y,w,h] of site.tennis)court(x*6,y*4,w*6,h*4);
+    for(const [x,y,w,h,level] of site.tennis)court(x*6,y*4,w*6,h*4,level);
+    for(const [x,y,w,h] of W.fixtures.courtWalls){
+      const a=x*6,b=y*4,l=w*6,d=h*4;
+      box('#463d32a6',a-6,b-1,l+11,d+8);
+      box('#766956',a-4,b-11,l+8,d+14);
+      box('#c7b69b',a-5,b-13,l+10,d+5);
+      if(h)for(let i=7;i<d;i+=14)oval('#535835',a,b+i-13,6.1,9);
+    }
     basketball();
     box('#676938',183,1544,455,201);
     for(let j=0;j<5;j++){
@@ -1089,6 +1096,8 @@
     }
     shadows(actors);
     if(!album){
+      for(const a of trip.fallen||[])
+        JohokuPeople.draw(g,a.x+pitchX-480,a.y+pitchY-332,a);
       if(!action?.player)marker(ax,ay,time);
       if(visible(carX,carY))actors.push({x:carX,y:carY,car:true});
     }

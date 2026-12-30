@@ -630,7 +630,7 @@ test('the legal option only withdraws orders from a teacher in play', () => {
   for (const [kind, year, title, teacher, practice] of [
     ['classroom',1,'ニノキン',true], ['classroom',3,'代筆屋',false],
     ['classroom',5,'校正委員長',false], ['classroom',3,'巡回顧問',true,true],
-    ['dojo',2,'怒号の顧問',true], ['soccer',3,'十頁大将',true],
+    ['dojo',2,'ジャミ',true], ['soccer',3,'十頁大将',true],
     ['relay',4,'ゾノ',false], ['turf',6,'肉',false]
   ]) {
     const { game, run, view } = fight(kind, year, {}, practice);
@@ -1380,4 +1380,24 @@ test('the gym and range keep both walking anchors, show different attacks and al
       assert.equal(profile.hp===100,dodge,move);
     }
   }
+});
+
+test('defeated classmates stay down at the drop point without taking aim away from live opponents',()=>{
+  const {game,view,run,drops}=clearSquad();
+  const points=actors=>actors.map(({x,y,variant})=>[x,y,variant]).sort((a,b)=>a[2]-b[2]);
+  const check=()=>{
+    const down=view().actors.filter(a=>a.pose==='down');
+    assert.deepEqual(points(down),points(drops));
+    const frame=game.frame;
+    assert.equal(frame.people.filter(p=>p.appearance.pose==='down').length,3);
+    for(const {actor,appearance} of frame.people)if(actor.retired!=null){
+      assert.equal(appearance.moving,false);
+      assert.equal(appearance.melee,'');
+      assert.equal(game.isEnemy(actor.x,actor.y-23),false);
+      assert.notEqual(frame.focus,actor);
+    }
+  };
+  check();
+  run(1.6,{x:1});
+  check();
 });

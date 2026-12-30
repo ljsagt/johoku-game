@@ -8,7 +8,9 @@ game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
 with sync_playwright() as pw:
     for engine in sys.argv[1:] or ["webkit"]:
         browser = pw.chromium.launch(channel="chrome") if engine=="chrome" else getattr(pw,engine).launch()
-        page = browser.new_page(viewport={"width":1280,"height":800},has_touch=True,locale="ja-JP")
+        # With the steeper corridor camera a wide screen crops the back
+        # rows. Keep all four readers in the render pass on both sides of E.
+        page = browser.new_page(viewport={"width":1080,"height":1080},has_touch=True,locale="ja-JP")
         page.set_default_timeout(12000)
         errors=[]
         page.on("pageerror",lambda error: errors.append(str(error)))
@@ -62,6 +64,7 @@ with sync_playwright() as pw:
             page.keyboard.press("q")
             page.locator('#game[data-view=corridor]').wait_for()
 
+        page.set_viewport_size({"width":1280,"height":800})
         # The two pool labels differ. Both must step through the real hall
         # door, and the nurse must retain her own E action at that doorway.
         for label,year in [("保健室",6),("温水プール",6),("温水プール",2)]:

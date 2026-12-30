@@ -35,6 +35,7 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 習得条件、付け替え、再開、戦闘中の技と７画面サイズ | `python3 -B tests/techniques.py webkit chrome firefox` |
 | 金家くん、小川、大村先輩の思い出、中断と再生 | `python3 -B tests/recollections.py webkit chrome firefox` |
 | 体育館、柔道場、剣道場、弓道場の入退室、聞き込み、同じ場所で手合わせ | `python3 -B tests/training.py webkit chrome firefox` |
+| 勝利地点の倒れた相手、再戦、退出・再入室、両描画の一致 | `python3 -B tests/fallen.py webkit chrome firefox` |
 | 卒業の日、校内から公道へ、無人の車、卒業証書と旧記録 | `python3 -B tests/last-day.py webkit chrome firefox` |
 | 校内図と縦横の切り替え | `python3 -B tests/campus-touch.py` |
 | アルバムとセーブの独立 | `python3 -B tests/album.py` |

@@ -87,9 +87,16 @@
     '121431343231232432143224342452221323'
   ];
   const tileColor=['','#cfcfc8','#989fa6','#5a616d','#303b4f','#18263b'];
+  // Six small clusters of pale lettering on the blue reading strip.
+  const kanaInk='141 221 014 243 132 221'+'244 332 342 324 221 212'+'214 123 021 131 302 332';
+  const kanaColor=['','#597290','#889eb0','#b9c7cb','#f0e4c8'];
   function stationMosaic(i,paint){
-    const blocks=stationInk[i];
-    for(let n=0;n<blocks.length;n++)if(blocks[n]!=='0')paint(n%6,Math.floor(n/6),tileColor[blocks[n]]);
+    const kana=i==='kana',width=kana?23:6;
+    const blocks=kana?kanaInk:stationInk[i],palette=kana?kanaColor:tileColor;
+    for(let n=0;n<blocks.length;n++){
+      const color=palette[blocks[n]];
+      if(color)paint(n%width,Math.floor(n/width),color);
+    }
   }
   function station() {
     g.translate(-170, -180);
@@ -145,7 +152,7 @@
       if(i<3)stationMosaic(i,(u,v,color)=>box(x+8+u*3.7,71+v*3.8,3.8,3.9,color));
       else label(name, x + w / 2, 82.5, i === 4 ? 19 : 23, w - 4, ink);
     }
-    label('カミイタバシ', 122, 98.8, 6.2, 80, paper);
+    stationMosaic('kana',(u,v,color)=>box(103.6+u*1.6,96.2+v*1.6,1.7,1.7,color));
     label('STATION', 201, 98.8, 6.2, 32, paper);
     label('SOUTH', 247, 98.8, 6.2, 36, paper);
     // Clock, route diagram and the red sign of the chemist by the stairs.

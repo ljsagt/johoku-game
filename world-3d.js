@@ -3,14 +3,16 @@
 (() => {
   'use strict';
   const T=THREE, angle=Math.atan(.32), c=Math.cos(angle), s=Math.sin(angle);
-  const rise=Math.sin(.725), flat=Math.cos(.725);
+  const pitch=.725, rise=Math.sin(pitch), flat=Math.cos(pitch);
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   function camera(w,h,target,span,turn=0){
     const c=Math.cos(angle+turn),s=Math.sin(angle+turn);
+    const overhead=target.overhead||0, tilt=pitch+.245*overhead;
+    const rise=Math.sin(tilt),flat=Math.cos(tilt);
     const scale=span?w/span:Math.max(Math.min(w/17,h/10.5),w/25,h/20);
     // The portrait dock is two rows tall, with the opening speech above it.
     // Apply the same framing to the 3D camera, overlays and floor picking.
-    const ox=w*.5,oy=h*(w<h*.8?(span?.44:.47):.57);
+    const ox=w*.5,oy=h*(w<h*.8?(span?.44:.47):target.short?.49:.57);
     const cam=new T.OrthographicCamera(-ox/scale,(w-ox)/scale,oy/scale,-(h-oy)/scale,.1,180);
     function set({x,y,lift=0}){
       target={x,y,lift};
@@ -19,7 +21,7 @@
       cam.updateMatrixWorld();
     }
     set(target);
-    return {camera:cam,scale,set,s,c,
+    return {camera:cam,scale,set,s,c,rise,overhead,
       project(x,y,z=0){
         const u=x-target.x,v=y-target.y;
         return {x:ox+(c*u-s*v)*scale,y:oy+((s*u+c*v)*rise-(z-target.lift)*flat)*scale};
@@ -132,7 +134,7 @@
     float along=dot(fromFeet.xz,lens);
     float across=dot(fromFeet.xz,vec2(lens.y,-lens.x));
     float above=fromFeet.y-along*${rise/flat};
-    if(along>.06 && fromFeet.y>.14) {
+    if(pupil.w>=0. && along>.06 && fromFeet.y>.14) {
       float silhouette=length(vec2(across,(above-clamp(above,.17,1.55))*${flat}));
       // A wide view is needed on the stair and underneath the school wing.
       // Elsewhere retain the entire facade, except directly over the pupil.
@@ -395,6 +397,8 @@
       // high roof footprints. Ease open over the first four metres of cover
       // so the stair is visible from the pitch before the pupil steps up.
       function aim(x,y,lift=0,lens){
+        // The hall already has a continuous architectural cutaway.
+        if(lens?.overhead>0){focus.value.set(x,lift,y,-1);return;}
         let opening=clamp(lift/2,0,1);
         for(const {top,ring} of wings){
           if(opening===1)break;

@@ -128,6 +128,20 @@ with sync_playwright() as pw:
         page.locator("#field[data-hit]").wait_for()
         assert page.evaluate("!seen.rooms.length && seen.phases.every(k=>k==='walk')")
         assert not page.locator('dialog[open]').count()
+        # Leaving an unfinished bout restores the entire starting formation.
+        # A downed pupil must not be drawn again under his standing double.
+        page.keyboard.down("Space")
+        try:
+            page.wait_for_function("() => frame3D.people.some(a=>a.pose==='down')")
+        finally:
+            page.keyboard.up("Space")
+        page.keyboard.down("ArrowDown")
+        try:
+            page.locator("#game[data-view=walk]:not([data-combat])").wait_for()
+        finally:
+            page.keyboard.up("ArrowDown")
+        page.wait_for_function("() => !frame3D.state.fight && frame3D.people.some(a=>a.kind==='enemy')")
+        assert not page.evaluate("frame3D.people.some(a=>a.pose==='down')"), "opponent restored twice after retreat"
         restore(1,0,None)
         tap("中1A組に入る")
         active('study')

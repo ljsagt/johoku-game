@@ -571,3 +571,17 @@ test('after school the 選抜クラス has more pupils reading and more of them 
   assert.ok(glasses(selected)/selected.length>glasses(ordinary)/ordinary.length);
   assert.deepEqual(students('中3F組'),selected,'leaving the room should not move every classmate');
 });
+
+test('winning a bout frees the waiting spot until the training partner stands up for the rematch',()=>{
+  for(const kind of ['judo','basket','kendo','archery']){
+    const inside=H.study('練習',kind+'Match'),{partner}=inside;
+    const clear=()=>inside.walkable(partner.x,partner.y);
+    assert.equal(clear(),false);
+    inside.setPartner(false);
+    assert.equal(inside.partner,null);
+    assert.equal(clear(),true);
+    inside.setPartner(true);
+    assert.equal(inside.partner,partner);
+    assert.equal(clear(),false);
+  }
+});

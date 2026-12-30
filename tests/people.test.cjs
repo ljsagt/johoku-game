@@ -272,7 +272,7 @@ test('the same boy grows through six grades, with small, stable differences betw
   }
 });
 
-test('younger pupils have narrower shoulders and proportionally larger heads, anchored at the same shoes', () => {
+test('the lightweight models show growth and individual teacher builds, anchored at the same shoes', () => {
   const scene={window:{},Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
   const {draw,apparentHeight}=scene.window.JohokuPeople;
@@ -293,13 +293,16 @@ test('younger pupils have narrower shoulders and proportionally larger heads, an
     draw(ctx,137,290,opts);
     assert.deepEqual(shifts[0],[137,290]);
     assert.equal(scales[0][1],apparentHeight(opts)/120);
-    return {shoulders,head:scales.slice(head).reduce((h,[,sy])=>h*sy,1)};
+    return {height:scales[0][1],shoulders,head:scales.slice(head).reduce((h,[,sy])=>h*sy,1)};
   }
   for(const options of [{kind:'hero'},{kind:'student'},{kind:'enemy',martial:'judo'}]){
     const first=measure(1,options),last=measure(6,options);
     assert.ok(last.shoulders>first.shoulders*1.1,'shoulders broaden relative to height');
     assert.ok(first.head>last.head*1.05,'head growth is slower than torso growth');
   }
+  const patrol=measure(2,{kind:'teacher'}),jami=measure(2,{kind:'teacher',coach:'dojo'});
+  assert.ok(jami.height<patrol.height*.95,'Jami is shorter on the same floor');
+  assert.ok(jami.shoulders*jami.height>patrol.shoulders*patrol.height*1.1,'his jacket remains wider after scaling');
 });
 
 test('the lightweight geography suit keeps the same size, muzzle and blade contact timing',()=>{
@@ -338,5 +341,37 @@ test('the lightweight club partner carries a long curved bow or one regulation-s
     assert.equal(gear('basket',0,dir).balls,1);
     assert.equal(gear('basket',.5,dir).balls,0,'no duplicate when the shot is in flight');
     assert.ok(gear('',0,dir).span<120);
+  }
+});
+
+test('the lightweight down pose lies across the impact point and ignores lingering combat and idle ticks',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function trace(options){
+    const points=[],stack=[];
+    let m=[1,0,0,1,0,0];
+    function map(x,y){return [m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];}
+    function record(x,y){points.push(map(x,y));}
+    const g=new Proxy({
+      canvas:{},save(){stack.push(m);},restore(){m=stack.pop();},
+      translate(x,y){m=[...m.slice(0,4),...map(x,y)];},
+      scale(x,y){m=[m[0]*x,m[1]*x,m[2]*y,m[3]*y,m[4],m[5]];},
+      rotate(t){
+        const c=Math.cos(t),s=Math.sin(t),[a,b,d,e,x,y]=m;
+        m=[a*c+d*s,b*c+e*s,d*c-a*s,e*c-b*s,x,y];
+      },
+      moveTo:record,lineTo:record,ellipse:record,createLinearGradient:()=>({addColorStop(){}})
+    },{get:(o,k)=>o[k]??(()=>{})});
+    const hit=scene.window.JohokuPeople.draw(g,0,0,{height:110,pose:'down',dir:0,...options});
+    assert.equal(hit,undefined);
+    assert.equal(stack.length,0);
+    return points;
+  }
+  for(const actor of [{kind:'enemy',year:1},{kind:'teacher',coach:'dojo'},{kind:'passer',variant:1},
+    {kind:'visitor'},{kind:'cartographer'},{kind:'enemy',martial:'kendo'},{kind:'enemy',sport:'archery'}]){
+    const points=trace(actor),x=points.map(p=>p[0]);
+    assert.ok(Math.min(...x)<-30&&Math.max(...x)>30,'full body centred over the floor');
+    assert.ok(points.every(p=>Math.abs(p[1])<53),'no upright limbs or suspended equipment');
+    assert.deepEqual(trace({...actor,moving:true,t:3,phase:2,charge:.6,recoil:.7}),points);
   }
 });

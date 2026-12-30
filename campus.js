@@ -9,6 +9,9 @@
   const tag = (year, n) => advanced[year] === n ? '選抜クラス' : year === 4 && n >= 7 ? '高入生' : '普通教室';
   // Coordinates follow the supplied festival overview (south at the top).
   // The navigation map and the outdoor walk share footprints and gates.
+  // The separate court is by the archery range, one step below the paved
+  // approach. Keep the planting wall and court off the common-wing doorway.
+  const sideCourt=[136,410,56,32,-.17];
   const site = {
     outline: [[12,53],[434,53],[434,556],[255,556],[154,484],[12,444]],
     gates: [[76,54,'南門'],[432,205,'西門'],[304,554,'正門']],
@@ -34,7 +37,8 @@
     // The 2007 aerial photograph has a pair of blue basketball courts to
     // the south of the two tennis courts. The gate opens towards football.
     basketball: {x:82,y:70,w:70,h:56,opening:10},
-    tennis: [[82,131,35,70],[117,131,35,70],[154,399,83,43]]
+    sideCourt,
+    tennis: [[82,131,35,70],[117,131,35,70],sideCourt]
   };
   // Only the numbers denote unique classes. The named neighbours are duplicates on shared floors.
   const cell = (n, col, y, h) => ({ x: 474 + col * 92, y, w: 85, h, n });
@@ -95,7 +99,7 @@
       geometry='<g transform="matrix(1 .13 -.177 .857 114 -41)">';
       path(ring(site.outline),'boundary');
       for(const [x,y,w,h] of site.bridges)rect({x,y,w,h},'lane');
-      path('M304 540V409H73M265 410V447L236 443M323 458H341M138 380V219H47M139 219H225M279 219H400','trail');
+      path('M304 540V405H73M209 405V391M265 405V447L236 443M323 458H341M138 380V219H47M139 219H225M279 219H400','trail');
       rect(ground,'pitch');
       for(const [id,c] of Object.entries(courts)){
         const {x,y,w,h}=c;
@@ -121,7 +125,9 @@
       path(`M${x+w} ${y+(h-opening)/2}v${opening}`,'gate');
       name(x+w/2,y+h/2,'バスケ',15);
       name(117,166,'テニス',15);
-      name(195,420,'テニス',13,'sub');
+      const [cx,cy,cw,ch]=sideCourt;
+      path(`M${cx} ${cy}h${cw}v${ch}`,'');
+      name(cx+cw/2,cy+ch/2,'テニス',12,'sub');
       const jr=outline(b.junior)+outline({x:58,y:291,w:39,h:42});
       const hs=outline(b.senior)+outline({x:328,y:280,w:55,h:62});
       for(const d of [jr,hs,outline(b.common),outline(b.arts),outline(b.hall),outline(b.budo),outline(b.archery),ring(site.office)]){

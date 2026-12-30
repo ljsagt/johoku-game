@@ -153,18 +153,19 @@ test('during a street fight passers-by keep clear without disappearing or becomi
   assert.ok(Math.abs(actor.side)>=3.55);
 });
 
-function roadFrame(){
+function roadFrame(loaded=false){
   const {runInNewContext}=require('node:vm');
   const {readFileSync}=require('node:fs');
-  const actors=[],text=[];
+  const actors=[],text=[],fills=new Set();
   const gradient=()=>({addColorStop(){}});
   function createElement(){
-    const canvas={ownerDocument:{getElementById(){}}},alpha=[];
+    const canvas={ownerDocument:{getElementById(id){if(loaded&&id==='streetsArt')return {naturalWidth:1536};}}},alpha=[];
     const ctx=new Proxy({
       globalAlpha:1,save(){alpha.push(this.globalAlpha);},restore(){this.globalAlpha=alpha.pop();},
       canvas,createLinearGradient:gradient,createRadialGradient:gradient,
       getTransform:()=>({a:1}),createPattern:()=>({setTransform(){}}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
-      measureText:()=>({width:48}),fillText(msg){text.push(msg);}
+      measureText:()=>({width:48}),fillText(msg){text.push(msg);},
+      fillRect(){fills.add(this.fillStyle);}
     },{get:(target,k)=>target[k]??(()=>{})});
     canvas.getContext=()=>ctx;
     return canvas;
@@ -175,16 +176,22 @@ function roadFrame(){
   };
   runInNewContext(readFileSync(require.resolve('../town.js'),'utf8'),world);
   const ctx=createElement().getContext('2d');
-  return {actors,text,draw:(p,hero)=>world.JohokuTown.draw(ctx,960,640,p,'road',hero)};
+  return {actors,text,fills,draw:(p,hero,mode='road')=>world.JohokuTown.draw(ctx,960,640,p,mode,hero)};
 }
 
-test('only the three kanji on the station facade are masked in the classic street',()=>{
-  const {text,draw}=roadFrame();
-  draw(profile({m:0,direction:1}),{time:0,dir:1.2,crowd:{people:[]}});
-  assert.ok(text.some(line=>line.includes('カミイタバシ')));
-  assert.ok(text.includes('駅')&&text.includes('南口'));
-  assert.ok(!text.some(label=>['上','板','橋'].includes(label)));
-});
+for(const [mode,loaded] of [['road',false],['road',true],['north',true]]){
+  test('classic station masks the name and its reading, keeping the exit legible: '+mode+(loaded?'':' before images load'),()=>{
+    const {text,fills,draw}=roadFrame(loaded);
+    draw(profile({m:0,direction:1}),{time:0,dir:1.2,crowd:{people:[]}},mode);
+    assert.ok(!text.some(line=>line.includes('カミイタバシ')),'the small reading must also be masked');
+    if(mode==='north')assert.ok(text.some(line=>line.includes('北口')));
+    else assert.ok(text.includes('駅')&&text.includes('南口'));
+    assert.ok(!text.some(label=>['上','板','橋'].includes(label)));
+    const colors=new Set();
+    JohokuLandmarks.stationMosaic('kana',(u,v,color)=>colors.add(color));
+    assert.ok(colors.size>=3&&[...colors].every(color=>fills.has(color)),'keep visible mosaic tiles instead of erasing the reading');
+  });
+}
 
 test('the classic street shows 肉 at the gate on the way in and on the way home',()=>{
   const {actors,text,draw}=roadFrame();

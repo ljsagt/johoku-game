@@ -98,3 +98,16 @@ test('evicting a preview also releases the drawing surfaces behind the signs and
   result.dispose();
   assert.ok(sheets.every(el=>el.width*el.height===0));
 });
+
+test('a steeper view opens the corridor while door taps follow the actual camera throughout entry',()=>{
+  for(const overhead of [0,.5,1]){
+    const p={x:11,y:6,overhead},cam=W.camera(517,908,p,0,W.hallTurn);
+    const a=cam.project(p.x,p.y),b=cam.project(p.x+cam.s,p.y+cam.c);
+    const rise=(b.y-a.y)/cam.scale;
+    if(overhead===1)assert.ok(rise>.8,'look further down to see past the rail');
+    if(!overhead)assert.ok(Math.abs(rise-Math.sin(.725))<.0001,'keep the outdoor camera');
+    const point=new THREE.Vector3(p.x+1.7,.21,p.y+.8).project(cam.camera);
+    const hit=cam.unproject((1+point.x)*517/2,(1-point.y)*908/2,.21);
+    assert.ok(Math.hypot(hit.x-p.x-1.7,hit.y-p.y-.8)<.0001);
+  }
+});

@@ -61,7 +61,7 @@
       basketMatch:'バスケ部の先輩', archeryMatch:'弓道部の先輩',
       judoMatch:'柔道部の先輩', kendoMatch:'剣道部の先輩', shorinjiMatch:'少林寺拳法部の先輩',
       classroom: ({3: '代筆屋', 5: '校正委員長'})[year] || 'ニノキン',
-      pool: '点検主任', dojo: '怒号の顧問', soccer: '十頁大将', relay: 'ゾノ', turf: '肉'
+      pool: '点検主任', dojo: 'ジャミ', soccer: '十頁大将', relay: 'ゾノ', turf: '肉'
     }[kind];
     const teacher = !geography && !street && !senior && !match && !pool && kind !== 'relay' && (!classroom || practice || ![3,5].includes(year));
     const coach = teacher && !practice ? (classroom ? 'recruit' : kind) : '';
@@ -267,6 +267,8 @@
       burst(foe.x, foe.y - 34, gold, '−' + points, punched ? 0 : 40);
       if (foe.resolve) return;
       foe.retired = time;
+      foe.moving = false;
+      if(focus===foe)clearAim();
       foe.cast = foe.dash = null;
       burst(foe.x, foe.y, mint, '降参', 65);
       if (street) {
@@ -1220,12 +1222,15 @@
 
     // Both renderers sample the same punch, recoil and wind-up. Reading a
     // frame never advances the clock, acquires a target or rolls damage.
+    // An order to stand down also clears resolve. Only an opponent who
+    // surrendered individually has a place on the floor after the fight.
+    const visibleOpponents=()=>pool?[inspector]:enemies.filter(e=>e.resolve||e.retired!=null);
     function pose(actor) {
       const hero=actor===player,chief=actor===boss,bow=actor.resolve===0;
       const height=heightFor(actor);
       const cast=actor.cast;
       const extending=cast && cast.end-time<contact*(geography?.48:.27) && counter(actor,cast,cast.end);
-      const stroke=extending || actor.attack>time && (hero?swing:actor.counter);
+      const stroke=!bow && (extending || actor.attack>time && (hero?swing:actor.counter));
       const phase=stroke ? (time-stroke.start)/stroke.life : 0;
       // On the depth axis the fighters' feet are further apart to keep
       // both bodies visible. Meet an incoming fist with a raised guard.
@@ -1246,7 +1251,7 @@
         charge:cast?clamp((time-cast.start)/(cast.end-cast.start),cast.type==='three'?Number.EPSILON:0,1):0,
         honors:actor.kind==='enemy' && roomTag==='選抜クラス',
         coach:chief?coach:'',
-        pose: bow ? 'bow' : extending || actor.attack > time || actor.dash ? 'attack' : pool ? 'idle' : 'guard'
+        pose: bow ? (time-actor.retired<.66?'bow':'down') : extending || actor.attack > time || actor.dash ? 'attack' : pool ? 'idle' : 'guard'
       };
       return {actor,appearance,chief,bracing,stroke,phase};
     }
@@ -1995,7 +2000,7 @@
         ctx.globalAlpha=1;
       }
 
-      const visible = pool ? [inspector] : enemies.filter(e => e.resolve || time - e.retired < .66);
+      const visible = visibleOpponents();
       visible.push(player);
       ctx.save();
       ctx.beginPath();
@@ -2127,7 +2132,7 @@
     return {
       act, step, draw, player, isEnemy,
       get frame(){
-        const people=[player,...(pool?[inspector]:enemies.filter(e=>e.resolve||time-e.retired<.66))].map(pose);
+        const people=[player,...visibleOpponents()].map(pose);
         return {people,time,effects,shots,loot,focus,leader,entrance,alert,technique,mastery,hurt:time<hurtUntil,
           trap:seating&&armed?{...threshold,radius:trapRadius}:null,
           cards:pool?cards:[],inspector:pool?inspector:null};

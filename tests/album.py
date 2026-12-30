@@ -37,6 +37,7 @@ with sync_playwright() as playwright:
         const paint = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
             if (text.includes('帰宅部の卒業アルバム')) window.albumCaption = text;
+            if (text === 'ジャミ') window.jamiCaption = true;
             return paint.call(this, text, ...args);
         };
     }""")
@@ -44,6 +45,7 @@ with sync_playwright() as playwright:
     location("先生たち")
     caption = page.evaluate("window.albumCaption")
     assert "平成十一年四月一日" in caption and "平成十六年三月" in caption, caption
+    assert page.evaluate("window.jamiCaption"), "the album should name the coach from the dojo fight"
     assert covered()
     page.locator("#field").tap()
     assert "ドラッグ" in page.locator("#hint").inner_text()

@@ -479,9 +479,15 @@
       const sport=activity==='basket'||activity==='archery';
       const partner=activity?{x:520,y:337,variant:3,year:2,kind:'enemy',hasBag:false,pose:'guard',
         martial:sport?'':activity,sport:sport?activity:''}:null;
-      const blocks=partner?[{l:partner.x-42,r:partner.x+42,t:partner.y-25,b:partner.y+25}]:[];
+      const spot=partner&&{l:partner.x-42,r:partner.x+42,t:partner.y-25,b:partner.y+25};
+      const blocks=spot?[spot]:[];
       return Object.assign(walker(actor,floorSpace(65,895,161,544,blocks),240),{
-        label,floor,desks:[],door,entry,activity,partner
+        label,floor,desks:[],door,entry,activity,partner,
+        setPartner(standing){
+          this.partner=standing?partner:null;
+          blocks.length=0;
+          if(this.partner)blocks.push(spot);
+        }
       });
     }
     const group=room(label),selected=group.tag==='選抜クラス';

@@ -461,6 +461,11 @@
     for(const s of [-1,1])w.rod([s*.366,.32,.912],[s*.366,.32,1.914],.024,iron,5);
     w.shade(0,.084,.013,1.37,.987,.44);
   }
+  function stationReading(w,x,y,z,cell){
+    JohokuLandmarks.stationMosaic('kana',(u,v,color)=>{
+      w.box(x+(u-11)*cell,y+.009,z+(.5-v)*cell,cell+.001,.008,cell+.001,color);
+    });
+  }
   function station(w){
     // The 2016 route leaflet shows a dark undercroft framed in beige tile,
     // five bright name panels, long fluorescent tubes and a bay above.
@@ -488,7 +493,8 @@
       w.local(0,2.37,0,-.414,()=>{
         w.box(0,-1.71,2.701,5.101,3.381,.138,'#888478',0,'metal');
         w.box(0,0,2.496,5.17,.252,.868,'#303740');
-        w.sign(-1.007,.149,3.409,2.94,.266,'カミイタバシ','#203452','#fff5d6');
+        w.sign(-1.007,.149,3.409,2.94,.266,' ','#203452','#fff5d6');
+        stationReading(w,-1.007,.149,3.409,.071);
         for(const [i,letter] of ['上','板','橋','駅','南口'].entries()){
           const x=(i-2)*1.007;
           if(i<3){
@@ -843,7 +849,9 @@
       storefront(w,'north');
       vending(w,6.638,.198);
       bicycle(w,5.821,.608,.16,'#a9493a');
-      w.sign(-7.43,.181,2.258,3.38,.544,'カミイタバシ 北口 →','#294b66','#f4e7c3');
+      w.sign(-8.09,.181,2.258,2.06,.544,' ','#294b66','#f4e7c3');
+      stationReading(w,-8.09,.181,2.258,.078);
+      w.sign(-6.40,.181,2.258,1.32,.544,'北口 →','#294b66','#f4e7c3');
       w.rod([-7.43,.121,0],[-7.43,.121,2.527],.071,iron);
     }else{
       w.local(-4.464,0,0,0,()=>storefront(w,'sweets'));

@@ -73,6 +73,8 @@
           const q=cam.unproject(x,y,n*.17);
           if(L.lift(L.plan(q))>=n*.17-.001){p=q;break;}
         }
+        const below=L.lift(L.plan(p));
+        if(below<0)p=cam.unproject(x,y,below);
         const a=area.from(p);
         return state.trip.pick(a.x,a.y);
       }
@@ -97,7 +99,7 @@
     }
     function ring(q,color,r=.36){
       if(!visible(q,45))return;
-      g.beginPath();g.ellipse(q.x,q.y,cam.scale*r,cam.scale*r*.66,0,0,pi*2);
+      g.beginPath();g.ellipse(q.x,q.y,cam.scale*r,cam.scale*r*cam.rise,0,0,pi*2);
       g.strokeStyle='#120e0b99';g.lineWidth=4;g.stroke();
       g.strokeStyle=color;g.lineWidth=1.8;g.stroke();
     }
@@ -223,7 +225,8 @@
       const next=JohokuSchool.nextStage(p);
       const wanted=itinerary?.label||next?.room;
       for(const d of hall.doors){
-        const q=L.hall(d),pin=metres(q,1.98);
+        const q=L.hall(d),front=d.dy>0||d.dx<0;
+        const pin=front?metres({x:q.x+d.dx*.85,y:q.y+d.dy*.85}):metres(q,1.98);
         if(!visible(pin))continue;
         if(encounter?.outside&&d.link!=='stairs')continue;
         const goal=d.label===wanted,danger=H.senior(d,p.year),near=hall.near===d;
@@ -231,7 +234,7 @@
         const color=goal?gold:danger?red:d.link?mint:ivory;
         const value=!fight?{...d,door:d}:encounter.fromHall(H.inset(d));
         tag(pin,text,color,value,danger||goal);
-        hit(metres(q,.97),1.7*cam.scale,2.1*cam.scale,value);
+        hit(metres(q,front?.18:.97),1.7*cam.scale,(front?1.35:2.1)*cam.scale,value);
         if(near&&goal)ring(metres(L.hall(H.inset(d,24))),color,.19);
       }
       if(!fight){
@@ -247,7 +250,7 @@
       const {p,now,fight,errand,encounter}=state;
       const {origin,yaw,to}=transform;
       display.layer(['room',inside.floor,inside.label,origin.x,origin.y,yaw,preview].join('/'),w=>{
-        w.local(origin.x,origin.y,0,yaw,()=>M.build(w,inside,preview));
+        w.local(origin.x,origin.y,0,yaw,()=>M.build(w,inside,preview&&yaw<0?'side':preview));
       });
       if(inside.floor==='classroom'){
         const group=H.room(inside.label);
@@ -306,6 +309,10 @@
       const {view,inside,flight,hall,encounter,now,fullScene,p}=state;
       let target={lift:0,...area.base};
       const key=flight?'flight':view==='study'&&encounter?.outside?'corridor':view;
+      target.overhead=key==='corridor'?1:0;
+      // In a short landscape room the opening line and controls occupy
+      // almost the bottom third. Keep the arrival point above the speech.
+      target.short=key==='study'&&width>height&&height<600;
       // Look at the front of the right-hand blackboard in the classroom
       // and from the corridor. Leave the actor's world direction alone.
       const heading=area.turn+(key==='corridor'||key==='study'&&inside.floor==='classroom'?W.hallTurn:0);
@@ -327,6 +334,7 @@
       if(motion){
         const a=clamp((now-motion.start)/motion.duration,0,1),t=a*a*(3-2*a);
         turn=motion.turn+motion.delta*t;
+        target.overhead=motion.focus.overhead+(target.overhead-motion.focus.overhead)*t;
         target.x=motion.focus.x+(target.x-motion.focus.x)*t;
         target.y=motion.focus.y+(target.y-motion.focus.y)*t;
         if(a===1)motion=null;
@@ -361,6 +369,14 @@
           person('hero',area.base,student(a),a.dir-area.turn);
         }
       }else plaza();
+      if(!fight&&!flight){
+        const place=view==='road'?hero:view==='walk'?trip:view==='corridor'?hall:view==='study'?inside:null;
+        const to=view==='walk'?L.pitchToWorld:area.to;
+        place?.fallen?.forEach((a,i)=>{
+          const look=view==='road'&&a.kind==='enemy'?{...a,kind:'rival'}:a;
+          JohokuCombat3D.fighter(person,'fallen'+i,to,a,look);
+        });
+      }
       if(fight||errand)JohokuCombat3D.draw({g,w,h,area,person,project,hit,tag,ring,pointer,visible,scale:cam.scale},s);
       if(view!=='north'&&view!=='sweets')ring(metres(area.base),gold,.38);
       display.render();

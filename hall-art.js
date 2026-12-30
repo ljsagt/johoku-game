@@ -257,6 +257,10 @@
       g.restore();
     }
 
+    for(const u of h.fallen||[]){
+      const q=project(h,w,height,u.x,u.y),x=Math.cos(u.dir),y=Math.sin(u.dir);
+      JohokuPeople.draw(g,q.x,q.y,{...u,height:122,dir:Math.atan2(x*tilt+y*sy,x+y*sx)});
+    }
     const cast=h.pupils().slice();
     if(!chasing)cast.push(a);
     const z=u=>u.y*sy+u.x*tilt;
@@ -416,6 +420,7 @@
   function study(g,inside,p,time,errand){
     const room=H.room(inside.label);
     JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,armed:inside.armed,seating:!!inside.seating});
+    for(const a of inside.fallen||[])JohokuPeople.draw(g,a.x,a.y,a);
     if(!room){
       if(inside.partner){
         const {partner,actor,activity}=inside,{x,y}=partner;

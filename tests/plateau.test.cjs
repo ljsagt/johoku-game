@@ -49,21 +49,29 @@ test('street data is clipped to the walk, covers both meshes and uses route metr
 });
 
 test('three-dimensional street includes labelled 1999 landmarks and only finite geometry',()=>{
-  const calls={}, signs=[], roof=[];
+  const calls={}, signs=[], roof=[], paints=new Set();
+  function checkReading(){
+    assert.ok(!signs.some(s=>s.includes('カミイタバシ')),'station reading must also be masked');
+    const colors=new Set();
+    JohokuLandmarks.stationMosaic('kana',(u,v,color)=>colors.add(color));
+    assert.ok(colors.size>=3&&[...colors].every(c=>paints.has(c)),'station reading must still have its blocks of ink');
+  }
   const world=new Proxy({}, {get:(_,key)=>(...args)=>{
     if(key==='local')return args[4]();
     if(key==='cutaway')return args[1]();
     if(key==='sign')signs.push(args[5]);
+    if(key==='box')paints.add(args[6]);
     if(key==='tri')roof.push(...args.slice(0,3));
     calls[key]=(calls[key]||0)+1;
     for(const n of args.flat(2))if(typeof n==='number')assert.ok(Number.isFinite(n),key+' coordinates');
   }});
   JohokuTown3D.build(world);
-  for(const name of ['上板橋','カミイタバシ','川島商店','ローソン','上板橋第四小学校']){
+  for(const name of ['川島商店','ローソン','上板橋第四小学校']){
     assert.ok(signs.some(s=>s.includes(name)),name+' should be visible without the guide');
   }
   for(const kanji of '上板橋')assert.ok(!signs.includes(kanji),'station kanji need a mosaic, not the bare raised glyph');
   assert.ok(signs.includes('駅')&&signs.includes('南口'),'the platform and exit remain readable');
+  checkReading();
   assert.ok(signs.includes('TAXI'),'traffic waits at the Kawagoe road pedestrian crossing');
   assert.ok(signs.includes('J北学園'),'a school sign is visible from the far side of the road');
   assert.ok(calls.poly>=city.roads.length,'side streets beyond the walking lane are visible');
@@ -74,6 +82,9 @@ test('three-dimensional street includes labelled 1999 landmarks and only finite 
   JohokuTown3D.plaza(world,'sweets');
   assert.ok(signs.includes('川島商店')&&signs.includes('ローソン'));
   signs.length=0;
+  paints.clear();
   JohokuTown3D.plaza(world,'north');
   assert.ok(signs.includes('MAGIC')&&!signs.includes('ローソン'));
+  assert.ok(signs.some(s=>s.includes('北口')));
+  checkReading();
 });

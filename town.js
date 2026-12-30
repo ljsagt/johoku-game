@@ -143,7 +143,8 @@
       else label(ch,l+35*i+(i===4?26:18),-149,i===4?18:23);
     }
     box(l,-136,191,11,'#204467');
-    label('カミイタバシ　 STATION',l+69,-130,8,cream);
+    JohokuLandmarks.stationMosaic('kana',(u,v,color)=>box(l+19+u*2.6,-134.5+v*2.6,2.7,2.7,color));
+    label('STATION',l+106,-130,8,cream);
     label('SOUTH',l+166,-130,7.5,cream);
     box(l+140,-136,1,11,'#151d21');
     enamel(-155,-95,52,67,'','#d9c8a5',ink,9);
@@ -1035,6 +1036,7 @@
       person(group,a.x*X,a.y*Y,{dir,moving,kind,year,variant,phase});
     }
     if(hero.fight&&hero.encounter)return streetFight(group,hero);
+    for(const a of hero.fallen||[])person(group,a.x*X,a.y*Y,a);
     if(p.threat!==null&&Math.abs(p.m-p.threat)<28){
       const a=R.at(p.threat),adult=p.rivalType==='adult',yielding=p.rivalType==='yield';
       for(const [i,lane] of (adult?[0]:[-.85,.85]).entries()){
@@ -1083,7 +1085,10 @@
     if(north){
       landmark('magic',0,-5);machine(180,-2);
       bicycle(118,16,'#9e4134');bicycle(156,26,'#155475');
-      locSign(-195,5,'カミイタバシ 北口 →',152);
+      locSign(-195,5,'',152);
+      box(-263,-69,83,18,'#294b66');
+      JohokuLandmarks.stationMosaic('kana',(u,v,color)=>box(-258+u*3.2,-65+v*3.2,3.3,3.3,color));
+      label('北口 →',-151,-59,13,'#2d3230');
       person(group,62,39,{kind:'clerk',dir:2.12});
     }else{
       sweets(-127,-8);landmark('lawson',126,-8);

@@ -109,7 +109,12 @@
     obstacle(null,x,y,.31,.32);
   }
   for(const [x,y,w,h] of fixtures.mesh)obstacle(null,x+w/2,y+h/2,w*unit||.14,h*unit||.14);
-  for(const [x,y,w,h] of tennis)obstacle('tennis',x+w/2,y+h/2,Math.min(w,h)*unit*.76+.62,.11,w>h?Math.PI/2:0);
+  // The wall along the entrance turns the corner beside the archery range.
+  // A tap here must not send the pupil across the school to the sports ground.
+  const [cx,cy,cw,ch]=JohokuCampus.site.sideCourt;
+  fixtures.courtWalls=[[cx,cy,cw,0],[cx+cw,cy,0,ch]];
+  for(const [x,y,w,h] of fixtures.courtWalls)obstacle(null,x+w/2,y+h/2,w*unit||.36,h*unit||.36);
+  for(const [x,y,w,h,level] of tennis)obstacle(level?null:'tennis',x+w/2,y+h/2,Math.min(w,h)*unit*.76+.62,.11,w>h?Math.PI/2:0);
   for(const side of [-1,1])obstacle('gate',gate.x+side*(fixtures.opening+25)/unit,gate.y+2.8/unit,50,6.2);
   // Each convex footprint is the intersection of the inward-facing half planes.
   function edges(vertices,margin) {

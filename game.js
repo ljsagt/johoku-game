@@ -44,7 +44,30 @@
   let pitch=JohokuWalkArt.pitch,encounter=null;
   let errand=null,waiting=0,chapterNote=null,speechUntil=0,blastPlayed=false;
   const speech=byId('speech');
-  function stationReading(root){
+  // Share the sign's ink with the HUD. Render it once, even while the
+  // distance and direction labels are being refreshed during the walk.
+  let stationImage;
+  function stationBadge(){
+    if(!stationImage){
+      const panel=document.createElement('canvas');
+      panel.width=23;panel.height=10;
+      const ctx=panel.getContext('2d');
+      ctx.fillStyle='#203452';ctx.fillRect(0,0,23,4);
+      ctx.fillStyle='#f4f0e4';ctx.fillRect(0,4,23,6);
+      for(const i of [0,1,2,'kana']){
+        JohokuLandmarks.stationMosaic(i,(x,y,color)=>{
+          ctx.fillStyle=color;
+          ctx.fillRect(i==='kana'?x:1+7*i+x,i==='kana'?y:y+4,1,1);
+        });
+      }
+      stationImage=panel.toDataURL();
+    }
+    const badge=document.createElement('img');
+    badge.className='stationBadge';badge.src=stationImage;
+    badge.alt='上板橋（カミイタバシ）';
+    return badge;
+  }
+  function stationReading(root,masked=false){
     // Preserve inline controls and never interpret names or save data as markup.
     if(!root.textContent.includes('上板橋'))return;
     const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[];
@@ -56,6 +79,7 @@
       const [start,...tails]=node.data.split('上板橋'),line=document.createDocumentFragment();
       line.append(start);
       for(const tail of tails){
+        if(masked){line.append(stationBadge(),tail);continue;}
         const ruby=document.createElement('ruby'),reading=document.createElement('rt');
         reading.textContent='カミイタバシ';ruby.append('上板橋',reading);
         line.append(ruby,tail);
@@ -204,7 +228,12 @@
   function enter(name,persistent=false) {
     if(view!==name&&(view==='walk'||view==='corridor'))save();
     stopInput();quiet();view=name;since=now;game.dataset.view=name;
-    if(name!=='corridor')flight=null;
+    if(name!=='corridor'){
+      flight=null;
+      if(hall)hall.fallen=null;
+    }
+    if(name!=='road')hero.fallen=null;
+    if(name!=='walk'&&trip)trip.fallen=null;
     photoZoom=null;
     game.removeAttribute('data-zoom');
     if(persistent){p.place=name;save();}
@@ -478,8 +507,9 @@
     }
     byId('chapter').textContent=tag;byId('location').textContent=title;
     byId('detail').textContent=line;byId('hint').textContent=hint;
-    if(title.includes('上板橋'))stationReading(byId('location'));
-    if(line.includes('上板橋'))stationReading(byId('detail'));
+    const atStation=view==='north'||(view==='road'&&title===R.stops[0].name);
+    if(title.includes('上板橋'))stationReading(byId('location'),atStation);
+    if(line.includes('上板橋'))stationReading(byId('detail'),atStation);
     if(hint.includes('上板橋'))stationReading(byId('hint'));
     if(field.getAttribute('aria-label')!==title)field.setAttribute('aria-label',title);
     refreshDock();
@@ -1126,6 +1156,7 @@
   }
   function rival(){
     stopInput();save();checkpoint=JSON.stringify(p);
+    hero.fallen=null;
     encounter=JohokuEncounters.road(p);
     const adult=encounter.adult;
     stage={kind:'street',name:adult?'肩がぶつかった':'かつあげに遭遇',label:R.district(p.m),
@@ -1612,7 +1643,7 @@
     for(const x of [70,590])ctx.fillRect(x,71,300,1);
     const people=[
       [faculty.recruit,'ニノキン','「見学は自由だ」'],
-      [faculty.dojo,'怒号の顧問','「静かにしろおおお！」'],
+      [faculty.dojo,'ジャミ','「静かにしろおおお！」'],
       [faculty.turf,'肉','「最後にもう一本」'],
       [faculty.physics,'ハッタリ','「ここからは大学の話だ」']
     ];
@@ -1892,6 +1923,15 @@
       [['戻る',leave,'primary']],{back:leave,style:'notes',who:practice===JohokuCombat.geographyRoom?'cartographer':seniorYear?'rival':fight?.isTeacher?'teacher':'student'});
   }
   function endAction(){
+    // Walking off the pitch cancels that bout and resets its whole lineup.
+    // Street and corridor escapes keep the part of the fight that happened.
+    if(fight?.status==='won'||(fight?.status==='playing'&&(encounter?.street||encounter?.outside))){
+      const place=encounter?.street?hero:encounter?.outside?hall:view==='walk'?trip:inside;
+      if(place){
+        place.fallen=JohokuEncounters.fallen(fight,encounter);
+        if(stage.match&&inside?.activity&&place.fallen.length)inside.setPartner(false);
+      }
+    }
     fight=errand=stage=encounter=null;practice='';waiting=0;
     fireTap=false;fireFinger=finger=waypoint=aim=null;
     game.removeAttribute('data-combat');game.removeAttribute('data-errand');
@@ -1931,6 +1971,11 @@
     if(!outside&&!lesson.room&&!room&&inside?.floor!==lesson.kind&&!(lesson.kind==='dojo'&&inside?.activity==='judo')){
       inside=H.study(lesson.label,lesson.kind,lesson.kind==='pool'?hall?.near:null);
       enter('study');
+    }
+    if(outside)trip.fallen=null;
+    else{
+      inside.fallen=null;
+      if(lesson.match&&inside.activity)inside.setPartner(true);
     }
     stage=lesson;practice=room;
     if(!lesson.seniorYear)S.begin(p,lesson.kind);

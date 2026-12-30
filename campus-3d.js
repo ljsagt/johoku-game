@@ -208,7 +208,9 @@
         }
         return [x,end];
       });
-      poly(scaled(outline),0,'#9d9b90','concrete');
+      const [cx,cy,cw,ch,level]=site.sideCourt;
+      const opening=[rect({x:cx,y:cy,w:cw,h:ch})];
+      poly(scaled(outline),0,'#9d9b90','concrete',opening);
       around(scaled(outline),0,false,(d,i)=>{
         if(i===2)return;
         const opening=i===0?(434+12)*u/2-spots.south.x:i===1?((outline[1][1]+end)/2-205)*u:null;
@@ -229,7 +231,19 @@
         }
       });
       poly(scaled([[38,369],[154,369],[154,391],[341,391],[341,539],[251,539],
-        [225,505],[266,492],[220,455],[184,480],[135,464],[135,390],[38,390]]),.009,'#a78e7b','tile');
+        [225,505],[266,492],[220,455],[184,480],[135,464],[135,390],[38,390]]),.009,'#a78e7b','tile',opening);
+      box((cx+cw/2)*u,(cy+ch/2)*u,-.37,cw*u,ch*u,.37+level,'#997d5d',0,'soil');
+      for(const [x,y,w,h] of fixtures.courtWalls){
+        const length=(w+h)*u;
+        local((x+w/2)*u,(y+h/2)*u,level,w?0:PI/2,()=>{
+          box(0,0,0,length,.36,.86,'#a39a8b',0,'concrete');
+          box(0,0,.86,length+.15,.45,.08,'#d3cbbb',0,'concrete');
+          for(let i=1;i<length;i+=1.5){
+            box(i-length/2,0,.03,.016,.365,.82,'#756b58');
+            if(!w)oval(i-length/2,0,1.03,.81,.37,.28,'#545a37','leaf');
+          }
+        });
+      }
       // Patched pavers follow the same 2.55 tiles/m as the material shader.
       for(let i=0;i<110;i++){
         const x=(Math.floor((273+random()*62)*u*2.55)+.5)/2.55;
@@ -917,11 +931,11 @@
           }
         });
       }
-      for(const [x,y,width,length] of site.tennis){
+      for(const [x,y,width,length,level=0] of site.tennis){
         const d=Math.min(width,length)*u*.76,l=Math.max(width,length)*u*.81;
-        local((x+width/2)*u,(y+length/2)*u,0,width>length?PI/2:0,()=>{
-          floor(0,0,.02,d*1.27,l*1.19,'#737e69','soil');
-          floor(0,0,.023,d,l,'#7b8e7e','soil');
+        local((x+width/2)*u,(y+length/2)*u,level,width>length?PI/2:0,()=>{
+          floor(0,0,.02,d*1.27,l*1.19,level?'#ad9873':'#737e69','soil');
+          floor(0,0,.023,d,l,level?'#b69f77':'#7b8e7e','soil');
           for(const s of [-1,1]){
             line(s*d/2,0,.057,l);
             line(s*d*.38,0,.057,l);

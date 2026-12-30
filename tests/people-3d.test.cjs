@@ -60,6 +60,21 @@ test('one camera sees a boy grow, but entering a battle or climbing a stair neve
   people.dispose();
 });
 
+test('Jami stands shorter and broader than a patrol teacher, including in profile',()=>{
+  const {frame,bodies,people}=crowd();
+  const measure=coach=>{
+    frame({kind:'teacher',coach});
+    const bounds=new THREE.Box3().setFromObject(bodies()[0],true);
+    assert.ok(Math.abs(bounds.min.y)<.015,'the shoes stay on the mat');
+    return bounds.getSize(new THREE.Vector3());
+  };
+  const patrol=measure(''),jami=measure('dojo');
+  assert.ok(jami.y<patrol.y*.95,'distinctly shorter at the same zoom');
+  assert.ok(jami.x>patrol.x*1.1,'broad shoulders');
+  assert.ok(jami.z>patrol.z*1.08,'stockier from the side too');
+  people.dispose();
+});
+
 test('both fists reach full extension at combat contact, return to guard and keep a foot planted in eight directions',()=>{
   const {frame,bone,people}=crowd();
   for(const dir of Array.from({length:8},(_,i)=>i*Math.PI/4))for(const punchSide of [-1,1]){
@@ -191,5 +206,31 @@ test('the geography teacher towers just above a senior and carries both tools on
   assert.ok(bone('right shoe').y>bone('left shoe').y+.06);
   render({pose:'bow'});
   assert.ok(bone('head').y<height-.31);
+  people.dispose();
+});
+
+test('downed figures rest across the impact point, with no walking, attacks or floating gear',()=>{
+  const {frame,bodies,people}=crowd();
+  const lift=1.7;
+  for(const actor of [
+    {kind:'enemy',year:1},{kind:'enemy',variant:5},{kind:'teacher',coach:'dojo'},
+    {kind:'passer',variant:1},{kind:'visitor'},{kind:'cartographer'},
+    {kind:'enemy',martial:'kendo'},{kind:'enemy',sport:'archery'},{kind:'enemy',sport:'basket'}
+  ]){
+    const rest={...actor,lift,pose:'down',dir:0};
+    frame({...rest,pose:'attack',swing:.32});
+    const [hit]=frame(rest);
+    assert.equal(hit,undefined,'no active hand or beam');
+    const body=bodies()[0],bounds=new THREE.Box3().setFromObject(body,true);
+    assert.ok(Math.abs(bounds.min.y-lift)<.02,'rests on the local floor');
+    assert.ok(bounds.max.y-lift<.62,'no standing limbs or raised weapons');
+    assert.ok(bounds.min.x<2.42&&bounds.max.x>3.58,'the body spans both sides of the impact');
+    const joints=()=>body.skeleton.bones.map(b=>b.matrixWorld.toArray());
+    const first=joints();
+    frame({...rest,moving:true,run:true,phase:1,t:2,charge:.7,recoil:.8});
+    assert.deepEqual(joints(),first,'neither idle breathing nor leftover attack state moves a downed actor');
+    frame({...rest,pose:'idle'});
+    assert.ok(new THREE.Box3().setFromObject(body,true).max.y>lift+1.3,'the same rig can stand again');
+  }
   people.dispose();
 });

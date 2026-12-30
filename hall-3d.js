@@ -121,6 +121,31 @@
         d,x:((d.y-wall.y)*dx-(d.x-wall.x)*dy)/scale,r:d.link==='stairs'?1.19:.75
       })).sort((a,b)=>a.x-b.x);
       const gallery=wall.court&&!doors.some(({d})=>d.year);
+      // The two walls between the corridor and the camera are shown in
+      // section along their entire length. Rooms keep their full exterior.
+      const section=(full,low)=>{
+        if(dy<=0&&dx>=0)return full();
+        w.when(Array.isArray,low);
+        w.when(key=>!Array.isArray(key),full);
+      };
+      const sill=(a,b)=>{
+        if(b-a<.001)return;
+        const x=(a+b)/2;
+        box(x,-.076,0,b-a,.173,.185,enamel,0,'paint');
+        box(x,.011,0,b-a,.024,.096,ink,0,'concrete');
+        box(x,-.074,.185,b-a,.21,.04,alloy,0,'metal');
+      };
+      function panel(a,b,furnish){
+        // Continue the sill around the two courtyard corners as far as
+        // the neighbouring run of windows would project onto this floor.
+        if(wall.court&&dx>0&&a===-span/2){
+          sill(a,a+2.2);a+=2.2;
+        }
+        if(wall.court&&dy<0&&b===span/2){
+          sill(b-.85,b);b-=.85;
+        }
+        section(()=>facade(a,b,gallery,reverse,furnish),()=>sill(a,b));
+      }
       local(wall.x/scale,wall.y/scale,0,yaw,()=>{
         lowerStoreys(span);
         let start=-span/2;
@@ -130,25 +155,25 @@
           const neighbour=side=>doors.find(a=>Math.abs(a.x-x-side*10)<.001)?.d.label;
           if(d.year||['junior','senior','library','pool','nurse','gym'].includes(d.link)){
             const left=x-158/96,right=x+802/96;
-            panel(start,left,gallery,reverse);
+            panel(start,left);
             w.when(key=>!open(key,d.label),()=>{
-              panel(left,x-r,gallery,reverse);
-              panel(x+r,right,gallery,reverse,!d.year);
-              local(x,0,0,0,()=>opening(d,r,reverse,false,neighbour));
+              panel(left,x-r);
+              panel(x+r,right,!d.year);
+              local(x,0,0,0,()=>opening(d,r,reverse,false,neighbour,section));
             });
-            w.when(key=>open(key,d.label),()=>local(x,0,0,0,()=>opening(d,r,reverse,true,neighbour)));
+            w.when(key=>open(key,d.label),()=>local(x,0,0,0,()=>opening(d,r,reverse,true,neighbour,section)));
             start=right;
           }else{
-            panel(start,x-r,gallery,reverse);
-            local(x,0,0,0,()=>opening(d,r,reverse,false,neighbour));
+            panel(start,x-r);
+            local(x,0,0,0,()=>opening(d,r,reverse,false,neighbour,section));
             start=x+r;
           }
         }
-        panel(start,span/2,gallery,reverse);
+        panel(start,span/2);
       });
     }
 
-    function panel(start,end,gallery,reverse,furnish=true){
+    function facade(start,end,gallery,reverse,furnish=true){
       const span=end-start;
       if(span<.001)return;
       const x=(start+end)/2;
@@ -253,12 +278,12 @@
       sign(0,.139,1.966,w*.73,.132,'連　絡　事　項','transparent',cream,reverse);
     }
 
-    function opening(d,r,reverse,active,neighbour){
+    function opening(d,r,reverse,active,neighbour,section){
       if(!d.link||['pool','canteen','library','nurse','gym','counter','computer'].includes(d.link))
-        roomBay(d,active,neighbour);
+        roomBay(d,active,neighbour,section);
       if(['exit','bridge','atrium'].includes(d.link)){
         connector(d.link==='exit');
-        sign(0,.18,2.789,1.22,.246,'非 常 口','#176244',cream,reverse);
+        section(()=>sign(0,.18,2.789,1.22,.246,'非 常 口','#176244',cream,reverse),()=>{});
       }
       if(d.link==='junior'||d.link==='senior'){
         local(322/96,0,0,0,()=>{
@@ -279,8 +304,17 @@
             box(i*.10,-roomDepth-.28,.003,.034,.354,.006,'#8d8a78',0,'metal');
         });
       }
-      if(d.year&&active)w.when(Array.isArray,()=>frame(d,r,reverse,active));
-      else frame(d,r,reverse,active);
+      section(()=>{
+        if(d.year&&active)w.when(Array.isArray,()=>frame(d,r,reverse,active));
+        else frame(d,r,reverse,active);
+      },()=>{
+        box(0,0,.004,2*r,.215,.009,alloy,0,'metal');
+        for(const edge of [-1,1]){
+          box(edge*(r+.046),0,0,.092,.26,.299,ink,0,'metal');
+          box(edge*(r+.046),0,.299,.096,.265,.023,brass,0,'metal');
+        }
+        if(d.link==='stairs')landing(r,true);
+      });
     }
     function frame(d,r,reverse,active){
       const stair=d.link==='stairs';
@@ -372,19 +406,20 @@
       }
     }
 
-    function landing(r){
+    function landing(r,low=false){
       for(let i=0;i<10;i++){
         const z=(i+1)*.17,y=-i*.287-.145;
         box(-.53,y,-.01,r+.09,.289,z,'#9e9a8f',0,'concrete');
         box(-.53,y+.125,z-.005,r+.08,.043,.009,'#d0cdbb',0,'metal');
         box(.67,y,-1.85,r-.15,.288,1.80-z,'#686864',0,'concrete');
       }
+      box(0,-3.33,-.1,r*2,.91,1.8,'#747570',0,'concrete');
+      if(low)return;
       for(let i=0;i<6;i++){
         const y=-i*.55-.1;
         rod([.13,y,0],[.13,y,1.04-y*.59],.024,ink,6,'metal');
       }
       rod([.13,.08,1],[.13,-3.04,2.81],.048,iron,8,'metal');
-      box(0,-3.33,-.1,r*2,.91,1.8,'#747570',0,'concrete');
       box(0,-3.72,1.7,r*2,.12,1.4,'#9ca995',0,'glass');
       for(const side of [-1,1]){
         box(side*r,-1.84,-.1,.093,3.73,3.2,plaster,0,'concrete');
@@ -395,25 +430,32 @@
 
     // A muted cutaway beyond closed transoms prevents the hall from
     // floating in empty sky. On entry the full playable room takes its place.
-    function roomBay(d,active,neighbour){
+    function roomBay(d,active,neighbour,section){
       const half=roomDepth/2;
       local(322/96,-half,0,0,()=>{
         box(0,0,zFloor-.42,9.985,roomDepth-.01,.27-zFloor,'#918d7d',0,'concrete');
         local(0,-half,0,0,()=>lowerStoreys(10));
         if(active)return;
-        box(0,0,-.16,9.985,roomDepth-.01,.16,d.link?'#79766a':'#715138',0,d.link?'concrete':'wood');
+        const surface={library:['#77815a','carpet'],pool:['#b1aea2','tile'],gym:['#ad7438','wood'],
+          canteen:['#a6a08c','tile'],nurse:['#98a295','tile'],counter:['#958771','tile']}[d.link];
+        const [color,material]=surface||(d.link?['#79766a','concrete']:['#715138','wood']);
+        box(0,0,-.16,9.985,roomDepth-.01,.16,color,0,material);
+        if(surface)local(0,half,0,Math.PI,()=>JohokuRooms3D.glimpse(w,d.link));
         box(0,.06-half,0,9.98,.1,2.96,'#a0957c',0,'stucco');
         // A shared side belongs to the playable room, including its cutaway.
         for(const side of [-1,1]){
           const other=neighbour(side);
-          const partition=()=>{
+          const partition=()=>section(()=>{
             box(4.963*side,0,0,.066,roomDepth,2.97,'#8d8168',0,'stucco');
             if(side>0&&d.year){
               box(4.894,0,.855,.11,5.94,1.692,'#60402b',0,'wood');
               box(4.826,0,.931,.038,5.81,1.545,'#223f31',0,'paint');
               box(4.79,0,.9,.127,5.87,.071,'#8e6438',0,'wood');
             }
-          };
+          },()=>{
+            box(4.963*side,0,0,.088,roomDepth,.196,enamel,0,'paint');
+            box(4.963*side,0,.196,.121,roomDepth,.03,alloy,0,'metal');
+          });
           if(other)w.when(key=>!open(key,other),partition);
           else partition();
         }

@@ -262,3 +262,29 @@ test('enter the adjacent judo and kendo halls on foot at different doors',()=>{
     assert.equal(trip.pick(door.x,door.y).id,id);
   }
 });
+
+test('the common entrance is paved all the way past the former net, with the side court behind a wall by archery',()=>{
+  const door=spots.find(s=>s.id==='common');
+  const trip=create({x:door.x,y:446});
+  for(let y=402;y<=443;y+=3)for(const x of [195.5,door.x,door.x+9]){
+    assert.ok(walkable(x,y),'clear paving at '+[x,y]);
+    assert.notEqual(trip.pick(x,y)?.id,'tennis');
+  }
+  assert.ok(trip.go(door));
+  assert.equal(trip.path.length,1,'no detour around a net to reach the common door');
+  const {tennis,buildings:{archery}}=JohokuCampus.site;
+  const [x,y,w,h]=tennis.find(([,y])=>y>archery.y);
+  assert.ok(x>archery.x+archery.w&&x+w<door.x-14,'side court must end before the approach');
+  assert.ok(!walkable(x+w,y+h/2)&&!walkable(x+w/3,y),'walls separate the lower playing area from the approach');
+  assert.ok(!walkable(x+w/2,y+h/2)&&walkable(x+w/4,y+h/2),'the net belongs on the recessed court');
+  assert.ok(trip.go({x:x+w/4,y:y+h/2}),'route around the retaining wall to the open end');
+});
+
+test('old saves on the newly separated court edge can still walk back to the entrance',()=>{
+  const [x,y,w,h]=JohokuCampus.site.sideCourt;
+  for(const start of [{x:x+w,y:y+h/2},{x:x+w/2,y}]){
+    const trip=create(start);
+    assert.ok(Math.hypot(trip.actor.x-start.x,trip.actor.y-start.y)<5);
+    assert.ok(trip.go(spots.find(s=>s.id==='common')));
+  }
+});

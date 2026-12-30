@@ -254,3 +254,67 @@ test('a period classroom keeps its chalk work and pupils’ notebooks in the hal
     assert.deepEqual(details(true),details(false));
   }
 });
+
+test('the whole pool corridor stays visible over the near wall, including pupils away from the player',()=>{
+  const hall=JohokuHall.create('共通棟1階'),scene=new THREE.Scene(),world=JohokuWorld3D.builder();
+  JohokuHall3D.build({...world,tree(){},sign(){},shade(){}},hall);
+  const floor=world.finish(scene);
+  scene.updateMatrixWorld();
+  floor.select([]);
+  const visible=floor.root.children.filter(o=>o.visible);
+  const view=new THREE.Vector3(-.32,1.5,1).normalize();
+  for(const x of [580,700,788,870,941,1110]){
+    const eye=new THREE.Vector3(x/75,.28,(519-24)/75);
+    assert.equal(new THREE.Raycaster(eye,view,0,3.8).intersectObjects(visible).length,0,'blocked near '+x);
+  }
+  const wall=(height,side)=>new THREE.Raycaster(new THREE.Vector3(700/75,height,400/75),new THREE.Vector3(0,0,side),0,1.75).intersectObjects(visible);
+  assert.ok(wall(.1,1).length,'keep the floor boundary');
+  assert.ok(wall(1.4,-1).length,'the back wall still carries the doors and displays');
+  floor.dispose();
+});
+
+test('room partitions and courtyard corners do not break the cutaway on turns',()=>{
+  for(const [label,points] of [
+    ['共通棟1階',[[968,495],[1712,495]]],
+    ['高2B組',[[-95,1132],[-95,1180],[4155,4182],[168,495]]]
+  ]){
+    const h=JohokuHall.create(label),scene=new THREE.Scene(),world=JohokuWorld3D.builder();
+    const w={...world,tree(){},sign(){},shade(){}};
+    JohokuHall3D.build(w,h);
+    if(h.near?.year){
+      const {origin,yaw}=JohokuLocations3D.classroom(h.near);
+      w.local(origin.x,origin.y,0,yaw,()=>JohokuRooms3D.build(w,JohokuHall.study(label),'side'));
+    }
+    const floor=world.finish(scene);
+    scene.updateMatrixWorld();
+    floor.select([label]);
+    const meshes=floor.root.children.filter(o=>o.visible);
+    const view=new THREE.Vector3(-.32,1.53,1).normalize();
+    for(const [x,y] of points){
+      const ray=new THREE.Raycaster(new THREE.Vector3(x/75,.25,y/75),view,0,3.8);
+      assert.equal(ray.intersectObjects(meshes).length,0,[label,x,y]);
+    }
+    floor.dispose();
+  }
+});
+
+test('the open side of the common corridor shows the same library shelf and pool lanes up to entry',()=>{
+  for(const [link,x,y,min,max] of [['library',185,305,1.7,2],['pool',480,350,.018,.08],['canteen',480,248,.66,.93]]){
+    const service=JohokuHall.services[link];
+    const h=JohokuHall.create(JohokuHall.floor(service.wing,service.floor).label);
+    const d=h.doors.find(d=>d.link===link),scene=new THREE.Scene(),world=JohokuWorld3D.builder();
+    JohokuHall3D.build({...world,tree(){},sign(){},shade(){}},h);
+    const floor=world.finish(scene);
+    scene.updateMatrixWorld();
+    const q=JohokuLocations3D.classroom(d,false).to({x,y});
+    const ray=new THREE.Raycaster(new THREE.Vector3(q.x,3,q.y),new THREE.Vector3(0,-1,0),0,4);
+    const height=key=>{
+      floor.select(key);
+      return ray.intersectObjects(floor.root.children.filter(o=>o.visible))[0]?.point.y;
+    };
+    const z=height([]);
+    assert.ok(z>=min&&z<=max,[link,z]);
+    if(link!=='canteen')assert.ok(height(d.label)<.001,'the occupied room takes over without a duplicate');
+    floor.dispose();
+  }
+});

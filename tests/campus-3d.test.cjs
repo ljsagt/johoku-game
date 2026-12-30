@@ -323,3 +323,14 @@ test('two pairs of outdoor baskets sit inside a mesh fence with an open path at 
   assert.ok(sample(edge,center.y-4,5).height>2.4,'perimeter top rail');
   layer.dispose();
 });
+
+test('the forecourt and office path remain paved above the recessed court by the archery range',()=>{
+  const {under,layer}=campus(),u=L.unit;
+  const {tennis,buildings:{archery}}=JohokuCampus.site;
+  const [x,y,w,h]=tennis.find(([,y])=>y>archery.y);
+  const tile=under(195.5*u,420.5*u),court=under((x+w/4)*u,(y+h/2)*u);
+  assert.ok(tile.height<.02&&tile.color.r>tile.color.g,'the old net is now on the paved side');
+  assert.ok(court.height<-.10&&Math.abs(L.lift({x:x+w/4,y:y+h/2})-court.height)<.04);
+  assert.ok(under((x+w)*u,(y+h/2)*u,1.5).height>.5,'look across the retaining wall from the paved path');
+  layer.dispose();
+});

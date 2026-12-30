@@ -85,6 +85,28 @@ with sync_playwright() as pw:
                                    "frame3D.people.some(a=>a.kind==='hero')")
             assert not errors, errors
 
+        # The station reading and name are masked together in the corner,
+        # while the exits, player name and unrelated place names stay clear.
+        page.set_viewport_size({"width": 390, "height": 844})
+        start("road", name="上板橋", m=0, threat=None)
+        for exit_name in ("南口", "北口"):
+            if exit_name == "北口":
+                press("北口ゲーセン")
+            assert page.locator("#pupilName").inner_text() == "上板橋"
+            assert "駅 "+exit_name in page.locator("#location").inner_text()
+            for line in (["location", "detail"] if exit_name == "北口" else ["location"]):
+                assert page.locator("#"+line).evaluate("""el=>{
+                  const badge=el.querySelector('img');
+                  if(!badge || !badge.alt.includes('カミイタバシ') || !badge.naturalWidth)return false;
+                  const size=badge.getBoundingClientRect(),em=parseFloat(getComputedStyle(el).fontSize);
+                  return size.width>em*2 && size.width<=em*3.5 && size.height<=em*1.5
+                    && el.scrollWidth<=el.clientWidth;
+                }"""), (engine, exit_name, line)
+        page.set_viewport_size({"width": 1030, "height": 700})
+        start("road", m=page.evaluate("JohokuRoute.stops[3].m"), threat=None)
+        assert page.locator("#location ruby rt").text_content()=="カミイタバシ"
+        assert not page.locator("#mission img").count()
+
         start("corridor", hall={"label": "中1A組"})
         press("メニュー")
         press("軽量表示にする")

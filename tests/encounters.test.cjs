@@ -189,3 +189,49 @@ test('returning chalk continues down the street past the old classroom bounds',(
   fight.step(.25);
   assert.ok(foe.resolve<begin,'a target a few paces ahead is in throwing range');
 });
+
+test('a win leaves both bullies on the pavement, with no dependency on the former combat origin',()=>{
+  const {road,fight}=shake(false,212,-2,1);
+  for(let i=0;i<2400&&fight.status==='playing';i++)fight.step(1/60,{fire:true});
+  assert.equal(fight.status,'won');
+  const fallen=E.fallen(fight,road);
+  assert.equal(fallen.length,2);
+  for(const [i,a] of fallen.entries()){
+    const pos=road.toStreet(fight.frame.people[i+1].actor);
+    assert.deepEqual({x:a.x,y:a.y},pos);
+    assert.equal(a.pose,'down');
+    assert.equal(a.moving,false);
+    assert.ok(!('resolve' in a||'cast' in a));
+  }
+});
+
+test('winning by another means never knocks out someone who only stopped fighting',()=>{
+  const frame={people:[{actor:{x:450,y:300,resolve:0,retired:0},appearance:{dir:1.2}},
+    {actor:{x:600,y:315,resolve:0},appearance:{dir:0}}]};
+  const fallen=E.fallen({frame});
+  assert.equal(fallen.length,1);
+  assert.equal(fallen[0].x,450);
+});
+
+test('the hall keeps a defeated pursuer at his exact world position but not anyone left inside',()=>{
+  for(const label of ['中2D組','高2D組']){
+    const hall=H.create(label),inside=H.study(label),door=hall.near;
+    const chase=E.pursuit(inside,hall,door);
+    const stepOut=a=>{
+      Object.assign(a,{x:H.seating.door.x,y:533});
+      chase.slide(a,a.x,524);
+      assert.ok(chase.inHall(a));
+    };
+    stepOut(inside.actor);
+    const actor={retired:1},appearance={dir:1.08,kind:'enemy'};
+    stepOut(actor);
+    const frame={people:[{actor,appearance},{actor:{x:422,y:312,retired:1},appearance}]};
+    const group=E.fallen({frame},chase);
+    assert.equal(group.length,1);
+    const room=JohokuLocations3D.classroom(door);
+    const a=room.to(actor),b=room.to({x:actor.x+Math.cos(appearance.dir),y:actor.y+Math.sin(appearance.dir)});
+    const after=JohokuLocations3D.hall(group[0]);
+    assert.ok(Math.hypot(after.x-a.x,after.y-a.y)<1e-7);
+    assert.ok(Math.abs(group[0].dir-Math.atan2(b.y-a.y,b.x-a.x))<1e-7);
+  }
+});

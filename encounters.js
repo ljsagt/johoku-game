@@ -74,17 +74,32 @@
       const pos=hall.actor;
       return outside.has(actor)&&Math.hypot(pos.x-door.x,pos.y-door.y)>H.scale*1.55&&hall.onCorner(pos);
     }
+    function hallPose(a,dir){
+      const q=toHall(a),towards=toHall({x:a.x+Math.cos(dir),y:a.y+Math.sin(dir)});
+      return {...q,dir:Math.atan2(towards.y-q.y,towards.x-q.x)};
+    }
     function returnToClass(frame){
       // Hand the visible runners to the corridor, without their combat
       // hitboxes, attacks or markers. Keep their last rendered direction.
       for(const {actor:a,appearance} of frame.people)if(a!==actor&&outside.has(a)&&a.resolve){
         const {kind,year,variant,phase,dir}=appearance;
-        const q=toHall(a),towards=toHall({x:a.x+Math.cos(dir),y:a.y+Math.sin(dir)});
-        hall.returnPupil(door,{...q,kind,year,variant,phase,dir:Math.atan2(towards.y-q.y,towards.x-q.x)});
+        hall.returnPupil(door,{...hallPose(a,dir),kind,year,variant,phase});
       }
     }
-    return {pursuit:true,actor,desks,seating,corner,slide,toHall,fromHall,direction,escaped,returnToClass,
+    return {pursuit:true,actor,desks,seating,corner,slide,toHall,fromHall,direction,escaped,returnToClass,hallPose,
       get outside(){return outside.has(actor);},inHall:a=>outside.has(a)};
   }
-  globalThis.JohokuEncounters={road,pursuit,rivals};
+  // A visit owns the drawing, never an active combatant or a saved NPC.
+  // Transfer coordinates before the temporary combat origin disappears.
+  function fallen(fight,encounter){
+    const group=[];
+    for(const {actor:a,appearance} of fight.frame.people){
+      if(a.retired==null||encounter?.outside&&!encounter.inHall(a))continue;
+      const point=encounter?.street?encounter.toStreet(a):encounter?.outside?
+        encounter.hallPose(a,appearance.dir):{x:a.x,y:a.y};
+      group.push({...appearance,...point,moving:false,pose:'down',swing:0,recoil:0,melee:''});
+    }
+    return group;
+  }
+  globalThis.JohokuEncounters={road,pursuit,rivals,fallen};
 })();

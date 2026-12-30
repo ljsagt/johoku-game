@@ -87,12 +87,16 @@ with sync_playwright() as pw:
         assert page.evaluate("seen.attack") and "witness" in p["evidence"]
         assert p["money"] == 501 and p["giveWay"] and not p["targeted"]
         assert p["encounters"] == 1
+        page.wait_for_function("() => !frame3D.state.fight")
+        assert page.evaluate("frame3D.people.filter(a=>a.pose==='down' && a.kind==='rival').length")==2
 
         # An unrelated adult on the homeward trip must not reset the bullies' memory.
         approach((339, 323), rivalType="adult", targeted=True)
         p = finish("Space")
         assert page.evaluate("seen.attack") and "witness" in p["evidence"]
         assert p["targeted"] and not p["giveWay"] and p["money"] == 501 and p["encounters"] == 0
+        page.wait_for_function("() => !frame3D.state.fight")
+        assert page.evaluate("frame3D.people.filter(a=>a.pose==='down').map(a=>a.kind)")==["passer"]
 
         # Wait for the actual charge to land. Only the first loss may take money.
         approach((202, 218), hp=1)

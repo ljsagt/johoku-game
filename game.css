@@ -144,6 +144,7 @@ header button,footer button{pointer-events:auto}
 #mission::before{content:"";position:absolute;left:-2px;top:50%;width:6px;height:6px;transform:translate(-50%,-50%) rotate(45deg);background:#8a2414;border:1px solid #f4dba1;box-shadow:0 0 0 2px #211609}
 #chapter{font-size:11px;letter-spacing:.09em;color:var(--gold);display:block;line-height:1.5}
 ruby rt{font:600 max(.53em,8px)/1.1 Georgia,serif;letter-spacing:.02em}
+#mission .stationBadge{width:3em;height:1.3em;vertical-align:-.11em;margin-right:.15em;image-rendering:pixelated}
 #location{font-family:var(--serif);letter-spacing:.05em;font-weight:850;font-size:21px;line-height:1.35;margin:2px 0 1px}
 #detail{font-size:12px;letter-spacing:.025em;line-height:1.5;color:#e9dac3}
 #pathMeter{margin-top:6px;background:#15120f;overflow:hidden;height:3px}

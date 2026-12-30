@@ -9,6 +9,8 @@
   const street=({x,y})=>({x:gateX-x,y:gateY-y});
   function lift({x,y}){
     if(W.onLanding({x,y}))return 3.4;
+    const [left,top,w,h,level]=JohokuCampus.site.sideCourt;
+    if(x>left&&x<left+w&&y>top&&y<top+h)return level;
     const s=JohokuCampus.site.steps;
     if(x<s.x-3||x>s.x+s.w+3||y<s.y||y>s.y+s.h)return 0;
     return Math.floor((y-s.y)*20/s.h)*.17;

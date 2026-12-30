@@ -3,6 +3,10 @@
   'use strict';
   const red='#ff8060',gold='#ffd17a',mint='#87efc9',tau=Math.PI*2;
   const offset=(a,angle,r,s=0)=>({x:a.x+r*Math.cos(angle)-s*Math.sin(angle),y:a.y+r*Math.sin(angle)+s*Math.cos(angle)});
+  function fighter(person,key,to,a,look){
+    const dir=look.dir||0,m=to(a),n=to(offset(a,dir,1));
+    person(key,m,look,Math.atan2(n.y-m.y,n.x-m.x));
+  }
   function draw({g,w,h,person,area,project,hit,tag,ring,pointer,visible,scale},s){
     const {fight,errand,inside,trip,waypoint}=s;
     const hero=fight?.player||inside?.actor||JohokuLocations3D.pitch.locate(trip.actor);
@@ -130,10 +134,8 @@
     }
     for(const {actor:a,appearance,chief} of people){
       const hero=a===fight.player,q=project(a);
-      const dir=appearance.dir||0;
-      const m=area.to(a),n=area.to(offset(a,dir,1));
       const kind=s.encounter?.street&&!hero&&!s.encounter.adult?'rival':appearance.kind;
-      person(hero?'hero':'opponent'+a.slot,m,{...appearance,kind},Math.atan2(n.y-m.y,n.x-m.x));
+      fighter(person,hero?'hero':'opponent'+a.slot,area.to,a,{...appearance,kind});
       if(hero||a===inspector||!a.resolve)continue;
       const top=project(a,kind==='cartographer'?2.45:chief?2.11:1.97),color=a.weak>time?gold:red;
       if(!visible(q,70)){pointer(q,red,{x:a.x,y:a.y-23});continue;}
@@ -200,5 +202,5 @@
     }
     g.restore();
   }
-  globalThis.JohokuCombat3D={draw};
+  globalThis.JohokuCombat3D={draw,fighter};
 })();

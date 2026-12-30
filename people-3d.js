@@ -78,7 +78,7 @@
     const bag=tool==='bag'||sport?'':JohokuPeople.bagStyle(p);
     const width=malePupil?([1,.92,.95,.98,1.02,1.05,1.075][year]||1)*
       (martial||sport?1.045:hero?1:[1,.96,.97,1.045,1.02,.94][v]):
-      role===2?1.30:role===3?1.03:teacher?1.14:long? .91:1.04;
+      role===1?1.48:role===2?1.30:role===3?1.03:teacher?1.14:long? .91:1.04;
     const coat=role>=0?[0xe1d9c9,0x383359,0x2b282e,0x292738][role]:
       teacher?[0x9a3428,0x254744,0x324760][v%3]:
       kind==='passer'?[0x315875,0x936037,0x31514c,0x813b4e,0x958066,0x823e2e][v]:
@@ -168,9 +168,9 @@
       bone('right cuff'),bone('right hand'),bone('left thigh'),bone('left shin'),bone('left shoe'),
       bone('left sleeve'),bone('left cuff'),bone('left hand')];
     const handTool=bone('grip');
-    const size=a.malePupil?1.04-(a.year-1)*.014:teacher?1.035:1;
-    const body=profile=>profile.map(([y,x,z,...rest])=>[y,x*w,z*(role===2?1.35:1),...rest]);
-    const deep=role===2?1.35:1;
+    const size=a.malePupil?1.04-(a.year-1)*.014:role===1?1.11:teacher?1.035:1;
+    const deep=role===1?1.42:role===2?1.35:1;
+    const body=profile=>profile.map(([y,x,z,...rest])=>[y,x*w,z*deep,...rest]);
 
     function rig(){
       const g=new THREE.BufferGeometry();
@@ -446,8 +446,8 @@
 
     for(const side of [-1,1]){
       const [thigh,shin,shoe,sleeve,cuff,hand]=sides.slice(side<0?0:6);
-      const leg=martial==='kendo'?1.25:teacher?1.045:.96;
-      const arm=teacher?1.13:1,cloth=role===3?0x738292:coat;
+      const leg=role===1?1.28:martial==='kendo'?1.25:teacher?1.045:.96;
+      const arm=role===1?1.34:teacher?1.13:1,cloth=role===3?0x738292:coat;
       const calf=martial?0xe4dcd3:shorts?ivory:pants;
       sweep(thigh,shorts?skin:pants,[[-44,6.4*leg,6.9],[-40,7.1*leg,7.8,.3,0,1.13],
         [-35,7.23*leg,7.8,-.25,0,.75],[-14,7.9*leg,8.45],[-7,7.62*leg,8.05],[0,7.23*leg,7.3,-.7],[4,6.82*leg,7,-1]]);
@@ -580,6 +580,33 @@
     aim(second,end,lower);
     return axis;
   }
+  // The hips stay at the last ground position. With the rig on its back,
+  // local Z is height above the floor, including the depth of a schoolbag.
+  function rest({bones,look:a,size}){
+    const [waist,head]=bones,robot=a.kind==='cartographer',pack=a.bag==='backpack';
+    const height=robot?27:pack?33:a.role===1?18:a.role===2?17:a.sport==='archery'?16:14;
+    waist.position.set(0,0,height);
+    waist.rotation.set(pack?-.21:robot?-.02:-.04,0,0);
+    const anchor=(x,y,z=0)=>new THREE.Vector3(x,y,z).applyQuaternion(waist.quaternion).add(waist.position);
+    head.position.set(0,robot?65:56,robot?18:pack?19:14);
+    head.scale.setScalar(size);
+    head.rotation.set(pack?-.27:-.05,.48,-.11,'YXZ');
+    for(const side of [-1,1]){
+      const [thigh,shin,shoe,sleeve,cuff,hand]=bones.slice(side<0?2:8);
+      const bent=side===(a.v%2?-1:1);
+      shoe.position.set(side*(bent?13:17),bent?-72:-81,robot?13:a.sport==='archery'?14:8);
+      shoe.rotation.set(.04,side*.55,0);
+      limb(thigh,shin,anchor(side*9*a.width,0),shoe.position,new THREE.Vector3(side,0,.6),41,41.4);
+      hand.position.set(side*(18*a.width+(bent?29:13)),bent?-4:-8,robot?10:7);
+      limb(sleeve,cuff,anchor(side*18*a.width,42),hand.position,new THREE.Vector3(side,0,-.05),30,26);
+      hand.quaternion.copy(cuff.quaternion);
+    }
+    // Stow anything still in the hands (including both ends of a bowstring).
+    for(let i=14;i<bones.length;i++){
+      bones[i].position.copy(waist.position);
+      bones[i].scale.setScalar(.0001);
+    }
+  }
   function pose({mesh,bones,look:a,size},p){
     const {dir=pi/2,phase=0,t=0,moving=false,run=false,climbing=false,
       recoil=0,brace=0,punchSide=1,pose='idle'}=p;
@@ -590,12 +617,14 @@
     const load=ramp(0,.10)-ramp(.1,.26),drive=ramp(.055,.3)-ramp(.45,.95);
     const extension=ramp(.1,.32)-ramp(.49,.87);
     const thrust=Math.max(extension,brace*.77);
-    const d=moving&&!sit&&!down?Math.sin(phase):0;
+    const d=moving&&!sit?Math.sin(phase):0;
     const breath=Math.sin(2.8*t+a.v)*.37;
     const scale=(p.h||JohokuPeople.apparentHeight({...p,height:1.65}))/170;
     mesh.scale.setScalar(scale);
-    mesh.position.set(p.x,(p.lift||0)+(down?(a.bag?32:15)*scale:0),p.y);
+    mesh.position.set(p.x,p.lift||0,p.y);
     mesh.rotation.set(down?-pi/2:0,pi/2-dir,0,'YXZ');
+    if(down)return rest({bones,look:a,size});
+    for(let i=14;i<bones.length;i++)bones[i].scale.setScalar(1);
     const waist=bones[0],head=bones[1],grip=bones[14];
     if(a.kind==='cartographer'){
       const rig=JohokuPeople.cartographer(p);
@@ -646,7 +675,7 @@
     for(const side of [-1,1]){
       const part=side<0?2:8;
       const [thigh,shin,shoe,sleeve,cuff,hand]=bones.slice(part,part+6);
-      const step=moving&&!sit&&!down?Math.max(0,Math.cos(phase)*side):0;
+      const step=moving&&!sit?Math.max(0,Math.cos(phase)*side):0;
       const foot=shoe.position;
       foot.set(side*(guard?14:9)*a.width,7+step*(climbing?19:run?24:9),
         sit?48:guard?-side*punchSide*14+side*d*10:side*d*(run?41:27));
