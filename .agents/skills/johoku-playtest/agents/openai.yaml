@@ -1,4 +1,4 @@
 interface:
-  display_name: "城北ゲーム動作確認"
-  short_description: "城北の配布版をブラウザで操作し、画面や６年間の進行を検証する"
-  default_prompt: "$johoku-playtest で城北の配布版を作り、小画面の操作と入学から卒業までを確認してください。"
+  display_name: "J北ゲーム動作確認"
+  short_description: "J北の配布版をブラウザで操作し、画面や６年間の進行を検証する"
+  default_prompt: "$johoku-playtest でJ北の配布版を作り、小画面の操作と入学から卒業までを確認してください。"

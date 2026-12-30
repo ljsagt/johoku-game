@@ -18,7 +18,7 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomT
     hp: 100, maxHp: 100, chalk: 12, bento: 3, level: year, weapon: 1, bald: false,
     equipped: '', owned: [], ability: [0,0,0], money: 100, club: '', ...items
   };
-  const label = seniorYear ? (seniorYear>3?'高'+(seniorYear-3):'中'+seniorYear)+(roomTag==='高入生'?'G組':'A組') : '中1A組';
+  const label = space?.label || (seniorYear ? (seniorYear>3?'高'+(seniorYear-3):'中'+seniorYear)+(roomTag==='高入生'?'G組':'A組') : '中1A組');
   const game = host.JohokuCombat.create({kind, year, label, profile, practice, roomTag, roomYear, seniorYear, armed, space,
     drawChief: () => labels.push('顧問の肖像'),
     onToast: text => notices.push(text), onSound: key => sounds.push(key) });
@@ -628,7 +628,7 @@ test('preparing a trap cannot bypass confiscation, nor does it place one outside
 
 test('the legal option only withdraws orders from a teacher in play', () => {
   for (const [kind, year, title, teacher, practice] of [
-    ['classroom',1,'仮入部主任',true], ['classroom',3,'代筆屋',false],
+    ['classroom',1,'ニノキン',true], ['classroom',3,'代筆屋',false],
     ['classroom',5,'校正委員長',false], ['classroom',3,'巡回顧問',true,true],
     ['dojo',2,'怒号の顧問',true], ['soccer',3,'十頁大将',true],
     ['relay',4,'ゾノ',false], ['turf',6,'肉',false]
@@ -735,7 +735,7 @@ test('a tackle that ends the battle must stop movement and all pending attacks',
 });
 
 test('the active classroom uses the lower doorway, not the legacy top-right trap or refill', () => {
-  const seating={board:{x:88,y:353},door:{x:158,y:568},threshold:{x:158,y:511}};
+  const seating={board:{x:872,y:353},door:{x:158,y:568},threshold:{x:158,y:511}};
   const space={seating,actor:{x:158,y:490,phase:0,dir:0}};
   const {game,profile,run,view,sounds}=fight('classroom',1,{chalk:0},false,'',undefined,false,space);
   assert.equal(view().room.seating,true,'use the same floor plan before and during a fight');
@@ -754,7 +754,7 @@ test('the active classroom uses the lower doorway, not the legacy top-right trap
   assert.equal(drop.x,seating.door.x);
   assert.ok(drop.y>350,'the eraser falls from the lower doorway');
   assert.equal(game.act('use'),true);
-  run(.7);
+  for(let i=0;i<150&&profile.chalk===0;i++)run(1/30);
   assert.equal(profile.chalk,12);
   const refill=game.frame.effects.find(f=>f.text==='補給 12');
   assert.equal(refill.x,seating.board.x);
@@ -762,7 +762,7 @@ test('the active classroom uses the lower doorway, not the legacy top-right trap
 });
 
 test('the active classroom forecasts the actual arrival in a clear aisle by the closest fixture', () => {
-  const seating={board:{x:88,y:353},door:{x:158,y:568},threshold:{x:158,y:511}};
+  const seating={board:{x:872,y:353},door:{x:158,y:568},threshold:{x:158,y:511}};
   for(const point of [seating.threshold,seating.board]){
     const space={seating,actor:{...point,phase:0,dir:0}};
     const {game,run}=fight('classroom',1,{hp:500,maxHp:500},false,'',undefined,false,space);
@@ -770,7 +770,8 @@ test('the active classroom forecasts the actual arrival in a clear aisle by the 
     const entry=game.frame.entrance;
     const gap=Math.hypot(entry.x-point.x,entry.y-point.y);
     assert.ok(gap>40&&gap<85,'the player can watch the arrival without being covered');
-    assert.ok(entry.x<178,'the left aisle is free of desks');
+    if(point===seating.threshold)assert.ok(entry.x<178,'leave the rear door clear');
+    else assert.ok(entry.x>844&&entry.x<=884,'leave the centre aisle clear and enter beside the right blackboard');
     run(2.9);
     Object.assign(game.player,point===seating.threshold?seating.board:seating.threshold);
     run(.1);
@@ -1312,5 +1313,71 @@ test('age affects appearance only, keeping the full field touch target and foot 
     assert.equal(f.game.isEnemy(a.x,a.y-77),false);
     assert.equal(f.game.isEnemy(a.x,a.y+16),true);
     assert.equal(f.game.isEnemy(a.x,a.y+17),false);
+  }
+});
+
+test('the geography practical is optional and only replaces the 中1C組 practice opponent',()=>{
+  const room={label:'中1C組'};
+  const extra=fight('classroom',1,{},true,'',undefined,false,room);
+  const {game,view,run}=extra;
+  assert.equal(game.isTeacher,false,'no PE punishments or legal shortcuts in social studies');
+  assert.equal(game.frame.leader,'ガンダム');
+  assert.equal(game.frame.people.length,2);
+  assert.equal(view().actors.find(a=>a.kind==='cartographer').height,85);
+  assert.equal(fight('classroom',1,{},false,'',undefined,false,room).game.frame.leader,'ニノキン');
+  assert.equal(fight('classroom',1,{},true).game.frame.leader,'巡回顧問');
+  run(7);
+  assert.equal(game.frame.people.length,2,'no PE teacher enters during geography');
+  assert.ok(!game.act('object')&&!game.act('lawyer'));
+});
+
+test('the rifle locks a lane, the saber locks a sector, and neither hits again on the visible afterglow',()=>{
+  for(const [weapon,range] of [['rifle',385],['saber',100]])for(const dodge of [true,false]){
+    const {game,profile,view,run}=fight('classroom',1,{},true,'',undefined,false,{label:'中1C組'});
+    const boss=game.frame.people.find(a=>a.chief)?.actor;
+    assert.ok(boss,'the geography teacher is already in the room');
+    const side=boss.x<480?1:-1;
+    Object.assign(game.player,{x:boss.x+side*range,y:boss.y});
+    for(let i=0;i<70&&!boss.cast;i++)run(1/30);
+    assert.equal(boss.cast?.type,weapon);
+    const cast=boss.cast,dir=cast.dir;
+    assert.ok(cast.end-cast.start>=.72,'give the player time to leave the danger area');
+    assert.ok(view().labels.includes(weapon==='rifle'?'ビームライフル':'ビームサーベル'));
+    if(dodge)game.player.y+=boss.y<350?166:-166;
+    run(.42);
+    assert.equal(boss.cast.dir,dir);
+    assert.equal(profile.hp,100);
+    run(cast.end-game.frame.time+.075);
+    const fx=game.frame.effects.find(e=>e.type===weapon);
+    assert.equal(fx?.dir,dir);
+    const pose=game.frame.people.find(a=>a.chief).appearance;
+    assert.equal(pose.beam,weapon);
+    assert.equal(pose.pose,'attack');
+    assert.equal(profile.hp===100,dodge,JSON.stringify({weapon,dodge,xy:[game.player.x,game.player.y],path:cast.path}));
+    const after=profile.hp;
+    run(.4);
+    assert.equal(profile.hp,after);
+  }
+});
+
+test('the gym and range keep both walking anchors, show different attacks and allow a sidestep',()=>{
+  for(const [kind,move,team] of [['basketMatch','three','バスケ部'],['archeryMatch','arrow','弓道部']]){
+    for(const dodge of [true,false]){
+      const actor={x:180,y:327,dir:0,phase:0},partner={x:693,y:314};
+      const {game,profile,view,run}=fight(kind,2,{},false,'',undefined,false,{actor,partner});
+      assert.equal(game.player,actor);
+      assert.ok(game.objective.includes(team));
+      const boss=game.frame.people.find(a=>a.chief).actor;
+      assert.deepEqual([boss.x,boss.y],[partner.x,partner.y]);
+      assert.equal(game.frame.people.find(a=>a.chief).appearance.sport,kind.slice(0,-5));
+      for(let i=0;i<120&&!boss.cast;i++)game.step(1/60);
+      assert.equal(boss.cast?.type,move);
+      if(move==='three')assert.ok(game.frame.people.find(a=>a.chief).appearance.charge>0,
+        'the first arc frame must release the ball in the senior’s hands');
+      view();
+      assert.equal(profile.hp,100);
+      run(1.14,dodge?{y:1}:{});
+      assert.equal(profile.hp===100,dodge,move);
+    }
   }
 });

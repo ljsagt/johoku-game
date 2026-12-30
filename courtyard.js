@@ -387,8 +387,8 @@
       g.globalCompositeOperation='multiply';
       g.drawImage(crest,232,73,60,63);
       g.restore();
-    }else lettering('城北',262,105,22,'#344557');
-    lettering('JOHOKU',262,140,16,'#354052');
+    }else lettering('J北',262,105,22,'#344557');
+    lettering('J-Poku',262,140,16,'#354052');
     line('#faf8e0',2,206,56,206,259);
     poly('#2e3b5447',319,137,311,157,289,246,319,242);
   }
@@ -612,8 +612,8 @@
     for(let i=0;i<5;i++)box('#674133',23,-11+i*5,1,3);
     lettering('上板橋',-11,1,16,'#183a51');
     g.restore();
-    lettering('城北祭',109,109,33,'#061831');
-    lettering('城北祭',107,106,33,'#fff8dc');
+    lettering('J北祭',109,109,33,'#061831');
+    lettering('J北祭',107,106,33,'#fff8dc');
     for(let i=0;i<4;i++)box(i%2?'#e2eff321':'#091c3236',i*39+17,3,4,142);
     box('#e8b543',7,137,166,3);
   }
@@ -725,8 +725,8 @@
     oval('#f8c743',682,45,24,24);
     box('#80acc4',617,53,83,3);
     box('#80acc4',635,46,84,3);
-    lettering('城 北 祭',482,50,43,'#06182d');
-    lettering('城 北 祭',480,47,43,'#fff5d8');
+    lettering('J 北 祭',482,50,43,'#06182d');
+    lettering('J 北 祭',480,47,43,'#fff5d8');
     for(let i=0;i<12;i++){
       const y=309+(i%4)*17, x=(i%2?255:554)+(i*67)%156;
       JohokuPeople.draw(g,x,y,{height:42+(i%4)*8,kind:i%3?'student':'visitor',variant:i,dir:i%2?.56:2.8,t:3.1});

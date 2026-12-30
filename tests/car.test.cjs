@@ -48,6 +48,12 @@ test('the sugar spell happens in an empty forecourt and blows up just once',()=>
   assert.equal(after.car,at(100).car);
 });
 
+test('a closer look at the car still shows the same rugby teacher on gate duty',()=>{
+  const {frame}=forecourt();
+  const atGate=frame({arrival:true});
+  assert.equal(atGate.actors.find(a=>a.kind==='teacher')?.coach,'turf');
+});
+
 test('a scorched car persists at the gate and graduation but never leaks into a new game',()=>{
   const {white,frame}=forecourt();
   const wreck=frame({arrival:true,charred:true}).car;

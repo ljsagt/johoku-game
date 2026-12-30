@@ -79,6 +79,18 @@
     box(4, depth + 8, w - depth - 10, 4, '#3b33422e');
   }
 
+  // Six blocks across each of the three old station nameplates. Keep the
+  // coarse shapes stable while the camera moves, in both renderers.
+  const stationInk=[
+    '002200002300002421002310102200344443',
+    '021112142443342230253342332223231333',
+    '121431343231232432143224342452221323'
+  ];
+  const tileColor=['','#cfcfc8','#989fa6','#5a616d','#303b4f','#18263b'];
+  function stationMosaic(i,paint){
+    const blocks=stationInk[i];
+    for(let n=0;n<blocks.length;n++)if(blocks[n]!=='0')paint(n%6,Math.floor(n/6),tileColor[blocks[n]]);
+  }
   function station() {
     g.translate(-170, -180);
     building(340, 180, 22, wash(24, 180, '#f9ecce', '#d6c2a9'), '#887b78', '#658598');
@@ -130,9 +142,10 @@
       const x = 62 + i * 40, w = i === 4 ? 51 : 38;
       box(x, 69, w, 31, paper);
       box(x, 95, w, 7, blue);
-      label(name, x + w / 2, 82.5, i === 4 ? 19 : 23, w - 4, ink);
+      if(i<3)stationMosaic(i,(u,v,color)=>box(x+8+u*3.7,71+v*3.8,3.8,3.9,color));
+      else label(name, x + w / 2, 82.5, i === 4 ? 19 : 23, w - 4, ink);
     }
-    label('KAMI-ITABASHI', 122, 98.8, 6.2, 80, paper);
+    label('カミイタバシ', 122, 98.8, 6.2, 80, paper);
     label('STATION', 201, 98.8, 6.2, 32, paper);
     label('SOUTH', 247, 98.8, 6.2, 36, paper);
     // Clock, route diagram and the red sign of the chemist by the stairs.
@@ -392,7 +405,7 @@
     box(21, 26, 49, 126, '#30425869');
     box(16, 21, 49, 126, '#425575');
     box(18, 23, 45, 122, '#fffdfa');
-    for (const [x, name] of [[31, '城北中学校'], [51, '城北高等学校']]) {
+    for (const [x, name] of [[31, 'J北中学校'], [51, 'J北高等学校']]) {
       for (let i = 0; i < name.length; i++) label(name[i], x, 32 + i * 15, 14, 17, '#243e71', true);
     }
     label('入口', 40, 122, 12, 30, red);
@@ -435,7 +448,7 @@
       }
       oval(306, 30, 2.3, 2.3, paper);
     }
-    label('JOHOKU', 306, 46, 7.5, 43, slate, true);
+    label('J-Poku', 306, 46, 7.5, 43, slate, true);
     poly('#964f42', 370, 38, 459, 11, 480, 11, 480, 93, 370, 83);
     for (let i = 0; i < 5; i++) {
       const x = 376 + i * 21, y = 45 - i * 5;
@@ -496,11 +509,11 @@
       box(x - 2, 56, 27, 4, '#d7c8b7');
       box(x - 2, 55, 27, 2, '#fffde5');
       box(x + 6, 66, 7, 30, teal);
-      for (let i = 0; i < 4; i++) label('城北学園'[i], x + 9.6, 71 + i * 6.5, 6, 6, paper);
+      for (let i = 0; i < 4; i++) label('J北学園'[i], x + 9.6, 71 + i * 6.5, 6, 6, paper);
     }
     box(361, 59, 119, 27, '#d8cdb8');
     box(361, 59, 119, 22, paper);
-    label('JOHOKU GAKUEN', framed ? 413 : 420, 71, 13, framed ? 92 : 108, '#433449', true);
+    label('J-Poku Gakuen', framed ? 413 : 420, 71, 13, framed ? 92 : 108, '#433449', true);
   }
 
   function suv({charred}) {
@@ -1072,12 +1085,12 @@
       oval(x + height * 0.09, y - 1, height * 0.32, height * 0.066, '#14243e42');
       globalThis.JohokuPeople.draw(g, x, y, {
         kind, height, dir, year:arrival?1:sugar?5:6, variant, outfit, bald: kind === 'hero' && bald, t: time,
-        pose, friend, hasBag: pose !== 'graduate'
+        pose, friend, coach:arrival&&kind==='teacher'?'turf':'', hasBag: pose !== 'graduate'
       });
       return {kind,x,y,height,variant,year:arrival?1:sugar?5:6};
     }
     if (arrival && !sugar) {
-      person('teacher', 718, 270, 85, 2.45);
+      person('teacher', 718, 270, 85, 2.45, 2, 'whistle');
     } else if (!sugar) {
       // Three separate rows of five keep the new teacher's arithmetic visible.
       for (let row = 0; row < 3; row++) {
@@ -1166,5 +1179,5 @@
     g.restore();
   }
 
-  globalThis.JohokuLandmarks = { draw, drawCar, drawGateScene, blastAt, blastEnd };
+  globalThis.JohokuLandmarks = { draw, stationMosaic, drawCar, drawGateScene, blastAt, blastEnd };
 })();

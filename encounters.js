@@ -64,7 +64,8 @@
         a.y=landing.y;
       }
       const old=toHall({x,y}),next=toHall(a);
-      if(hall.walkable(old.x,old.y))hall.slide(next,old.x,old.y);
+      if(a===actor)hall.slidePastPupils(next,hall.actor.x,hall.actor.y);
+      else if(hall.walkable(old.x,old.y))hall.slide(next,old.x,old.y);
       else hall.slide(next,beyond.x,beyond.y);
       Object.assign(a,fromHall(next));
       if(a===actor)Object.assign(hall.actor,next,{dir:actor.dir+room.yaw,phase:actor.phase,moving:actor.moving});
@@ -73,7 +74,16 @@
       const pos=hall.actor;
       return outside.has(actor)&&Math.hypot(pos.x-door.x,pos.y-door.y)>H.scale*1.55&&hall.onCorner(pos);
     }
-    return {pursuit:true,actor,desks,seating,corner,slide,toHall,fromHall,direction,escaped,
+    function returnToClass(frame){
+      // Hand the visible runners to the corridor, without their combat
+      // hitboxes, attacks or markers. Keep their last rendered direction.
+      for(const {actor:a,appearance} of frame.people)if(a!==actor&&outside.has(a)&&a.resolve){
+        const {kind,year,variant,phase,dir}=appearance;
+        const q=toHall(a),towards=toHall({x:a.x+Math.cos(dir),y:a.y+Math.sin(dir)});
+        hall.returnPupil(door,{...q,kind,year,variant,phase,dir:Math.atan2(towards.y-q.y,towards.x-q.x)});
+      }
+    }
+    return {pursuit:true,actor,desks,seating,corner,slide,toHall,fromHall,direction,escaped,returnToClass,
       get outside(){return outside.has(actor);},inHall:a=>outside.has(a)};
   }
   globalThis.JohokuEncounters={road,pursuit,rivals};

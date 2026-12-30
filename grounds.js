@@ -1008,7 +1008,7 @@
       if(crest?.naturalWidth){
         g.save();g.globalCompositeOperation='multiply';
         g.drawImage(crest,5,36,24,24);g.restore();
-      }else sign('城北',17,49,9,ink,19,true);
+      }else sign('J北',17,49,9,ink,19,true);
     }else if(knit){
       for(let i=-28;i<30;i+=3) line('#92aaca30',1,i,23,i,96);
       line(rim,10,-16,4,0,36,16,4);
@@ -1039,7 +1039,7 @@
         line('#6b849e',2,-25,46,13,46,20,61);
         line('#6b849e',2,13,46,21,41,26,45,13,46,9,63);
         for(const s of [-1,1])line(light,1.4,s*7,85,s*17,115,s*7,112);
-        sign('城',24,90,9,'#d6b57c',10,true);
+        sign('J',24,90,9,'#d6b57c',10,true);
         sign('北',24,100,9,'#d6b57c',10,true);
       }
     }
@@ -1139,7 +1139,7 @@
     line('#baa68f',1,325,241,385,239);
     line('#cdbba1',1,385,242,389,282,384,300);
     line('#ad5540',2,330,282,379,282);
-    sign('城　北',354,271,14,'#8f4438',47,true);
+    sign('J　北',354,271,14,'#8f4438',47,true);
     g.restore();
     g.save();g.translate(173,87);g.scale(.7,.7);
     penBox(545,253,'#af4037');
@@ -1209,7 +1209,7 @@
       box('#4c4e4c',x+11,402,153,41);
       box(wash(406,440,'#57564d','#aaa594','#a29e8c'),x+13,405,149,36);
       box('#dedacf',x+31,417,32,14);
-      sign('城北学園',x+47,425,7,'#545451',28);
+      sign('J北学園',x+47,425,7,'#545451',28);
       for(const a of [20,154]) oval('#666459',x+a,419,2,2.5);
       box('#794129',x,399,175,10);
       poly('#cf9456',x,401,x+10,379,x+167,379,x+175,401);

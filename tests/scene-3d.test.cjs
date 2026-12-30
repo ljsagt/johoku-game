@@ -37,6 +37,35 @@ test('gate, pitch and street encounter use the same metres and never recenter th
   L.pitch.sync(trip.actor,{x:374,y:458});
   assert.ok(Math.abs(walk.to(trip.actor).y-loc.y)<1e-6);
 });
+test('the same rugby teacher and name stay at the gate on approach, arrival and dismissal',t=>{
+  require('../campus-3d.js');
+  const W=JohokuWorld3D,display=W.display,people=[],labels=[];
+  t.after(()=>{W.display=display;});
+  W.display=()=>({
+    start(w,h,p,turn,span){people.length=labels.length=0;return W.camera(w,h,p,span,turn);},
+    person(a){people.push(a);},layer(){},render(){}
+  });
+  const screen=V.create({getContext:()=>({}),addEventListener(){}});
+  const ctx=new Proxy({canvas:{width:960},measureText:()=>({width:42}),fillText(s){labels.push(s);}},
+    {get:(o,k)=>o[k]||(()=>{})});
+  const p={...JohokuSchool.fresh(),m:JohokuRoute.length-3,threat:null};
+  const trip=JohokuWalk.create(),gate=L.ground(trip.actor);
+  let post;
+  for(const [now,view,direction] of [[0,'road',1],[1,'walk',1],[3,'walk',1],[4,'road',-1],[6,'road',-1]]){
+    p.direction=direction;p.charred=now>2;
+    assert.ok(screen.uses(view));
+    screen.draw(ctx,960,640,{view,p,now,trip:view==='walk'?trip:null,hero:{dir:0},rivals:[],crowd:{people:[]}});
+    const teachers=people.filter(a=>a.kind==='teacher');
+    assert.equal(teachers.length,1);
+    const [{x,y,coach}]=teachers;
+    assert.equal(coach,'turf');
+    assert.ok(labels.includes('肉'));
+    assert.ok(Math.hypot(gate.x-x,gate.y-y)<3,'must be standing next to the opening');
+    post??={x,y};
+    assert.deepEqual({x,y},post,'the camera turns, the teacher does not teleport');
+  }
+});
+
 test('no WebGL 2 keeps the original renderer available, without retrying the lost context every frame',()=>{
   let count=0;
   const canvas={getContext:()=>{count++;return null;},addEventListener(){},style:{}};
@@ -78,4 +107,62 @@ test('the auditorium floor begins at its real west door on the forecourt, with t
   const b=area.to({x:802,y:148+L.roomScale});
   assert.ok(Math.abs(b.x-a.x-1)<1e-6&&Math.abs(b.y-a.y)<1e-6);
   roundTrip(area,inside.actor);
+});
+
+test('running past a door does not replace a visible classroom or its occupants when the entry prompt goes away',t=>{
+  const W=JohokuWorld3D,display=W.display,people=[],layers=[];
+  let hallSelection;
+  t.after(()=>{W.display=display;});
+  W.display=()=>({
+    start(w,h,p,turn,span){people.length=layers.length=0;return W.camera(w,h,p,span,turn);},
+    person(a){people.push(a);},layer(id,build,selection){
+      layers.push(id);
+      if(id.startsWith('hall-'))hallSelection=selection;
+    },render(){}
+  });
+  const screen=V.create({getContext:()=>({}),addEventListener(){}});
+  assert.ok(screen.uses('corridor'));
+  const ctx=new Proxy({canvas:{width:1280},measureText:()=>({width:50})},{get:(o,k)=>o[k]||(()=>{})});
+  const hall=H.create('中1C組'),source=hall.actor.x;
+  const draw=x=>{
+    hall.actor.x=source+x;
+    screen.draw(ctx,1280,800,{hall,view:'corridor',p:JohokuSchool.fresh(),now:2});
+    assert.equal(new Set(people.map(a=>a.key)).size,people.length);
+    assert.ok(layers.some(key=>key.startsWith('room/classroom/中1C組/')));
+    return people.filter(a=>a.key.startsWith('seat:中1C組:')).map(a=>[a.key,a.x,a.y]);
+  };
+  const before=draw(0);
+  assert.equal(before.length,4);
+  for(const x of [101,104,250,440,104,101,0])assert.deepEqual(draw(x),before);
+  // The camera sees the teaching face of the right-hand board both
+  // from this corridor and after stepping through the sliding door.
+  const inside=H.study('中1C組');
+  for(const view of ['corridor','study']){
+    screen.draw(ctx,1280,800,{hall,inside,view,p:JohokuSchool.fresh(),now:4});
+    const front=screen.project({x:300,y:300}),back=screen.project({x:500,y:300});
+    assert.ok(front.x<back.x&&front.y>back.y);
+  }
+  screen.draw(ctx,1280,800,{hall,inside,view:'study',p:JohokuSchool.fresh(),now:5});
+  const pupil=screen.project(inside.actor);
+  assert.ok(Math.abs(pupil.x-640)<128&&Math.abs(pupil.y-456)<128,JSON.stringify(pupil));
+  assert.equal(hallSelection,inside.label);
+  // A scuffle starting by the door must not change this viewpoint.
+  const combat=globalThis.JohokuCombat3D;
+  t.after(()=>{if(combat)globalThis.JohokuCombat3D=combat;else delete globalThis.JohokuCombat3D;});
+  globalThis.JohokuCombat3D={draw(){}};
+  screen.draw(ctx,1280,800,{hall,inside,view:'study',p:JohokuSchool.fresh(),now:5.1,fight:{player:inside.actor}});
+  const onEntry=screen.project(inside.actor);
+  assert.ok(Math.hypot(onEntry.x-pupil.x,onEntry.y-pupil.y)<.01);
+  // An outdoor dojo never has a door on a previously visited classroom floor.
+  const mat=H.study('柔道場','judoMatch');
+  screen.draw(ctx,1280,800,{hall,inside:mat,view:'study',p:JohokuSchool.fresh(),now:6,fight:{player:mat.actor}});
+  assert.ok(!layers.some(key=>key.startsWith('hall-')),'no previous hallway through the dojo wall');
+});
+
+test('the Shorinji practice mat still opens onto the physical 高2D組 doorway',()=>{
+  const hall=H.create('高2D組');
+  const team=JohokuSchool.martial.shorinji;
+  const inside=H.study(team.label,'shorinjiMatch');
+  const match=V.space({view:'study',inside,hall});
+  assert.equal(match.door?.label,hall.near.label,'the map cannot index a room by its floor and classroom combined');
 });

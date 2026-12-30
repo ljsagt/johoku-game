@@ -46,12 +46,12 @@ with sync_playwright() as pw:
         assert not page.locator('dialog[open]').count()
         pick("メニュー")
         pick("思い出")
-        pick("金の家くんの質問")
+        pick("金家くんの質問")
         pick("続きを見る")
-        assert "金の家くん" in page.locator("#words").inner_text()
+        assert "金家くん" in page.locator("#words").inner_text()
         pick("結末へ")
         pick("先へ")
-        assert "2 / 3" in page.locator('dialog[open]').inner_text()
+        assert "2 / 5" in page.locator('dialog[open]').inner_text()
         pick("戻る")
         pick("戻る")
         assert saved()==a, "replaying a school memory must preserve the original checkpoint"
@@ -64,6 +64,15 @@ with sync_playwright() as pw:
         resume()
         pick("メニュー")
         pick("思い出")
+        for title,clue,line in [("黒板の裏", "サザエさん", "イギリス最高"),("二人のザビエル", "フランシスコ・ザビエルの肖像", "自画像")]:
+            pick(title+"　初見")
+            assert clue in page.locator("dialog[open]").inner_text()
+            pick("続きを見る")
+            assert line in page.locator("#words").inner_text()
+            pick("結末へ")
+            if title=="二人のザビエル":
+                assert "天使の輪" in page.locator("dialog[open]").inner_text(), "the joke belongs to the teacher, not the copy on paper"
+            pick("先へ")
         pick("川島屋の大村先輩　初見")
         pick("続きを見る")
         assert "メンチになってるぞ" in page.locator("#words").inner_text()
@@ -73,7 +82,28 @@ with sync_playwright() as pw:
         pick("戻る")
         page.locator("#game[data-view=corridor]").wait_for()
         b=saved()
-        assert b["year"]==5 and b["stage"]==0 and b["hall"]["label"]=="高2C組" and b["memories"]==["omura"]
+        assert b["year"]==5 and b["stage"]==0 and b["hall"]["label"]=="高2C組" and b["memories"]==["english","art","omura"]
+        assert b["money"]==500, "watching or skipping the confrontation is free"
+        for i,move in enumerate(["先制パンチ","ガード","横にかわす"]):
+            if i:
+                resume()
+            pick("メニュー")
+            pick("思い出")
+            pick("川島屋の大村先輩")
+            pick("続きを見る")
+            pick("結末へ")
+            pick("再挑戦（無料）" if i else "大村先輩に挑む")
+            for turn in range(3):
+                pick(move)
+                if i:
+                    pick("結末へ")
+            page.get_by_role("heading",name="大村先輩に完敗").wait_for()
+            assert ("再戦" if i else "100円") in page.locator("dialog[open]").inner_text()
+            assert saved()=={**b,"money":400,"omuraPaid":True}, "every strategy loses, but the charge happens only once"
+            pick("先へ")
+            pick("戻る")
+            pick("戻る")
+            page.locator("#game[data-view=corridor]").wait_for()
         assert not errors,errors
         browser.close()
-        print(engine,"PASS location, pause, replay, resume, old save and 3 memories")
+        print(engine,"PASS location, pause, replay, resume, old save and 5 memories")

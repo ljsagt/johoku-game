@@ -34,7 +34,8 @@ with sync_playwright() as playwright:
                 cast.goal=t?[...screen(t),t.label]:null;
                 for(const actor of people){
                     if(actor.kind==='visitor'&&!cast.guests.includes(state.view))cast.guests.push(state.view);
-                    if(actor.kind==='teacher'&&actor.coach){
+                    // The gatekeeper has the same model as the final opponent.
+                    if(state.fight&&actor.key!=='duty'&&actor.kind==='teacher'&&actor.coach){
                         const role=['recruit','dojo','turf','physics'].indexOf(actor.coach);
                         cast.staff.field=role;
                         field.dataset.coach=role;
@@ -122,6 +123,10 @@ with sync_playwright() as playwright:
         view_before = page.locator("#game").get_attribute("data-view")
         page.locator("#dock [data-do=guide],#dock [data-do=venue]").click()
         room = stage.get("room")
+        if stage.get("spot")=="budo" and stage["kind"]=="errand":
+            page.locator("#game[data-view=study]:not([data-errand]) #location").filter(has_text="柔道場").wait_for()
+            assert not dialog.count(), "the dojo can be explored before accepting the tape assignment"
+            page.locator("#dock [data-do=guide]").click()
         if room and not (view_before == "study" and stage["kind"] == "sugar"):
             view("corridor")
             enter = page.get_by_role("button", name=room + "に入る", exact=True)
@@ -254,9 +259,8 @@ with sync_playwright() as playwright:
         print("Done",year,save()["entries"][year-1],flush=True)
 
     def open_floor():
-        # The board and door belong to classrooms. On the pool deck and
-        # dojo mats, those same pixels must be ordinary walkable floor.
-        for x in (475,810):
+        # The non-classroom back wall is walkable except at its actual exit (x=802).
+        for x in (475,675):
             page.mouse.click(*page.evaluate("x=>frame3D.screen({x,y:142})",x))
             for _ in range(60):
                 assert not errors and not dialog.count(), errors
@@ -308,7 +312,7 @@ with sync_playwright() as playwright:
     page.keyboard.press("t")
     object_to("来ない自由", "背番号も書くなら", "今から帰る")
     story()
-    recollection("chemistry","二宮先生","金の家くん「自殺ですか？」","黒板消し")
+    recollection("chemistry","二宮先生","金家くん「自殺ですか？」","黒板消し")
     view("science")
     assert page.evaluate("cast.staff.actor") == 3
     blackboard = dialog.inner_text()
@@ -317,7 +321,13 @@ with sync_playwright() as playwright:
     click("次の授業へ")
     view("english")
     assert "I am" in dialog.inner_text() and "We are" in dialog.inner_text()
-    click("教室へ戻る")
+    assert "サザエさん" in dialog.inner_text()
+    assert dialog.get_by_role("button",name="教室へ戻る",exact=True).is_visible()
+    click("黒板を裏返す")
+    recollection("english","サザエさん","イギリス最高","高木")
+    assert dialog.get_by_role("button",name="教室へ戻る",exact=True).is_visible()
+    click("美術の授業へ")
+    recollection("art","ザビエル","自画像","小川")
     rounds_and_errand(1)
 
     next_year(2)
@@ -386,7 +396,6 @@ with sync_playwright() as playwright:
     assert save()["charred"]
 
     next_year(6)
-    click("校内図")
     click("部活")
     click("同盟・応援を選ぶ")
     page.locator(".gear").filter(has_text="ラグビー部").click()
@@ -398,7 +407,8 @@ with sync_playwright() as playwright:
     for symbol in ("高３","数学Ⅲ","アインシュタイン","ENSTEIN","EINSTEIN","微分","∫","−λt","−λT","チャイム"):
         assert symbol in blackboard, blackboard
     click("授業を終える")
-    view("campus")
+    view("study")
+    assert "高3I組" in page.locator("#location").inner_text() and not dialog.count()
     assert save()["won"] == 9 and save()["stage"] == 1
     rounds_and_errand(6)
     start(coach=2)
@@ -410,6 +420,9 @@ with sync_playwright() as playwright:
     assert "2004年３月" in page.locator("#detail").text_content()
     click("帰りの礼")
     click("正門まで歩く")
+    click("校門の外へ逃げる")
+    page.get_by_role("button",name="最後の点呼").wait_for(timeout=30000)
+    assert "公道" in dialog.inner_text() and "逮捕" in dialog.inner_text()
     click("最後の点呼")
     click("卒業する")
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()

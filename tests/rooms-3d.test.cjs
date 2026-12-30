@@ -38,7 +38,7 @@ test('ascending and descending use the same physical landing and adjacent 3.4m r
   }
 });
 // Resolve the same nested placements as the renderer. Rotating the floor alone
-// must never pass as turning a reader and his chair towards the left wall.
+// must never pass as turning a reader and his chair towards the right wall.
 function classroomMesh(room,preview=false){
   const boxes=[],signs=[],levels=[];
   let x=0,y=0,z=0,a=0;
@@ -58,7 +58,7 @@ function classroomMesh(room,preview=false){
   M.build(fake,room,preview);
   return {boxes,signs};
 }
-test('all four rows face the blackboard on the left, with seats behind the desks and the door on the near side',()=>{
+test('all four rows face the blackboard on the right, with seats behind the desks and the door on the near side',()=>{
   for(const preview of [false,true]){
     const room=H.study('中1D組'),{boxes,signs}=classroomMesh(room,preview);
     const tables=boxes.filter(b=>b.w===1.02&&b.z===.65);
@@ -67,24 +67,24 @@ test('all four rows face the blackboard on the left, with seats behind the desks
     assert.equal(seats.length,16);
     assert.equal(new Set(tables.map(b=>b.y.toFixed(2))).size,4);
     const board=signs.find(s=>s.text.includes(room.label));
-    assert.ok(board.p[0]<-1.26&&Math.abs(board.p[1]+4.2)<.4);
+    assert.ok(board.p[0]>8.1&&Math.abs(board.p[1]+4.2)<.4);
     for(const [i,d] of room.desks.entries()){
       const x=(d.x-158)/96,y=(d.y-568)/50,table=tables[i],chair=seats[i];
-      assert.ok(table.x<x&&x<chair.x,'chair must be to the right');
+      assert.ok(chair.x<x&&x<table.x,'desk must sit between the chair and the right wall');
       assert.ok(Math.abs(table.y-y)<.001&&Math.abs(chair.y-y)<.001);
       assert.ok(Math.abs(table.dx-.52)<.001&&Math.abs(table.dy-1.02)<.001);
-      if(i%4<3)assert.ok(chair.x+chair.dx/2<tables[i+1].x-tables[i+1].dx/2);
+      if(i%4<3)assert.ok(table.x+table.dx/2<seats[i+1].x-seats[i+1].dx/2);
     }
     assert.equal(boxes.filter(b=>b.w===.035&&b.t===.51).length,32);
     const lectern=boxes.filter(b=>b.w===1.3&&b.t===.08);
     assert.equal(lectern.length,1);
-    assert.ok(lectern[0].x+lectern[0].dx/2<(76-158)/96);
-    assert.ok(!boxes.some(b=>b.x>8.19&&b.z+b.t>1),'right cutaway hides no desk');
+    assert.ok(lectern[0].x-lectern[0].dx/2>(884-158)/96);
+    assert.ok(!boxes.some(b=>b.x< -1.52&&b.z+b.t>1&&b.y> -8&&b.y< -.25),'low rear wall leaves the left aisle visible');
   }
 });
 
-function furnishings(id){
-  const boxes=[],rods=[],signs=[],room=M.visit(id);
+function furnishings(id,room=M.visit(id)){
+  const boxes=[],rods=[],signs=[];
   const world=new Proxy({
     local(x,y,z,a,fn){fn();},
     box(x,y,z,w,d,h,color,yaw,material){boxes.push({x,y,z,w,d,h,color,material});},
@@ -131,14 +131,15 @@ test('the raised stage is blocked, but the front passage and the entire centre a
   for(const b of tables)for(const s of [-1,1]){
     assert.ok(!room.walkable(480+(b.x+s*b.w/2)*96,148+(b.y+s*b.d/2)*50));
   }
-  assert.ok(signs.includes('城北'),'lectern crest');
+  assert.ok(signs.includes('J北'),'lectern crest');
   assert.ok(rods.filter(({a,b})=>a[2]>2.1&&b[2]>2.1&&a[1]>.3&&a[1]<.6).length>=24,'scalloped curtain trim');
   assert.ok(boxes.filter(b=>b.x>0&&b.y<1.34&&b.w<.08&&b.d>.08&&b.h<.045).length>=21,'piano keyboard');
 });
 
-test('the actual library and auditorium meshes do not extend into a walkable aisle',()=>{
-  for(const id of ['library','hall']){
-    const room=M.visit(id),world=JohokuWorld3D.builder(),scene=new THREE.Scene();
+test('fixtures leave all walkable aisles, mats and playing surfaces clear',()=>{
+  for(const id of ['library','hall','dojo','kendoMatch','basketMatch','archeryMatch','pool']){
+    const room=id==='library'||id==='hall'?M.visit(id):H.study('',id);
+    const world=JohokuWorld3D.builder(),scene=new THREE.Scene();
     M.build({...world,shade(){},sign(){}},room);
     const built=world.finish(scene);
     for(const mesh of built.root.children){
@@ -207,4 +208,72 @@ test('boys reading at tables or watching the stage occupy real seats away from a
       assert.equal(a.dir,id==='hall'||a.y>438?-Math.PI/2:Math.PI/2);
     }
   }
+});
+
+test('the room and the encounter give the same specific dojo name',()=>{
+  for(const [floor,title] of [['dojo','柔道場'],['judoMatch','柔道場'],['kendoMatch','剣道場'],['shorinjiMatch','少林寺拳法部'],
+    ['archeryMatch','弓道場'],['basketMatch','体育館'],['pool','温水プール']]){
+    const signs=[];
+    const fake=new Proxy({sign(x,y,z,w,h,text){signs.push(text.replace(/\s/g,''));},local(x,y,z,a,fn){fn();}},
+      {get:(o,k)=>o[k]||(()=>{})});
+    M.build(fake,H.study(title,floor));
+    assert.ok(signs.includes(title),floor+': '+signs);
+    assert.ok(!signs.includes('武道館'),'each room has its own name');
+  }
+});
+
+test('indoor hoops face one another across a lined court under the yellow trusses',()=>{
+  const {boxes,rods}=furnishings('gym',H.study('体育館','basketMatch'));
+  const boards=boxes.filter(b=>b.z>2.5&&b.d>1.1&&b.w<.1&&b.h>.6);
+  assert.equal(boards.length,2);
+  assert.ok(boards[0].x*boards[1].x<0);
+  assert.ok(boxes.some(b=>b.x>4.5&&b.y>3&&b.y<5&&b.z<=.6&&b.h+b.z>3.5),'the near goal needs a stand where the wall is cut away');
+  assert.ok(rods.filter(r=>r.a[2]>3.8&&r.a[2]!==r.b[2]).length>=8,'braced rafters');
+  assert.ok(boxes.some(b=>b.z<.04&&b.d>4&&b.w<.08&&b.material==='paint'),'centre line');
+});
+
+test('archers can see a complete row of raised targets beyond the shooting floor',()=>{
+  const {rods,boxes}=furnishings('archery',H.study('弓道場','archeryMatch'));
+  const targets=rods.filter(r=>r.r>.14&&r.a[1]<0&&r.b[1]>r.a[1]&&r.a[2]>.2);
+  assert.equal(targets.length,9);
+  assert.equal(new Set(targets.map(t=>t.a[0])).size,9);
+  assert.ok(boxes.some(b=>b.material==='soil'&&b.w>4&&b.d>2),'open lane to the bank');
+  assert.ok(rods.some(r=>r.a[1]>5&&r.b[2]-r.a[2]>2),'bows stand on the shooting floor, clear of the target lane');
+});
+
+test('the pool has four blue blinds reflected in the water, with eight roped lanes',()=>{
+  const {boxes}=furnishings('pool',H.study('温水プール','pool'));
+  const blue=boxes.filter(b=>{
+    if(b.w<1||b.h<1)return false;
+    const [r,g,v]=b.color.slice(1).match(/../g).map(s=>parseInt(s,16));
+    return v>g*1.4&&v>r*2;
+  });
+  assert.equal(blue.length,4);
+  assert.equal(boxes.filter(b=>b.d>5&&b.z<.05&&b.w<.1).length,7);
+  assert.ok(boxes.some(b=>b.material==='glass'&&b.w>5&&b.d>4),'reflective surface');
+});
+
+test('the kendo hall has its own white court lines and bamboo swords by the wall',()=>{
+  const {boxes,rods,signs}=furnishings('kendo',H.study('剣道場','kendoMatch'));
+  assert.ok(signs.some(s=>s.replace(/\s/g,'')==='闘魂'),'the blue banner above the floor');
+  assert.ok(boxes.filter(b=>b.material==='paint'&&b.d>4&&b.w<.08).length>=2);
+  assert.ok(rods.filter(r=>r.b[2]-r.a[2]>1&&r.a[1]<.25).length>=4,'shinai rack');
+});
+
+test('judo practice and the main story share the pale mat, teal safety strip and high-windowed dojo',()=>{
+  const room=classroomMesh(H.study('柔道場','dojo'));
+  assert.deepEqual(classroomMesh(H.study('柔道場','judoMatch')),room);
+  const {boxes}=room;
+  const mats=boxes.filter(b=>b.surface==='carpet'&&b.z===0);
+  assert.ok(mats.length>8,'individual padded tatami, not the outdoor ground material');
+  const rows=new Set(mats.map(b=>b.y)),cols=new Set(mats.map(b=>b.x));
+  const edge=(s,v)=>Math.min(...s)===v||Math.max(...s)===v;
+  for(const m of mats){
+    const [r,g,b]=m.color.slice(1).match(/../g).map(s=>parseInt(s,16));
+    if(edge(rows,m.y)||edge(cols,m.x))assert.ok(g>r*2&&b>r*2,'blue-green perimeter');
+    else assert.ok(r>=210&&g>=190&&b>130&&r>b,'cream centre');
+  }
+  const glass=boxes.filter(b=>b.surface==='glass'&&b.x < -8);
+  assert.ok(glass.length>=3&&glass.every(b=>b.z>1),'raised glazing leaves room for the slatted wood wall below');
+  assert.ok(boxes.some(b=>b.y<.5&&b.z>2&&b.d>.3&&b.w>1&&b.surface==='wood'),'the shrine sits on a high shelf');
 });

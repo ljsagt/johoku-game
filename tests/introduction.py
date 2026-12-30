@@ -87,7 +87,7 @@ with sync_playwright() as pw:
             assert term in speech.inner_text(), term
         speech.tap()
         story = dialog.inner_text()
-        for term in ["入試","北野","部活","小川","ラグビー部","仮入部主任","見学者名簿を取り返す",
+        for term in ["入試","北野","部活","小川","ラグビー部","ニノキン","見学者名簿を取り返す",
                      "全員入部","腕章","移動","長押し","範囲技","所属技","口答え","黒板消し","誘い込","没収"]:
             assert term in story, (term,story)
         check_buttons()

@@ -153,6 +153,14 @@ with sync_playwright() as pw:
         outside("中2D組")
         tap("中2D組に入る")
         challenge("中2D組")
+        page.evaluate("""()=>{
+          window.retreat=[];
+          frame3D.onFrame=({people,state})=>{
+            if(state.view!=='corridor')return;
+            for(const a of people)if(a.returning)
+              retreat.push([a.x,a.y,a.dir,a.moving,a.year]);
+          };
+        }""")
         page.keyboard.press("q")
         combat.locator("#dock [data-do=road]").wait_for(state="detached")
         assert combat.count() and "角か階段" in page.locator("#location").inner_text()
@@ -166,6 +174,11 @@ with sync_playwright() as pw:
         assert not dialog.count() and saved()["chalk"] == 3 and saved()["hp"] <= 85
         if page.evaluate("frame3D.scene.active"):
             assert page.evaluate("frame3D.state.hall.onCorner(frame3D.state.hall.actor)")
+            page.wait_for_function("()=>retreat.some(a=>a[3])")
+            assert page.evaluate("""()=>{
+              const [x,y,dir]=retreat[0];
+              return retreat.some(a=>a[4]===2&&!a[3]&&a[0]===x&&a[1]===y&&Math.abs(a[2]-dir)>.1);
+            }"""), "the armband must turn around in view before walking back"
 
         # A new-entrant senior can cause a real loss, but cannot confiscate weapons.
         outside("高1G組", 3, 1)

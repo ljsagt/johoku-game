@@ -23,15 +23,19 @@ with sync_playwright() as pw:
         def place():
             return p.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
         p.evaluate("""()=>{
-          const s=Object.assign(JohokuSchool.fresh(),{name:'橋本',year:3,place:'corridor',
+          const s=Object.assign(JohokuSchool.fresh(),{name:'橋本',year:3,place:'campus',
             hall:JohokuHall.fromEntrance('common','atrium').position,hp:52});
           localStorage.setItem('johoku.rokunen.v1',JSON.stringify(s));
         }""")
         resume()
-        choose('校内図')
+        p.locator('#game[data-view=corridor]').wait_for()
         pos=place()['hall']
+        choose('校内図')
+        p.locator('#game[data-view=corridor] #sheet.atlas[open]').wait_for()
+        assert place()['hall']==pos
         resume()
-        choose('廊下へ')
+        p.locator('#game[data-view=corridor]').wait_for()
+        assert not p.locator('dialog[open]').count()
         assert place()['hall']==pos
         choose('吹き抜けに出る')
         p.locator('#game[data-view=walk]').wait_for()

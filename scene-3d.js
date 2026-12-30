@@ -126,7 +126,9 @@
         if(JohokuWalk.walkable(x,y))person('yard'+i,L.ground({x,y}),
           {year:i%6+1,variant:i,phase:now*5+i,moving:true},Math.atan2(Math.cos(phase),-Math.sin(phase)));
       }
-      if(p.direction>0)person('duty',L.ground({x:311,y:536}),{kind:'teacher',variant:2,pose:'whistle'},2.5);
+      const duty=L.ground({x:311,y:536});
+      person('duty',duty,{kind:'teacher',coach:'turf',variant:2,pose:'whistle'},2.5);
+      tag(metres(duty,2.3),'肉',gold);
     }
     function town(){
       display.layer('town',w=>w.local(L.gateX,L.gateY,0,pi,()=>JohokuTown3D.build(w)));
@@ -195,14 +197,29 @@
         hit(metres(q,.8),.89*cam.scale,1.58*cam.scale,{...L.plan(q),rival:r},6);
       }
     }
+    const previews=new WeakMap();
     function hallway(){
       const {hall,view,p,itinerary,now,inside,fight,encounter}=state;
-      const roomDoor=view==='study'?area.door:hall.near?.year?hall.near:null;
-      const label=roomDoor?.label||'';
-      display.layer('hall-'+hall.anchor.wing+hall.anchor.floor,w=>JohokuHall3D.build(w,hall),label);
-      if(view==='corridor'&&roomDoor)room(H.study(label),L.classroom(roomDoor),true);
-      for(const [i,a] of hall.pupils(now,!!fight).entries())person('hall'+i,L.hall(a),a);
-      if(view==='study'&&!encounter?.outside)return;
+      // Crossing the very short "enter" range must not swap the whole
+      // classroom for a closed, empty shell. Keep each room and its pupils
+      // from just before the first corner appears until the last one exits.
+      const open=area.door?[area.door.label]:[];
+      if(view==='corridor'||encounter?.outside)for(const d of hall.doors){
+        if(!d.year||d===area.door)continue;
+        if(!previews.has(d)){
+          const transform=L.classroom(d);
+          previews.set(d,{transform,inside:H.study(d.label),centre:transform.to({x:480,y:358})});
+        }
+        const preview=previews.get(d);
+        // Half the diagonal of a 10 x 8.4 m room, plus the wall returns.
+        if(!visible(metres(preview.centre,1.55),7.3*cam.scale))continue;
+        open.push(d.label);
+        room(preview.inside,preview.transform,true);
+      }
+      const occupied=view==='study'&&!encounter?.outside;
+      display.layer('hall-'+hall.anchor.wing+hall.anchor.floor,w=>JohokuHall3D.build(w,hall),occupied?area.door.label:open);
+      for(const [i,a] of hall.pupils().entries())person('hall'+i,L.hall(a),a);
+      if(occupied)return;
       const next=JohokuSchool.nextStage(p);
       const wanted=itinerary?.label||next?.room;
       for(const d of hall.doors){
@@ -235,11 +252,19 @@
       if(inside.floor==='classroom'){
         const group=H.room(inside.label);
         for(const [i,d] of inside.desks.entries())if(d.tile>=4){
-          person('seat'+i,to({x:d.x+12,y:d.y}),{pose:'sit',year:group.year,variant:d.tile+i,
-            honors:group.tag==='選抜クラス',hasBag:false},yaw+pi);
+          person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),{pose:'sit',year:group.year,variant:d.tile+i,
+            honors:group.tag==='選抜クラス',hasBag:false},yaw);
         }
       }
       if(preview||encounter?.outside)return;
+      if(inside.partner&&!fight){
+        const {partner,actor,activity}=inside,which={x:partner.x,y:partner.y,partner:true};
+        person('practice-partner',to(partner),partner,yaw+Math.atan2((actor.y-partner.y)/50,(actor.x-partner.x)/96));
+        if(!errand){
+          hit(project(partner,.85),.92*cam.scale,1.78*cam.scale,which,1);
+          tag(project(partner,2.04),JohokuSchool.martial[activity].name+'の先輩',gold,which);
+        }
+      }
       if(inside.seated)for(const [i,a] of inside.seated.entries()){
         person('reader'+i,to(a),{pose:'sit',year:i%6+1,variant:i+2,hasBag:false},yaw+a.dir);
       }
@@ -247,18 +272,18 @@
       if(!errand){
         if(exit&&(!fight||fight.isSenior)){
           const code=fight?'廊下へ逃げる':inside.service==='hall'?'前庭へ':state.hall?'廊下へ':'屋外へ';
-          tag(project(exit,seats?.32:1.75),code,ivory,{...exit,exit:true});
+          tag(project(exit,seats?.88:1.75),code,ivory,{...exit,exit:true});
         }
         if(seats){
-          // The two wall targets are separated along the left aisle. Keep
+          // Only the vertical face of the board should refill chalk. Keep
           // the floor next to the board free for movement and melee clicks.
           if(!fight?.isSenior)for(let i=-2;i<=2;i++){
-            const mark={x:16,y:seats.board.y+51*i};
+            const mark={x:944,y:seats.board.y+51*i};
             hit(project(mark,1.42),.77*cam.scale,1.16*cam.scale,{...mark,board:true},1);
           }
           const trap={...exit,door:true};
           hit(project(exit,.18),1.46*cam.scale,.53*cam.scale,trap);
-          if(fight?.armed||!fight&&inside.armed)tag(project(exit,1.17),'黒板消し',gold,trap);
+          if(fight?.armed||!fight&&inside.armed)tag(project(exit,1.85),'黒板消し',gold,trap);
         }
       }
       if(inside.goal)ring(project(inside.goal),gold,.26);
@@ -281,9 +306,12 @@
       const {view,inside,flight,hall,encounter,now,fullScene,p}=state;
       let target={lift:0,...area.base};
       const key=flight?'flight':view==='study'&&encounter?.outside?'corridor':view;
+      // Look at the front of the right-hand blackboard in the classroom
+      // and from the corridor. Leave the actor's world direction alone.
+      const heading=area.turn+(key==='corridor'||key==='study'&&inside.floor==='classroom'?W.hallTurn:0);
       if(key==='study'){
         const center=area.to({x:480,y:354});
-        const t=fullScene?1:clamp((width/height-.48)*.96,.18,.83);
+        const t=fullScene?1:clamp((width/height-.48)*.96,.18,inside.floor==='classroom'?.55:.83);
         target.x+=t*(center.x-target.x);target.y+=t*(center.y-target.y);
       }
       if(prior!==key){
@@ -291,10 +319,10 @@
         const auditorium=key==='study'&&prior==='walk'||key==='walk'&&prior==='study';
         const gate=(key==='road'&&prior==='walk'||key==='walk'&&prior==='road');
         motion=(door||gate||auditorium)&&focus&&Math.hypot(target.x-focus.x,target.y-focus.y)<12?
-          {start:now,focus,turn,delta:Math.atan2(Math.sin(area.turn-turn),Math.cos(area.turn-turn)),duration:gate?.85:.44}:null;
+          {start:now,focus,turn,delta:Math.atan2(Math.sin(heading-turn),Math.cos(heading-turn)),duration:gate?.85:.44}:null;
         prior=key;
       }
-      turn=area.turn;
+      turn=heading;
       if(fullScene&&key==='study')motion=null;
       if(motion){
         const a=clamp((now-motion.start)/motion.duration,0,1),t=a*a*(3-2*a);
@@ -314,7 +342,7 @@
       const indoor=['corridor','study'].includes(view);
       const span=fullScene?Math.max(14,12.4*w/h):0;
       const target=cameraTarget(span);
-      cam=display.start(w,h,target,turn,span,now,indoor,p.direction<0&&!indoor,g.canvas.width/w);
+      cam=display.start(w,h,target,turn,span,now,indoor,p.direction<0&&!indoor,g.canvas.width/w,area.base);
       if(view==='road'||view==='walk'){
         if(view==='road'||trip.actor.y>469)town();
         if(view==='walk'||p.m>R.length-45)campus();
@@ -326,7 +354,7 @@
       }else if(flight)stairs();
       else if(indoor){
         if(view==='study'&&inside.service==='hall')campus();
-        else if(hall)hallway();
+        else if(hall&&(view==='corridor'||area.door))hallway();
         if(view==='study')room(inside,area);
         if(!fight){
           const a=view==='study'?inside.actor:hall.actor;

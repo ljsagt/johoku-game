@@ -71,8 +71,8 @@ with sync_playwright() as pw:
         tap("高2C組に入る")
         page.locator("#game[data-view=study][data-errand]").wait_for()
         page.wait_for_function("()=>frame3D.state?.errand?.targets.some(t=>t.label==='糖'&&t.active)")
-        # The spell starts at the blackboard on the left, even while the
-        # camera is still turning from the hallway towards the desks.
+        # Wait for the right board to settle inside the frame after entry.
+        page.wait_for_timeout(520)
         page.touchscreen.tap(*page.evaluate("frame3D.screen(JohokuHall.seating.board)"))
         ready = page.locator("#hint").filter(has_text="今だ")
         for wave in range(1, 4):

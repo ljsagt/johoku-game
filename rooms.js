@@ -5,9 +5,10 @@
   const ink = '#142b3e', gold = '#f1bc57', paper = '#fdf7e5', red = '#b94637';
   const names = {
     classroom: '教室', pool: '温水プール', dojo: '柔道場',
-    turf: '土のグラウンド', festival: '城北祭', infirmary: '保健室',
+    turf: '土のグラウンド', festival: 'J北祭', infirmary: '保健室',
     judo: '柔道の授業', kendo: '剣道の授業', shorinji: '少林寺拳法部',
-    judoMatch: '柔道部', kendoMatch: '剣道部', shorinjiMatch: '少林寺拳法部'
+    judoMatch: '柔道部', kendoMatch: '剣道部', shorinjiMatch: '少林寺拳法部',
+    archery: '弓道場', archeryMatch: '弓道場', basketMatch: '体育館'
   };
   let g, backdrop, lastScene, seed;
 
@@ -127,7 +128,7 @@
     }
     for (const x of [311,575]) {
       const cx=x+37;
-      writing(x===311?'城　北':'体 育 科',cx,59,15,74);
+      writing(x===311?'J　北':'体 育 科',cx,59,15,74);
       box(x,72,74,46,'#100f0c');
       for (const px of [cx-25,cx+3]) {
         const lamp=wash(76,113,'#ecac4a','#ffdc86','#f19334');
@@ -174,13 +175,10 @@
     const typo = kind === 'classroom' && year === 5 && label === '高2C組';
     const note = {
       classroom: typo ? 'パジェロ、糖結注意' : '着実　勤勉　自主',
-      pool: '本日の命令　永久補習', dojo: '礼に始まり　礼に終わる',
-      judoMatch: '受け身から、もう一本', kendoMatch: '一意専心',
       shorinjiMatch: '終わったら机を元の位置へ',
       festival: 'ご来場ありがとうございます', infirmary: '手洗い　うがい　早寝早起き'
     };
-    const order = kind === 'pool' || typo;
-    writing(note[kind], 480, 117, order ? 15 : 13, 224, order ? '#ff9884' : '#f3d587');
+    writing(note[kind], 480, 117, typo ? 15 : 13, 224, typo ? '#ff9884' : '#f3d587');
     if (kind === 'classroom' && label !== '卒業おめでとう') {
       for (const x of [307, 336]) {
         const y = x === 307 ? 52 : 55;
@@ -200,13 +198,7 @@
         writing(duty[0], 623, 84, 18, 19, '#fff7dc', true);
         writing(duty[1], 623, 107, 18, 19, '#fff7dc', true);
       }
-    } else if (kind === 'pool') {
-      for (const x of [313, 605]) {
-        for (const y of [81, 90]) {
-          line('#b4ebe6', 2, x, y, x + 9, y - 4, x + 18, y, x + 27, y - 4, x + 36, y);
-        }
-      }
-    } else if (kind !== 'dojo' && !kind.endsWith('Match')) {
+    } else if (!kind.endsWith('Match')) {
       for (const x of [335, 625]) {
         for (let i = 0; i < 5; i++) {
           const a = i * Math.PI * .4;
@@ -640,7 +632,7 @@
     for(const x of [93,288,488,688,883]){
       for(let i=0;i<4;i++){
         const a=x+i*8;
-        poly(i%2?'#b29468':'#ebce94',a,1,a+10,1,a+12,133,a-2,136);
+        poly(i%2?'#d4bd8d':'#fbe9ba',a,1,a+10,1,a+12,133,a-2,136);
         line('#fff5cfbc',2,a+4,1,a+2,130);
       }
     }
@@ -662,20 +654,20 @@
       line('#fffce71f',2,x+4,154,x-84,511);
     }
     box(0,154,960,23,wash(154,177,'#1b150b84','#22150c00'));
-    box(0,0,79,568,wash(0,568,'#655440','#bca883','#947955','#59422f'));
-    box(74,0,7,568,'#513a28');
-    box(79,0,1,568,'#bea471');
-    box(81,155,11,412,'#23170f43');
-    box(912,0,48,568,wash(0,568,'#685945','#b3a383','#957c5f','#644b35'));
-    box(905,0,8,568,'#483628');
-    box(908,0,2,568,'#b79667');
-    clock(40,54);
-    box(4,90,72,32,'#423124');
-    box(6,92,68,27,'#d3c9ad');
-    writing(label,40,106,18,64,'#2b2e2c',true);
+    box(881,0,79,568,wash(0,568,'#655440','#bca883','#947955','#59422f'));
+    box(879,0,7,568,'#513a28');
+    box(880,0,1,568,'#bea471');
+    box(868,155,11,412,'#23170f43');
+    box(0,0,48,568,wash(0,568,'#685945','#b3a383','#957c5f','#644b35'));
+    box(47,0,8,568,'#483628');
+    box(50,0,2,568,'#b79667');
+    clock(920,54);
+    box(884,90,72,32,'#423124');
+    box(886,92,68,27,'#d3c9ad');
+    writing(label,920,106,18,64,'#2b2e2c',true);
     g.save();
-    g.translate(chalk.x-38,chalk.y);
-    g.rotate(-Math.PI/2);
+    g.translate(chalk.x+38,chalk.y);
+    g.rotate(Math.PI/2);
     g.scale(.87,.61);
     g.translate(-480,-92);
     board('classroom',label,year,false,true);
@@ -769,7 +761,7 @@
     }
   }
 
-  function budoWindows(x, y, w, h, panes) {
+  function budoWindows(x, y, w, h, panes, frosted=false) {
     box(x, y, w, h, wash(y, y + h, '#90b9d4', '#e3f1ee', '#fff2d4'));
     for (let i = 0; i < panes * 2; i++) {
       const a = x + w * (i + .5) / (panes * 2);
@@ -777,6 +769,7 @@
       oval(a, b, w / (4 * panes), h * .18, '#65947c66');
       box(a - 2, b, 3, y + h - b, '#6b736b59');
     }
+    if (frosted) box(x, y, w, h, wash(y,y+h,'#dde8e5dc','#afded7f2','#8dc6c4ec'));
     for (let i = 0; i <= panes; i++) {
       const a = x + w * i / panes;
       box(a - 2, y, 4, h, '#4d4543');
@@ -787,26 +780,102 @@
     box(x - 2, y + h, w + 4, 1, '#fdd48c');
   }
 
+  // Same end wall in the low view from the mats and the overhead sparring view.
+  function judoWall(x, y, w, h) {
+    g.save();
+    g.translate(x, y);
+    g.scale(w / 530, h / 122);
+    box(0, 0, 530, 122, wash(0, 122, '#ceccc2', '#f7f4e9', '#ccbaa8'));
+    box(0, 29, 530, 93, wash(29, 122, '#683a26', '#956041', '#743d23', '#553322'));
+    for (let v = 29; v < 122; v += 13) {
+      box(0, v, 530, 1, '#3f201e81');
+      box(0, v + 1, 530, .7, '#f1c09068');
+      for (let i = 0; i < 36; i++) box(rand(480), v + 2 + rand(10), 5 + rand(44), .5, '#ffd4a825');
+    }
+    // High frosted windows, tied curtains and the slatted vent below them.
+    budoWindows(0, 7, 124, 63, 4);
+    for (const a of [9, 113]) {
+      poly('#f2e6cf', a - 8, 5, a + 8, 5, a + 2, 51, a + 7, 75, a - 6, 75, a - 2, 51);
+      line('#b39c7c', 1.5, a - 4, 5, a - 1, 51, a - 3, 75);
+      box(a - 4, 50, 8, 3, '#af875d');
+    }
+    box(0, 96, 124, 24, '#282525');
+    for (let a = 2; a < 124; a += 6) box(a, 98, 2, 21, '#b9b9ab');
+    // The stack of landing pads sits clear of the practice area.
+    for (let i = 0; i < 5; i++) {
+      const a = (i % 3) * 2, b = 92 + 6 * i;
+      box(a, b, 76, 6, i % 2 ? '#295885' : '#2d6496');
+      box(a, b, 76, 1, '#75a1c2');
+      box(a, b + 5, 76, 1, '#20354e');
+    }
+    box(124, 0, 7, 122, '#563225');
+    box(138, 9, 54, 19, '#302722');
+    box(140, 11, 50, 15, '#e1c089');
+    writing('精力善用', 165, 19, 10, 46, ink, true);
+
+    // A small shrine with a braided rope, hanging papers and two sprigs of sakaki.
+    box(198, 55, 113, 9, '#3a1b176b');
+    box(195, 50, 113, 6, '#472619');
+    box(196, 50, 111, 2, '#b77949');
+    for (const a of [201, 298]) box(a, 7, 4, 43, '#58321e');
+    box(232, 19, 39, 31, '#402b20');
+    for (const a of [233, 245, 257, 268]) box(a, 23, 2, 23, '#bb8a51');
+    poly('#673419', 224, 22, 251, 8, 279, 22);
+    line('#d4a66c', 2, 224, 22, 251, 8, 279, 22);
+    for (const a of [218, 285]) {
+      box(a - 3, 41, 6, 9, '#ebe7d3');
+      for (let i = -2; i <= 2; i++) oval(a + i * 3, 34 + i * i, 3, 9, '#304733', i * .55);
+    }
+    box(194, 3, 115, 6, '#45261a');
+    line('#cea864', 2, 199, 8, 221, 15, 251, 18, 282, 15, 304, 8);
+    for (const a of [217, 239, 263, 285]) {
+      const b = Math.abs(251 - a) > 22 ? 14 : 17;
+      line('#fffbe5', 3, a, b, a - 2, b + 5, a + 2, b + 6, a, b + 11);
+    }
+    box(177, 72, 149, 37, '#371f19');
+    box(180, 74, 143, 32, wash(74, 106, '#f2ce86', '#c68c51'));
+    writing('柔 道 場', 251, 91, 23, 124, '#351d15', true);
+
+    // Rows of name strips over the practice notices. No pupil names are copied.
+    box(358, 4, 158, 61, '#472417');
+    for (const b of [7, 36]) for (let a = 361; a < 512; a += 5) {
+      box(a, b, 4.4, 26, rand() < .15 ? '#d8b08a' : '#f2ede0');
+      for (let i = 0; i < 5; i++) box(a + 1, b + 2 + 4 * i, 2, 1 + rand(2), '#574943');
+    }
+    box(347, 75, 129, 39, '#d0b78e');
+    box(349, 77, 125, 35, '#294b3f');
+    for (const a of [352, 374, 392, 422, 447]) {
+      const top = 79 + rand(5);
+      box(a, top, 15, 23, '#edead8');
+      box(a + 1, top + 2, 13, 2, a === 392 ? red : '#77899c');
+      for (let i = 0; i < 4; i++) box(a + 2, top + 7 + 3 * i, 8 + rand(3), 1, '#8d8d7d');
+    }
+    g.restore();
+  }
+
+  // A shallow chalk tray marks the same pickup point in all four open halls.
+  function chalkTray() {
+    box(444, 147, 72, 6, '#4b2919');
+    box(444, 147, 72, 2, '#dfac77');
+    box(452, 143, 22, 4, '#ffede0');
+    box(476, 142, 14, 5, '#f6d072');
+    box(492, 143, 19, 4, '#ff8977');
+  }
+
+  const matEdge = '#228e84', matCentre = '#eed7a1';
   function dojo() {
-    timberWall();
+    box(0, 28, 960, 126, '#703c2a');
     g.save();
     g.scale(1, .25);
     budoCeiling(false);
     g.restore();
     box(0, 28, 960, 6, '#68412a');
-    budoWindows(8, 35, 208, 82, 6);
-    budoWindows(879, 35, 74, 82, 2);
-    box(0, 126, 960, 28, '#663726');
-    for (let x = 0; x < 960; x += 19) {
-      box(x + 1, 127, 17, 25, '#945b39');
-      box(x + 2, 128, 14, 2, '#b88052');
-    }
-    for (const [x, word] of [[252, '精力善用'], [708, '自他共栄']]) {
-      box(x - 17, 30, 34, 99, '#36494c');
-      box(x - 13, 38, 26, 82, '#f6e0b3');
-      for (let i = 0; i < 4; i++) writing(word[i], x, 49 + i * 19, 17, 22, ink, true);
-      box(x - 21, 128, 42, 4, '#55332f');
-    }
+    budoWindows(6, 39, 121, 63, 4);
+    budoWindows(879, 39, 74, 63, 2);
+    box(0, 128, 127, 24, '#282525');
+    for (let x = 2; x < 127; x += 6) box(x, 130, 2, 21, '#b9b9ab');
+    judoWall(127, 32, 623, 122);
+    chalkTray();
     // Short tape markers run along the edge, clear of attack forecasts.
     const mats = [154, 211, 279, 357, 441, 531, 600];
     const columns = [0, 89, 246, 402, 558, 714, 871, 960];
@@ -815,7 +884,7 @@
       for (let j = 0; j < columns.length - 1; j++) {
         const x = columns[j], w = columns[j + 1] - x;
         const outside = i === 0 || i === mats.length - 2 || j === 0 || j === columns.length - 2;
-        box(x, top, w, h, outside ? '#218e72' : '#e9d9a8');
+        box(x, top, w, h, outside ? matEdge : matCentre);
         box(x, top, w, h, rand() > .5 ? '#fff6c815' : '#63714d0d');
         for (let u = x; u < x + w; u += 3) box(u, top + 2, 1, h - 2, '#435c3f16');
         box(x, top, w, 1.5, '#38594c53');
@@ -830,6 +899,174 @@
 
   }
 
+  function archeryMatch() {
+    // The safety net is behind the bank. The shooting platform ends at the
+    // edge of the playing area so the match never sends anyone downrange.
+    box(0, 0, 960, 154, wash(0, 154, '#b9e3e3', '#f2e7bd', '#899d57'));
+    for (let i=0;i<215;i++) {
+      const x=rand(760), y=rand(102);
+      oval(x,y,3+rand(21),2+rand(15),['#264438','#477042','#79984d','#abb55d'][i%4]);
+    }
+    box(0, 0, 751, 99, '#06886cae');
+    for (let x=0;x<751;x+=5) box(x,0,.7,99,'#e5fff52a');
+    for (let y=0;y<99;y+=5) box(0,y,751,.8,'#18382640');
+    for (let x=18;x<752;x+=140) line('#354b41',4,x,0,x,95);
+    line('#17342c',2,0,30,157,35,298,31,438,36,578,32,719,36,750,34);
+    box(88,48,582,53,'#adafa5');
+    box(99,55,560,45,wash(55,100,'#231e1b','#4e4034','#735b44'));
+    poly('#56504c',83,41,675,41,681,51,77,51);
+    box(78,51,601,3,'#2f332c');
+    for (let i=0;i<360;i++) box(100+rand(554),61+rand(38),rand(5),1,'#f8d39128');
+    for (let i=0;i<9;i++) {
+      const x=131+62*i;
+      oval(x+2,86,9,9,'#2118109c');
+      oval(x,84,8,8,'#fffbeb');
+      for (let r=6;r>0;r-=2) oval(x,84,r,r,r===4?'#fffbeb':'#352d26');
+    }
+    box(0, 99, 756, 50, wash(99,149,'#79915f','#b6c982','#79995e'));
+    for (let i=0;i<900;i++) {
+      const x=rand(752), y=100+rand(46);
+      box(x,y,rand(8),1,i%3?'#4f5e3334':'#fff6c266');
+    }
+    poly('#524f48',0,56,110,94,0,148);
+    line('#e3cea5',3,0,56,111,94);
+    poly('#51483138',75,145,111,98,127,100,109,142);
+    for (const x of [0,694,739,866]) {
+      box(x,0,46,154,'#513823');
+      box(x+3,0,8,153,'#946940');
+    }
+    box(0,0,960,20,wash(0,20,'#513a27','#8e6140','#392a23'));
+    for (const x of [95,523]) {
+      line('#efe4be54',13,x,14,x+111,14);
+      box(x,10,111,6,'#fcf7e3');
+    }
+    box(318,1,120,26,'#472c19');
+    box(321,3,114,21,'#b7884c');
+    writing('弓 道 場',378,14,17,94,'#35221d',true);
+    // Tall asymmetric bows in the wall rack, outside the exit.
+    box(870,0,90,154,'#543427');
+    for (let x=885;x<945;x+=12) {
+      line('#e3d3b8',1,x,6,x,144);
+      line('#1d1e1a',4,x,6,x+6,57,x+4,111,x,144);
+      line('#c48d54',1,x,6,x+6,57,x+4,111,x,144);
+      box(x+2,84,5,15,'#dfbc8b');
+    }
+    for (const y of [45,136]) box(872,y,86,6,'#a36838');
+    box(0,147,748,8,'#563624');
+    chalkTray();
+    woodFloor();
+    poly(wash(155,375,'#fff3cca8','#ffde9700'),46,155,695,155,834,375,185,375);
+    for (let i=0;i<4;i++) {
+      const x=94+175*i;
+      line('#fff6c549',2,x,155,x+103,331);
+      line('#d2e8c63e',22,x+20,155,x+122,322);
+    }
+    for (let x=128;x<695;x+=155) {
+      line('#44281d',4,x,239,x,275);
+      line('#f9f3d6',3,x-14,263,x+14,263);
+    }
+    for (const y of [263,483]) line('#efe8cd8c',2,16,y,944,y);
+  }
+
+  function basketMatch() {
+    // A section through the roof trusses above the dark window curtains.
+    timberWall();
+    box(0,0,960,51,wash(0,51,'#352d2b','#777069'));
+    for (let x=0;x<960;x+=12) line('#201e1d55',2,x-18,0,x,51);
+    for (let x=0;x<960;x+=48) {
+      line('#503413',6,x,12,x+24,43,x+48,12);
+      line('#d69530',3,x,11,x+24,42,x+48,11);
+    }
+    for (const y of [8,41]) box(0,y,960,6,wash(y,y+6,'#ffce60','#c4882f','#794821'));
+    for (let x=68;x<960;x+=162) {
+      const halo=g.createRadialGradient(x,26,2,x,26,31);
+      halo.addColorStop(0,'#fffdf4');
+      halo.addColorStop(1,'#abcfff00');
+      oval(x,26,31,31,halo);
+      box(x-9,22,18,8,'#fffffb');
+    }
+    for (let x=14;x<960;x+=124) {
+      box(x,53,110,62,'#3c352d');
+      box(x+4,56,102,10,'#8b969f');
+      for (let u=27;u<102;u+=27) box(x+u,56,3,12,'#43392f');
+      for (let u=4;u<106;u+=6) box(x+u,69,6,43,u%4?'#22272c':'#293339');
+      box(x+2,115,106,3,'#e4cd9f');
+    }
+    // Folding practice hoops on the wall beneath the upper gallery.
+    for (const x of [192,661]) {
+      line('#f4e4b7',2,x-49,96,x-34,123,x-20,96,x-49,96,x-49,123,x+49,123,
+        x+49,96,x+20,96,x+34,123,x+49,96);
+      box(x-29,93,58,37,'#504a40');
+      box(x-27,95,54,33,'#d2d6bd');
+      box(x-25,97,50,29,'#7b6551');
+      line('#fff9d6',2,x-10,124,x-10,112,x+10,112,x+10,124);
+      for (let k=-2;k<3;k++) {
+        line('#ffeed4',1,x+k*5,126,x+k*3+2,140);
+        line('#ffeed4',1,x+k*5,126,x+k*3-2,140);
+      }
+      oval(x,125,13,4,'#a52c18');
+      oval(x,125,10,2,'#582925');
+    }
+    box(413,8,134,41,'#28221c');
+    box(416,11,128,35,'#c49758');
+    writing('体 育 館',480,29,22,107,'#301f14',true);
+    chalkTray();
+    woodFloor();
+    box(0,155,960,445,wash(155,600,'#e8b67a59','#ffdb9291','#f7c57566'));
+    // Halfway line, centre circle, two keys and the crossing badminton courts.
+    for (const x of [158,556]) {
+      line('#fff6d597',2,x,185,x,549,x+246,549,x+246,185,x,185);
+      for (const y of [241,366,493]) line('#fff6d597',2,x,y,x+246,y);
+    }
+    const paint='#8f2636';
+    line(paint,4,70,194,890,194,890,540,70,540,70,194);
+    line(paint,3,480,194,480,540);
+    function circle(x,rx,ry,start,end) {
+      g.beginPath();
+      g.ellipse(x,367,rx,ry,0,start,end);
+      g.strokeStyle=paint;
+      g.lineWidth=3;
+      g.stroke();
+    }
+    circle(480,55,42,0,Math.PI*2);
+    for (const side of [-1,1]) {
+      g.save();
+      g.translate(side<0?960:0,0);
+      g.scale(side,1);
+      line(paint,3,70,310,244,310,244,424,70,424);
+      circle(244,51,38,0,Math.PI*2);
+      circle(70,228,148,-Math.PI/2,Math.PI/2);
+      // The base is out of bounds. The net hangs over the baseline.
+      box(0,329,42,76,'#67402f');
+      box(0,330,36,67,'#273c47');
+      for (const y of [326,400]) {
+        line('#473e39',6,21,357,43,y-94,49,y-81,18,346);
+        line('#bec6bb',3,21,357,43,y-94,49,y-81,18,346);
+      }
+      box(42,225,15,86,'#2c3c42');
+      box(45,227,10,81,'#d6e1d3');
+      for (let i=-2;i<=2;i++) {
+        line('#f9f5db',1.7,75+i*8,267,82+i*5,291);
+        line('#e9e8dd',1.7,84+i*8,267,77+i*5,291);
+      }
+      line('#a93118',4,50,268,61,268);
+      oval(79,267,21,9,'#b4361c');
+      oval(79,266,20,8,'#e76926');
+      oval(79,266,17,6,'#643e2d');
+      oval(79,361,24,9,'#5634223d');
+      g.restore();
+    }
+    // Break up the specular bands at the joins of the varnished boards.
+    for (let x=68;x<960;x+=162) {
+      const shine=g.createLinearGradient(x-34,0,x+34,0);
+      shine.addColorStop(0,'#fffbda00');
+      shine.addColorStop(.5,'#ffffeb66');
+      shine.addColorStop(1,'#fffbda00');
+      for (let y=174;y<593;y+=14) box(x-34,y,68,5+rand(9),shine);
+      for (let i=0;i<22;i++) oval(x+rand(20)-10,172+rand(416),rand(11),2,'#fffee957');
+    }
+  }
+
   function kendoMatch() {
     timberWall();
     g.save();
@@ -837,14 +1074,28 @@
     budoCeiling(true);
     g.restore();
     box(0, 28, 960, 6, '#593721');
-    budoWindows(8, 35, 210, 81, 6);
-    for (const [x, word] of [[233, '剣道'], [687, '城北']]) {
-      box(x - 3, 34, 43, 6, '#44251d');
-      box(x, 40, 37, 98, '#1c3156');
-      for (let a = 1; a < 31; a += 10) box(x + a, 40, 5, 98, '#4a6ea957');
-      for (let i = 0; i < 2; i++) writing(word[i], x + 19, 68 + i * 35, 26, 32, paper, true);
-      box(x, 129, 37, 2, '#eed28a');
+    budoWindows(8, 35, 245, 66, 6, true);
+    budoWindows(613, 35, 127, 66, 3, true);
+    for (const [x,w] of [[6,249],[615,124]]) {
+      box(x,111,w,32,'#353331');
+      for (let i=2;i<w;i+=7) box(x+i,112,2,31,'#afaba3');
     }
+    box(260,34,346,111,wash(34,145,'#6d3b22','#a1623b','#784126'));
+    for (let y=38;y<145;y+=12) box(260,y,346,1,'#422c205c');
+    box(276,53,93,58,'#dfc7a0');
+    for (let x=279;x<367;x+=5) {
+      box(x,55,1,52,'#9c774e');
+      for (let y=58;y<104;y+=6) box(x+1,y,2,rand(4),'#5d3e27');
+    }
+    box(411,31,138,23,'#372a19');
+    box(414,34,132,17,'#c18c4b');
+    writing('剣道場',480,42,15,84,'#261b16',true);
+    line('#271d18',4,373,58,585,58);
+    poly(wash(58,143,'#182659','#203c81','#142557'),380,58,580,58,575,136,522,142,409,138);
+    for (let x=393;x<574;x+=17) line('#5563aa4d',5,x,61,407+(x-393)*.9,135);
+    writing('闘　魂',480,82,42,134,'#f6f8ff',true);
+    writing('J 北 学 園 剣 道 部',490,125,10,130,'#fff6ec',true);
+    chalkTray();
     // Lacquered bamboo swords and their leather grips in a low rack.
     box(878, 36, 60, 116, '#543126');
     for (let i = 0; i < 6; i++) {
@@ -871,11 +1122,21 @@
         line(j % 2 ? '#fce4ce33' : '#512d2924', .9, a, y, a + u * 14 * size / 445, y + size);
       }
     }
-    for (const side of [-1, 1]) {
-      line('#fff5dba8', 4, 480 + 299 * side, 173, 480 + 416 * side, 600);
-      const x = 480 + 186 * side;
-      line('#fff9d6e0', 4, x - 35, 376, x + 35, 376);
+    // Reflections of frosted panes taper toward the end wall.
+    for (let x=32;x<940;x+=76) {
+      const d=(x-480)*.3;
+      poly(wash(158,540,'#faffee41','#edffff57','#ffffff00'),x,158,x+31,158,x+d+57,540,x+d,540);
+      for (let i=0;i<28;i++) {
+        const y=166+rand(284);
+        box(x+(y-158)*d/382,y,14+rand(37),rand(3),'#fffcec2f');
+      }
     }
+    line('#fffeebca',3,76,557,184,178,776,178,884,557,76,557);
+    for (const side of [-1, 1]) {
+      const x = 480 + 153 * side;
+      line('#fff9e6e8', 4, x, 347, x + side * 3, 386);
+    }
+    for (const side of [-1,1]) line('#fffff1ed',3,465,365-12*side,495,365+12*side);
 
   }
 
@@ -988,13 +1249,7 @@
       writing('剣　道', 480, 177, 41, 168, paper, true);
       box(379, 225, 202, 3, '#f0d2a0');
     } else {
-      for (let x = 190; x < 780; x += 147) {
-        budoWindows(x, 122, 139, 75, 4);
-        box(x - 6, 116, 6, 130, '#603621');
-        for (let a = x; a < x + 136; a += 7) box(a, 211, 3, 28, '#623c2c');
-      }
-      box(180, 201, 600, 8, '#713824');
-      box(180, 202, 600, 2, '#e29c64');
+      judoWall(180, 116, 600, 130);
     }
     for (const side of [-1, 1]) {
       g.save();
@@ -1033,10 +1288,10 @@
     }
     poly('#3f322d', 0, 275, 180, 241, 780, 241, 960, 275, 960, 600, 0, 600);
     const floor = kendo ? wash(246, 600, '#695746', '#998979', '#675649') :
-      wash(246, 600, '#21917c', '#26977a', '#14755e');
+      wash(246, 600, '#1e847e', matEdge, '#146a6a');
     poly(floor, 0, 280, 180, 246, 780, 246, 960, 280, 960, 600, 0, 600);
     if (!kendo) {
-      poly(wash(259, 394, '#e2d099', '#fae9b6'), 262, 259, 698, 259, 1124, 394, -164, 394);
+      poly(wash(259, 394, matCentre, '#fae9b6'), 262, 259, 698, 259, 1124, 394, -164, 394);
       for (let y = 259; y < 600; y += 3) box(0, y, 960, 1, '#195e4210');
       for (const x of [190, 698]) poly('#a82d33', x, 394, x + 72, 394, x + 78, 404, x - 6, 404);
     }
@@ -1236,10 +1491,9 @@
       practicePair(480, 387, 1.18, true, 4);
     } else {
       practicePair(189, 266, .40, false, 6);
-      practicePair(388, 264, .39, false, 0);
+      practicePair(359, 264, .39, false, 0);
       practicePair(576, 267, .43, false, 1);
       practicePair(783, 275, .46, false, 7);
-      practicePair(478, 302, .62, false, 5);
       practicePair(96, 313, .71, false, 2);
       practicePair(863, 322, .77, false, 6);
       practicePair(663, 361, 1.01, false, 2);
@@ -1479,13 +1733,26 @@
 
   function pool() {
     tiles(0, 155, 26, 21, '#e2e3d9', '#a1c1c7');
-    for (let x = 0; x < 960; x += 65) {
-      box(x, 0, 65, 85, '#678793');
-      box(x + 3, 0, 59, 81, wash(0, 81, '#89b7ca', '#fffdf0'));
-      poly('#ffffff6c', x + 3, 68, x + 36, 18, x + 61, 18, x + 20, 81, x + 3, 81);
-      box(x, 49, 65, 4, '#a2bec1');
+    const blinds=[202,339,476,613];
+    for (const x of blinds) {
+      box(x-4,21,124,120,'#788383');
+      box(x,23,116,115,wash(23,138,'#d4e4e7','#fffbea'));
+      box(x+56,23,4,110,'#b3b3a9');
+      box(x,48,116,4,'#838b8f');
+      box(x,52,116,86,'#265db4');
+      box(x,52,116,86,wash(52,138,'#569cffad','#2568b989','#072e56bb'));
+      for (let u=2;u<116;u+=9) {
+        const drift=rand(10)-5;
+        line(u%2?'#0d275a4d':'#95bfff40',3,x+u,54,x+u+drift,100,x+u+drift*.5,135);
+      }
+      box(x,91,116,2,'#17305e52');
+      box(x+57,52,2,86,'#15316188');
     }
     box(0, 139, 960, 16, '#217676');
+    box(356,107,248,45,'#836e52');
+    box(358,109,244,41,'#162f32');
+    writing('温水プール',480,118,12,130);
+    writing('本日の命令　永久補習',480,134,15,231,'#ffbca0');
     // The ventilation pipes turn down the far wall beside the glass doors.
     box(0, 0, 960, 24, '#12385a');
     box(0, 1, 960, 20, wash(1, 21, '#27577f', '#477f9d', '#22547d', '#15375c'));
@@ -1504,9 +1771,9 @@
       for (let py = 24; py < y - 14; py += 37) box(x - 13, py, 26, 3, '#173858');
       g.restore();
     }
-    bunting(-4, 11, 28, 16, ['#cd493e', paper]);
-    bunting(665, 8, 28, 13, [paper, '#cd493e']);
-    clock(246, 90);
+    bunting(-4, 7, 28, 12, ['#cd493e', paper]);
+    bunting(738, 8, 28, 13, [paper, '#cd493e']);
+    clock(50, 91);
     oval(128, 103, 29, 29, '#5b545b');
     oval(128, 101, 28, 28, '#ff7942');
     box(120, 74, 16, 54, paper);
@@ -1516,17 +1783,31 @@
     tiles(155, 600, 48, 30, '#ded9c8', '#a2bec1');
     box(87, 205, 786, 328, '#f6f4cc');
     box(92, 210, 776, 317, '#206484');
-    box(95, 212, 770, 313, wash(212, 525, '#237da6', '#48b3cd', '#2694b5'));
+    box(95, 212, 770, 313, wash(212, 525, '#145778', '#2c91a0', '#20788b'));
     for (let x = 115; x < 865; x += 35) box(x, 213, 1, 311, '#12628242');
     for (let y = 232; y < 525; y += 22) box(96, y, 768, 1, '#12628242');
-    for (const y of [267, 368, 469]) {
-      box(139, y - 4, 682, 8, '#08528145');
-      for (const x of [137, 815]) box(x, y - 18, 9, 36, '#08528145');
+    const lane=770/8;
+    for (let i=0;i<8;i++) {
+      const x=95+(i+.5)*lane;
+      box(x-4,232,8,273,'#0e3f5c94');
+      for (const y of [232,500]) box(x-17,y,34,5,'#0e3f5c94');
+      box(x-20,181,40,21,'#5d787e');
+      box(x-18,178,36,21,'#d7e1d8');
+      writing(String(i+1),x,188,14,24,'#224e68');
     }
     g.save();
     g.beginPath();
     g.rect(95, 212, 770, 313);
     g.clip();
+    // The four blue blinds end in broken reflections below the transoms.
+    for (const x of blinds) {
+      box(x,212,116,106,'#244e9b80');
+      for (let y=212;y<352;y+=2) {
+        const dx=rand(7)-3;
+        box(x+dx,y,114,2,y<319?'#448cff2a':'#e5f4ff82');
+        for (const u of [0,58,114]) box(x+u+dx,y,2+rand(3),2,'#0a344c80');
+      }
+    }
     // Refracted light on the pool floor. Adjacent cells share the same points.
     let previous=[];
     for (let row=0;row<26;row++) {
@@ -1544,11 +1825,11 @@
         g.quadraticCurveTo((a+px)/2,py,x,y);
         g.quadraticCurveTo(px,(d+py)/2,c,d);
         g.lineWidth=.4+stroke*2;
-        g.strokeStyle='#b3fafb34';
+        g.strokeStyle='#b3fafb1c';
         g.stroke();
         if (stroke>.3) {
           g.lineWidth=.2+stroke*.73;
-          g.strokeStyle='#e1fff587';
+          g.strokeStyle='#e1fff543';
           g.stroke();
         }
       }
@@ -1566,11 +1847,13 @@
     box(95,511,770,14,wash(511,525,'#15363c00','#0b34459a'));
     line('#f0fcecdb',1.3,96,524,864,524);
     g.restore();
-    for (const y of [260, 360, 460]) {
-      box(8, y, 52, 20, '#607a7e');
-      box(10, y - 15, 48, 28, '#fff5d9');
-      box(13, y - 13, 42, 24, '#187e9f');
-      writing(String((y - 160) / 100), 34, y, 17, 30);
+    for (let i=1;i<8;i++) {
+      const x=95+i*lane;
+      box(x-1,212,6,313,'#0f2c455a');
+      for (let y=213,j=0;y<525;y+=6,j++) {
+        box(x-3,y,6,5,j%8<4?'#eceacd':'#d1ad42');
+        box(x-2,y,4,1,'#fffce7bd');
+      }
     }
     for (let y = 173; y < 560; y += 77) {
       box(898, y + 5, 62, 78, '#814035');
@@ -1712,7 +1995,7 @@
         box(x-11,y-60,22,60,pad);
         box(x-10,y-51,20,3,'#b69150');
         box(x-10,y-46,20,.9,'#e7cc94');
-        writing('城',x,y-34,10,14,'#ecd2a0',true);
+        writing('J',x,y-34,10,14,'#ecd2a0',true);
         writing('北',x,y-22,10,14,'#ecd2a0',true);
       }
       line('#6c5034',7,far,181,near,397);
@@ -1814,7 +2097,8 @@
   }
 
   const rooms = { classroom, pool, dojo, turf, festival, infirmary,
-    judoMatch: dojo, kendoMatch, shorinjiMatch, shorinji,
+    judoMatch: dojo, kendoMatch, shorinjiMatch, shorinji, archeryMatch, basketMatch,
+    archery: archeryMatch,
     judo: () => lesson(false), kendo: () => lesson(true) };
 
   // A low, raking light from the long windows falls on the individual mat seams.
@@ -1822,6 +2106,10 @@
   function sideLight(kind) {
     const water=kind==='pool';
     g.save();
+    // The high windows and ceiling strips keep both sides of the tatami lit.
+    const contrast=kind==='basketMatch'||kind==='kendoMatch' ? .22 :
+      water||kind==='dojo'||kind==='judoMatch'||kind==='archeryMatch' ? .43 : 1;
+    g.globalAlpha=contrast;
     if (kind==='shorinjiMatch') {g.translate(960,0);g.scale(-1,1);}
     const dark=g.createLinearGradient(140,34,894,578);
     dark.addColorStop(0,water?'#758484':'#af8c68');
@@ -1858,7 +2146,7 @@
         for (let i=0;i<3;i++) {
           const y=base+i*52;
           for (const spread of [4,1,-.5]) {
-            g.globalAlpha=spread===4 ? .18 : spread===1 ? .28 : .52;
+            g.globalAlpha=contrast*(spread===4 ? .18 : spread===1 ? .28 : .52);
             box(col-spread,y-spread,width+2*spread,45+spread*2,rays);
           }
         }
@@ -1881,16 +2169,19 @@
     } else if (sport) {
       turf(sport,art);
       scoreboard(label,sport);
-    } else if (art && ['judo','kendo','shorinji'].includes(kind)) {
+    } else if (art && (kind==='judo'||kind==='archery')) {
+      g.drawImage(art,0,0,960,600);
+    } else if (art && ['kendo','shorinji'].includes(kind)) {
       const half=art.naturalHeight/2;
-      g.drawImage(art,0,(kind==='judo'?0:half)+2,art.naturalWidth,half-4,0,0,960,600);
+      g.drawImage(art,0,half+2,art.naturalWidth,half-4,0,0,960,600);
     } else {
       rooms[kind](art,label);
       if (!['judo','kendo','shorinji'].includes(kind)) {
         if (kind!=='classroom' && kind!=='shorinjiMatch') hingedDoor(kind,open);
         if (kind==='pool' || kind==='dojo' || kind.endsWith('Match') || kind==='classroom'&&!art) sideLight(kind);
         box(0,155,960,57,wash(155,212,'#15121263','#18151800'));
-        board(kind,label,year,!!art);
+        if (kind==='shorinjiMatch'||kind==='classroom'||kind==='festival'||kind==='infirmary')
+          board(kind,label,year,!!art);
       }
     }
     const shade = g.createRadialGradient(462,288,210,483,323,562);
@@ -1931,7 +2222,7 @@
     }
     if (!Object.hasOwn(rooms, kind)) kind = 'classroom';
     label = label || names[kind];
-    const image = {classroom:'classroomArt',turf:'pitchArt',judo:'budoArt',kendo:'budoArt',shorinji:'clubsArt'}[kind];
+    const image = {classroom:'classroomArt',turf:'pitchArt',judo:'judoArt',archery:'archeryArt',kendo:'budoArt',shorinji:'clubsArt'}[kind];
     const plate = image && document.getElementById(image);
     const art = plate?.naturalWidth > 0 && plate.complete ? plate : null;
     seating=kind==='classroom'&&seating;

@@ -1,4 +1,4 @@
-// Three short recollections. The caller owns the clock and the dialogue.
+// Short recollections. The caller owns the clock and the dialogue.
 // Every pose is sampled at an absolute time so waiting never replays a mishap.
 (() => {
   'use strict';
@@ -192,7 +192,7 @@
     for(const y of [320,355,377])box(805,y,131,9,tint(0,y,0,y+9,'#ffd184','#773e20'));
     g.save();g.translate(609,389);g.transform(1,.02,-.39,.87,0,0);
     box(-88,-21,176,43,'#181518');box(-87,-21,174,39,'#dac6a0');
-    label('金の家くん',0,0,22,'#3b3028',144);
+    label('金家くん',0,0,22,'#3b3028',144);
     g.restore();
   }
 
@@ -481,26 +481,60 @@
     box(590,230,44,3,'#b19c83');
   }
 
-  function omura(t,p){
+  function omura(t,p,move){
     shops();
     for(const [x,v] of [[103,3],[159,4],[825,1],[866,2]]){
       actor(x,288+(v%2)*9,{kind:'student',year:v,height:115,variant:v,dir:v%2?2.7:.36,t});
     }
-    const step=ease(t,.31,1.5),close=ease(t,1.09,1.8);
-    const year=p.year||1;
-    actor(363-12*close,437,{kind:'hero',height:272,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:true,t},-.05*close);
-    actor(647-164*step,431,{kind:'student',year:Math.min(6,year+2),variant:3,height:290,dir:2.97,
-      hasBag:true,moving:step>0&&step<1,phase:step*3*Math.PI,t},-.21*close);
+    // The senior stands his ground. The pupil walks up, unaware he's in trouble.
+    const step=move?1:ease(t,.24,1.35),year=p.year||1;
+    const senior=picture('omuraArt');
+    if(senior){
+      const h=405,w=h*senior.naturalWidth/senior.naturalHeight;
+      oval(547,468,88,15,'#100e13a0');
+      oval(551,468,55,7,'#100e1380');
+      g.drawImage(senior,570-w/2,65,w,h);
+    }else{
+      actor(552,468,{kind:'student',year:Math.min(6,year+2),variant:3,height:350,dir:2.97,hasBag:false,t});
+    }
+    const dodge=move==='dodge',punch=move==='punch';
+    const reach=move?ease(t,0,.26)-ease(t,.42,.68):0;
+    const hit=move?ease(t,.45,.6)-ease(t,.72,1.1):0;
+    const x=222+132*step+reach*(dodge?-42:punch?58:28)-hit*54;
+    actor(x,473+(dodge?reach*38:0),{
+      kind:'hero',height:339,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:!move,t,
+      moving:step>0&&step<1||dodge&&reach>0,phase:step*tau+reach*Math.PI,
+      melee:move?'fists':'',pose:punch?'attack':move==='block'?'guard':'idle',
+      swing:punch?part(t,.08,.61):0,recoil:hit
+    },-.05*step-.25*hit);
+    if(hit){
+      g.save();g.globalAlpha=hit;
+      for(let i=0;i<5;i++)line('#fff0caae',4-i*.65,492-i*7,248+i*11,x+42,251+i*15);
+      halo(x+42,285,79,69,'#ffd473eb');
+      label('バシッ',x+62,180,32,cream,138,'#672b1d');
+      g.restore();
+    }
     box(0,0,960,600,tint(0,0,0,500,'#15112c18','#171a3315','#e17d301b','#181b304f'));
   }
 
-  function draw(ctx,kind,t,p){
+  function draw(ctx,kind,t,p,move){
     g=ctx;
     g.save();
     g.lineCap='round';g.lineJoin='round';
     if(kind==='chemistry')chemistry(t);
+    else if(kind==='english'||kind==='art'){
+      const chalk=kind==='english',painting=picture(chalk?'englishArt':'artClassArt');
+      if(painting){
+        const w=painting.naturalWidth,h=painting.naturalHeight;
+        const scale=Math.max(960/w,600/h);
+        g.drawImage(painting,(960-w*scale)/2,0,w*scale,h*scale);
+      }else{
+        box(0,0,960,600,'#3d3025');box(62,46,836,358,chalk?'#203e37':'#e9d9b9');
+        label(chalk?'イギリス最高':'フランシスコ・ザビエル',480,200,chalk?72:58,chalk?cream:ink,758);
+      }
+    }
     else if(kind==='rugby')rugby(t,p);
-    else if(kind==='omura')omura(t,p);
+    else if(kind==='omura')omura(t,p,move);
     const shade=g.createRadialGradient(486,251,207,486,251,575);
     shade.addColorStop(0,'#120e1100');shade.addColorStop(1,'#120e119c');
     box(0,0,960,600,shade);

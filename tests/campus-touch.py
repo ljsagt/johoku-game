@@ -1,4 +1,4 @@
-"""Regression test for tapping the standalone school map in mobile WebKit.
+"""The mobile school map stays over the live walk. Only explicit lists can start a guide.
 Run after node build.mjs with Python Playwright and its WebKit browser installed.
 """
 from pathlib import Path
@@ -28,15 +28,31 @@ with sync_playwright() as playwright:
             page.locator('#game[data-view="' + name + '"]:not([data-guiding]):not([data-stairs])').wait_for(timeout=45000)
 
         tap("続きから")
-        expect_view("campus")
+        expect_view("walk")
+        assert not page.locator('dialog[open]').count()
+        tap("校内図")
+        atlas=page.locator("#sheet.atlas[open]")
+        atlas.wait_for()
+        def read_only():
+            before=page.evaluate("localStorage.getItem('johoku.rokunen.v1')")
+            bounds=atlas.locator("svg").bounding_box()
+            assert bounds["width"]>200 and bounds["height"]>160
+            for x,y in [(.13,.47),(.63,.3),(.86,.59)]:
+                page.touchscreen.tap(bounds["x"]+x*bounds["width"],bounds["y"]+y*bounds["height"])
+            assert atlas.is_visible() and not page.locator("#game[data-guiding]").count()
+            assert before==page.evaluate("localStorage.getItem('johoku.rokunen.v1')")
+        read_only()
         def progress():
             state = page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
             return {k:v for k,v in state.items() if k not in ("outside","hall")}
         initial = progress()
-        # A real touch on the canvas must deliver exactly one click after lift-off.
         rect = page.locator("#field").bounding_box()
-        page.touchscreen.tap(rect["x"] + rect["width"] * 181 / 960,
-                             rect["y"] + rect["height"] * 348 / 600)
+        tap("共通棟")
+        tap("2階")
+        assert "図書館" in atlas.locator("svg").text_content()
+        read_only()
+        tap("寄り道")
+        page.get_by_role("button",name="図書館",exact=False).tap()
         page.locator("#game[data-guiding][data-stairs]").wait_for()
         expect_view("study")
         assert "図書館" in page.locator("#location").inner_text()
@@ -60,8 +76,12 @@ with sync_playwright() as playwright:
         expect_view("corridor")
         assert "図書館" in page.locator("#location").inner_text()
         tap("校内図")
-        expect_view("campus")
-        tap("廊下へ")
+        atlas.wait_for()
+        assert atlas.locator('[data-wing="common"][aria-pressed=true]').count()
+        assert atlas.locator('[data-floor="2"][aria-pressed=true]').count()
+        read_only()
+        tap("戻る")
+        expect_view("corridor")
         tap("屋外へ")
         expect_view("walk")
         tap("行き先")
@@ -70,17 +90,13 @@ with sync_playwright() as playwright:
         tap("戻る")
         tap("校内図")
         page.set_viewport_size({"width": width, "height": height})
-        tap("配置図を拡大")
-        school = page.locator("#field").bounding_box()
-        assert school["height"] > rect["height"] * 1.35
-        # A wing opens the corresponding classroom diagram. On the right-hand
-        # page the same finger now points to a different part of the canvas.
-        page.touchscreen.tap(school["x"] + school["width"] * 74 / 445,
-                             school["y"] + school["height"] * 325 / 600)
-        page.locator('#mapScale [aria-pressed="true"][data-panel="floors"]').wait_for()
-        plan = page.locator("#field").bounding_box()
-        page.touchscreen.tap(plan["x"] + plan["width"] * (516 - 445) / 515,
-                             plan["y"] + plan["height"] * 339 / 600)
+        tap("中学棟")
+        tap("3階")
+        assert "中1E組" in atlas.locator("svg").text_content()
+        read_only()
+        tap("教室一覧")
+        tap("中１")
+        page.get_by_role("button",name="中1E組",exact=False).tap()
         page.locator("#game[data-guiding]").wait_for()
         expect_view("corridor")
         assert "中1E組" in page.locator("#location").inner_text()
@@ -88,6 +104,11 @@ with sync_playwright() as playwright:
         tap("中1E組に入る")
         expect_view("study")
         assert not page.locator("dialog[open]").count()
+        tap("校内図")
+        read_only()
+        page.keyboard.press("m")
+        expect_view("study")
+        assert not atlas.count()
         room = page.locator("#field").bounding_box()
         tap("模擬戦")
         page.locator("#game[data-view=study][data-combat]").wait_for()
@@ -99,8 +120,15 @@ with sync_playwright() as playwright:
         expect_view("corridor")
         tap("校内図")
         tap("全体")
+        read_only()
+        tap("閉じる")
         assert abs(page.locator("#field").bounding_box()["width"] - rect["width"]) < 1
-        assert progress() == initial
+        # The old map stored "campus" no matter where the pupil was standing.
+        # The overlay must leave the real resume point and all rewards intact.
+        assert initial["place"]=="walk"
+        expected={**initial,"place":"corridor"}
+        final=progress()
+        assert final==expected,{k:(expected.get(k),v) for k,v in final.items() if v!=expected.get(k)}
         assert not errors, errors
         print(f"PASS WebKit {width}×{height} and rotated")
         page.close()

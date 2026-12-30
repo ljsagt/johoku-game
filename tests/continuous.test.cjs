@@ -84,10 +84,10 @@ function observePitch({profile=S.fresh(),rivals=[],lettering=[]}={}){
     const people=new Map();
     roof.covers=()=>underRoof;
     g.drawImage=image=>{if(image===roof.surface)people.set('roof',true);};
-    globalThis.JohokuPeople={draw(ctx,x,y,{kind,variant,dir,phase,moving,year}){
+    globalThis.JohokuPeople={draw(ctx,x,y,{kind,variant,dir,phase,moving,year,coach}){
       const id=kind==='student'?variant:kind+variant;
       assert.ok(!people.has(id),'each pupil should be painted only once');
-      people.set(id,{x:x+origin.x,y:y+origin.y,dir,phase,moving,year});
+      people.set(id,{x:x+origin.x,y:y+origin.y,dir,phase,moving,year,coach});
     }};
     if(album)JohokuWalkArt.overview.draw(g,trip,time,1,false,profile);
     else JohokuWalkArt.draw(g,4900,5900,trip,profile,time,'field',0,action,rivals);
@@ -99,6 +99,14 @@ const tracks=[0,1,2,3,4,5,6,7,8,19,20,21,25,26,27,28,29];
 const match={player:{},draw(){}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const atField=()=>W.create({x:291,y:154});
+
+test('the classic campus keeps 肉 visibly posted at the gate even after the car quest',()=>{
+  const lettering=[],profile={...S.fresh(),direction:-1,charred:true};
+  const frame=observePitch({profile,lettering});
+  const atGate=frame(W.create(),0);
+  assert.equal(atGate.get('teacher0')?.coach,'turf');
+  assert.ok(lettering.includes('肉'));
+});
 
 test('outdoor hero and rivals keep their grade as they enter play and the spectators have stable ages',()=>{
   const profile=S.fresh(),trip=atField(),rivals=C.fieldRivals('relay');
@@ -170,7 +178,7 @@ test('the moon and ticket painting appears on the landing in the festival year o
       profile.year=year;
       lettering.length=0;
       frame(trip,1,null,album);
-      assert.equal(lettering.includes('城北祭'),year===4,'avoid baking festival art into a shared ground');
+      assert.equal(lettering.includes('J北祭'),year===4,'avoid baking festival art into a shared ground');
       assert.equal(lettering.includes('上板橋'),year===4);
     }
   }
@@ -291,15 +299,15 @@ test('the same student keeps his spot and uses the classroom aisles while the ot
   }};
   const g=canvas();
   for(let i=0;i<360;i++){
-    battle.step(1/60,{target:{x:870,y:353}});
+    battle.step(1/60,{target:{x:105,y:353}});
     assert.ok(free(space.actor.x,space.actor.y));
     if(i%4===0)battle.draw(g);
   }
   assert.equal(desks,16*90,'the battle never adds back the two banks removed for the cross aisle');
-  assert.ok(Math.abs(battle.player.x-870)<1&&Math.abs(battle.player.y-353)<1);
+  assert.ok(Math.abs(battle.player.x-105)<1&&Math.abs(battle.player.y-353)<1);
   battle.act('board');
   battle.step(4);
-  assert.ok(Math.hypot(battle.player.x-88,battle.player.y-353)<27);
+  assert.ok(Math.hypot(battle.player.x-space.seating.board.x,battle.player.y-space.seating.board.y)<27);
   assert.equal(profile.chalk,12);
 });
 
@@ -311,7 +319,7 @@ test('a short final step out of an aisle cannot strand a fighter on the way to t
   battle.act('board');
   battle.step(2.2);
   assert.equal(profile.chalk,12);
-  assert.ok(Math.hypot(battle.player.x-88,battle.player.y-353)<27);
+  assert.ok(Math.hypot(battle.player.x-space.seating.board.x,battle.player.y-space.seating.board.y)<27);
 });
 
 test('older pupils and their leader start in open aisles, never on a desk',()=>{
@@ -404,4 +412,28 @@ test('the 3D fight shares the existing walker, timings and punch pose without ti
   assert.deepEqual(fight.frame.people,first.people);
   fight.step(6);
   assert.ok(fight.frame.people.some(({appearance})=>appearance.coach==='recruit'));
+});
+
+test('club practice starts on the floor that the student entered and keeps both positions',()=>{
+  for(const id of ['basket','archery','judo','kendo']){
+    const team=S.martial[id],door=id==='basket'?H.create('共通棟3階').doors.find(d=>d.link==='gym'):null;
+    const room=H.study(team.label,id+'Match',door);
+    assert.equal(room.activity,id);
+    assert.equal(room.entry,H.serviceEntry,'the opening in the back wall is the real exit');
+    assert.equal(room.actor.x,room.entry.start.x);
+    assert.equal(room.actor.y,room.entry.start.y);
+    assert.equal(room.door,door);
+    const target={x:240,y:440};
+    room.go(target.x,target.y);
+    for(let i=0;i<300;i++)room.step(1/60,{});
+    assert.ok(Math.hypot(room.actor.x-target.x,room.actor.y-target.y)<5);
+    const fight=C.create({kind:room.floor,year:1,label:room.label,space:room,profile:S.fresh()});
+    assert.equal(fight.player,room.actor);
+    const peer=fight.frame.people.find(a=>a.chief);
+    assert.equal(peer.actor.x,room.partner.x);
+    assert.equal(peer.actor.y,room.partner.y);
+    assert.equal(peer.appearance.year,room.partner.year,'the same senior waits and fights');
+    assert.equal(peer.appearance.variant,room.partner.variant);
+    assert.ok(fight.objective.includes(team.name));
+  }
 });

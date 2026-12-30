@@ -33,7 +33,7 @@ test('the PLATEAU school roof keeps its real courtyard; the gate, towers and win
   assert.deepEqual(plane[0],roof.outline);
   assert.deepEqual(plane[4],roof.holes);
   assert.ok(Math.abs(plane[1]-JohokuPlateau.school.h)<.01);
-  for(const label of ['JOHOKU GAKUEN','JOHOKU','中学棟','高校棟','共通棟','講堂','武道館','弓道場'])
+  for(const label of ['J-Poku Gakuen','J-Poku','中学棟','高校棟','共通棟','講堂','柔道場','剣道場','弓道場'])
     assert.ok(signs.includes(label),label);
   for(const m of layer.root.children){
     const g=m.geometry;
@@ -43,9 +43,41 @@ test('the PLATEAU school roof keeps its real courtyard; the gate, towers and win
   layer.dispose();
 });
 
+test('the stepped school wings enclose planted courts and the glazed bridge clears the walk below',()=>{
+  const {under,layer}=campus();
+  const top=(x,y)=>under(x*L.unit,y*L.unit,32);
+  const junior=top(52,266).height;
+  assert.ok(top(54,314).height<junior-2,'lower link leaves three taller sides around the junior court');
+  for(const [x,y] of [[81,314],[311,321]]){
+    const crown=top(x,y).height;
+    assert.ok(crown>2&&crown<junior,'courtyard planting, open to the sky');
+  }
+  assert.ok(top(180,338).height>top(214,327).height+2,'the gym rises above its common-wing terrace');
+  const hall=top(357,477);
+  assert.ok(hall.color.b>.5&&hall.color.r>.5,'pale metal roof over the auditorium');
+  const terrace=top(136,324);
+  assert.ok(terrace.height>3.28&&terrace.height<4,'outside edge of the glass bridge');
+  assert.ok(top(136,310).height>6.5);
+  const lintel=top(266,243);
+  assert.ok(lintel.height>6.5&&lintel.height<8,'beam spanning the stair columns');
+  assert.equal(lintel.occlusion,2,'the lintel and the columns use the same cutaway');
+  assert.ok(top(266,254).height<4,'daylight still reaches the open landing');
+  layer.dispose();
+});
+
+test('the clock tower carries the school crest on the gate-facing side',t=>{
+  const crest={id:'crest',naturalWidth:370,complete:true};
+  const previous=globalThis.document;
+  t.after(()=>{if(previous)globalThis.document=previous;else delete globalThis.document;});
+  globalThis.document={getElementById:id=>id==='crest'?crest:null};
+  const {signs,layer}=campus();
+  assert.ok(signs.includes(crest));
+  layer.dispose();
+});
+
 test('the entry lane, entrances and overhead bridges leave two metres for the walking character',()=>{
   const {under,layer}=campus();
-  for(const id of ['gate','junior','common','senior','budo','hall','clock','car','office','archery','field']){
+  for(const id of ['gate','junior','common','senior','budo','kendo','basketball','tennis','hall','clock','car','office','archery','field']){
     const p=spot(id);
     assert.ok(Math.abs(under(p.x,p.y).height)<.09,id);
   }
@@ -56,6 +88,23 @@ test('the entry lane, entrances and overhead bridges leave two metres for the wa
   for(const [x,y,w,h] of JohokuCampus.site.bridges){
     const p=L.ground({x:x+w/2,y:y+h/2});
     assert.ok(Math.abs(under(p.x,p.y).height)<.09);
+  }
+  layer.dispose();
+});
+
+test('narrow paved lanes stay outside the sports fence, with trees beyond the west path',()=>{
+  const {layer,under}=campus();
+  const [[east,south],[west]]=JohokuCampus.site.outline,u=L.unit;
+  for(const [x,y] of [[east*u-2,132*u],[248*u,south*u-2],[west*u+2,205*u]]){
+    const road=under(x,y);
+    assert.ok(road.height>-.3&&road.height<0&&Math.abs(road.color.r-road.color.b)<.022,'pavement below school level');
+    assert.equal(W.walkable(x/u,y/u),false,'scenery cannot extend the walkable area');
+  }
+  const heights=Array.from({length:24},(_,i)=>under(west*u+7,(95+i*6)*u,12).height);
+  assert.ok(heights.filter(z=>z>2).length>=5,'a line of trees by the pitch');
+  for(const id of ['south','west']){
+    const p=spot(id);
+    assert.ok(Math.abs(under(p.x,p.y,9).height)<.05,id+' stays clear');
   }
   layer.dispose();
 });
@@ -81,7 +130,7 @@ test('all twenty stair treads meet the landing, overlooking handball, football a
 
 test('the festival paint appears on the landing and the parked vehicle persists after the story changes its finish',()=>{
   const a=campus(),b=campus({festival:true,charred:true});
-  assert.ok(!a.signs.includes('城北祭')&&b.signs.includes('城北祭'));
+  assert.ok(!a.signs.includes('J北祭')&&b.signs.includes('J北祭'));
   assert.ok(!a.signs.includes('上板橋')&&b.signs.includes('上板橋'),'the moon and ticket belong to the festival');
   const {x,y,w,h}=W.car;
   const p=L.ground({x:x+w/2,y:y+h/2});
@@ -101,6 +150,9 @@ test('the art crew paints on flat tarps between the columns, leaving the crossin
   const navy=paint(-2.8,-1).color,blue=paint(-4.07,0).color,gold=paint(1.35,-.91).color;
   assert.ok(navy.b>navy.r*3&&blue.b>navy.b*2,'navy cloth over brighter blue tarps');
   assert.ok(gold.r>gold.g&&gold.g>gold.b*2,'painted moon');
+  // The large hand-painted lettering is separate geometry from the printed sign.
+  const gap=paint(-2.94,-.28).color,stem=paint(-1.99,.13).color;
+  assert.ok(gap.b>gap.r*3&&stem.r>stem.b*2,'the J on the cloth has an open left and an ivory downstroke');
   for(const [a,b] of [[x-3.5,back-.58],[x+JohokuCampus.site.atrium.w*L.unit/2-.5,back-1.32]]){
     const bag=under(a,b,lift+.88);
     assert.ok(bag.height>lift+.35&&bag.height<lift+.68&&bag.color.r<.08,'dark school bags');
@@ -125,13 +177,15 @@ test('the permanent landing has paired red pavers, a silver drain and two crossi
 
 test('the proper auditorium entrance, gate stripe and office sculpture group distinguish the approaches',()=>{
   const {sample,under,signs,layer}=campus();
-  assert.ok(signs.includes('城北講堂'));
+  assert.ok(signs.includes('J北講堂'));
   const gate=spot('gate');
   const band=sample(gate.x+4,gate.y+.7,1.23,0,-1,0).color;
   assert.ok(band.g>.16&&band.b>band.r*2,'turquoise gate band');
   const front=JohokuCampus.site.buildings.hall.x*L.unit,mid=spot('hall').y;
   const stone=sample(front-1,mid,3.43,1,0,0).color;
   assert.ok(stone.r>stone.g*2.5&&stone.r>stone.b*1.65,'burgundy lintel');
+  const stonework=sample(front-1,mid-2,.91,1,0,0).color;
+  assert.ok(stonework.r>stonework.g*2.5,'no protruding window sill through the entrance');
   for(const s of [-1,1]){
     const rail=under(front-1.75,mid+s*3.375,1.3);
     assert.ok(rail.height>.75&&rail.height<1.12,'paired metal handrails');
@@ -252,5 +306,20 @@ test('walking into the auditorium opens only its roof and returns it on exit',()
   assert.ok(under((school.x+2)*L.unit,(school.y+2)*L.unit,20).height>8);
   layer.select();
   assert.equal(under(x,y,19).height,height);
+  layer.dispose();
+});
+
+test('two pairs of outdoor baskets sit inside a mesh fence with an open path at court level',()=>{
+  const {sample,under,signs,layer}=campus();
+  const b=JohokuCampus.site.basketball;
+  assert.ok(signs.includes('屋外バスケットコート'));
+  const center=L.ground({x:b.x+b.w/2,y:b.y+b.h/2});
+  for(const side of [1,-1])for(const end of [1,-1]){
+    const x=center.x+side*b.w*L.unit/4,y=center.y+end*(b.h/2-3)*L.unit;
+    assert.ok(under(x,y,5).height>3,'an overhead support for every basket');
+  }
+  const edge=(b.x+b.w)*L.unit;
+  assert.ok(under(edge,center.y,4).height<.09,'no post or wire across entrance');
+  assert.ok(sample(edge,center.y-4,5).height>2.4,'perimeter top rail');
   layer.dispose();
 });

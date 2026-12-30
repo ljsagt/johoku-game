@@ -1,11 +1,14 @@
 // Corridor shells share their wall normals, footprints and jambs with hallway.js.
-// The renderer supplies just the occupied room. The other bays remain closed.
+// The renderer supplies occupied and visible rooms. Off-screen bays stay closed.
 (() => {
   'use strict';
-  const ink='#39403c',iron='#555956',alloy='#adaca2',trim='#726f60',plaster='#cec5af';
-  const enamel='#798271',glass='#877f6b',cream='#f2e9cf';
+  const ink='#39403c',iron='#555956',alloy='#b4b6b0',trim='#747775',plaster='#e2e1d9';
+  const enamel='#a1a59b',glass='#808f97',cream='#f2e9cf';
   const brass='#b29a65',green='#18423e';
   function build(w,hall){
+    // The hall shows a list of visible previews. After crossing the
+    // threshold, a single room owns its cutaway without the upper frame.
+    const open=(key,label)=>Array.isArray(key)?key.includes(label):key===label;
     const {box,rod,local,sign,shade}=w;
     const {scale}=JohokuHall;
     const {roomDepth,roomScale}=JohokuLocations3D;
@@ -36,7 +39,9 @@
     function planter(x,y,i){
       box(x,y,-.32,1.98,1.98,.19,'#a29585',0,'concrete');
       box(x,y,-.132,1.77,1.77,.035,'#514832',0,'soil');
-      w.tree(x,y,-.1,7.6+(i%4)*1.48,i,true);
+      // Shorter planting outside the pool and library keeps the cutaway clear on both floors.
+      const height=wing==='common'?3.1+(i%4)*.4:7.6+(i%4)*1.48;
+      w.tree(x,y,-.1,height,i,true);
       shade(x,y,-.31,4.2,4.2,.34);
     }
 
@@ -63,9 +68,17 @@
       const vertical=r.d>r.w;
       const width=Math.max(r.w,r.d)/scale,depth=Math.min(r.w,r.d)/scale;
       local(r.x/scale,r.y/scale,0,vertical?Math.PI/2:0,()=>{
-        box(0,0,-.20,width,depth,.20,'#a9a699',0,'concrete');
+        box(0,0,-.20,width,depth,.20,'#bdbeb3',0,'concrete');
         const n=Math.ceil(width/1.8);
-        for(let i=1;i<n;i++)box(width*(i/n-.5),0,.001,.014,depth,.001,'#868376',0,'metal');
+        for(let i=1;i<n;i++)box(width*(i/n-.5),0,.001,.012,depth,.001,'#a3a499',0,'metal');
+        // Two diffuse fluorescent reflections in each long span of waxed concrete.
+        for(let x=-width/2+1.8;x<width/2-1;x+=3.6){
+          for(const [y,shade] of [[-.28,'#c4c5bb'],[-.15,'#c9cabe'],[-.06,'#d7d8cc'],
+            [.06,'#d7d8cc'],[.15,'#c9cabe'],[.28,'#c4c5bb']]){
+            const l=.72+Math.abs(y)*.87,h=Math.abs(y)*.23+.018;
+            w.quad([x-l,y-h,.004],[x-l,y+h,.004],[x+l,y+h,.004],[x+l,y-h,.004],shade,'concrete');
+          }
+        }
         for(const s of [-1,1]){
           const y=s*(depth/2-.18);
           box(0,y,.002,width,.035,.001,'#716d5c',0,'concrete');
@@ -115,15 +128,15 @@
           // Keep the walls between rooms, including stairs and notices,
           // stationary while swapping the ten-metre classroom frontage.
           const neighbour=side=>doors.find(a=>Math.abs(a.x-x-side*10)<.001)?.d.label;
-          if(d.year||['junior','senior','library','pool','nurse'].includes(d.link)){
+          if(d.year||['junior','senior','library','pool','nurse','gym'].includes(d.link)){
             const left=x-158/96,right=x+802/96;
             panel(start,left,gallery,reverse);
-            w.when(key=>key!==d.label,()=>{
+            w.when(key=>!open(key,d.label),()=>{
               panel(left,x-r,gallery,reverse);
-              panel(x+r,right,gallery,reverse);
+              panel(x+r,right,gallery,reverse,!d.year);
               local(x,0,0,0,()=>opening(d,r,reverse,false,neighbour));
             });
-            w.when(key=>key===d.label,()=>local(x,0,0,0,()=>opening(d,r,reverse,true,neighbour)));
+            w.when(key=>open(key,d.label),()=>local(x,0,0,0,()=>opening(d,r,reverse,true,neighbour)));
             start=right;
           }else{
             panel(start,x-r,gallery,reverse);
@@ -135,7 +148,7 @@
       });
     }
 
-    function panel(start,end,gallery,reverse){
+    function panel(start,end,gallery,reverse,furnish=true){
       const span=end-start;
       if(span<.001)return;
       const x=(start+end)/2;
@@ -152,7 +165,8 @@
           const pane=width-.175,bay=width/2;
           if(width<1.08||(!gallery&&(type===0||type===3||type===7))){
             box(0,-.081,.85,width,.16,1.67,plaster,0,'stucco');
-            if(width>1.18)notice(pane,reverse,type===7);
+            if(furnish&&type===3&&width>2.41)lockers(6);
+            else if(furnish&&width>1.18)notice(pane,reverse,type===7);
           }else{
             if(!gallery){
               box(0,-.122,.854,pane,.055,1.68,type%2?'#9c907a':'#837a6c',0,'glass');
@@ -192,8 +206,23 @@
       }
     }
 
+    // Recessed cream lockers along the window wall. Flat enamel faces
+    // share one metal carcass and stop short of the walkable floor.
+    function lockers(columns){
+      const width=columns*.36;
+      box(0,.05,0,width+.044,.19,1.57,'#828579',0,'metal');
+      box(0,.064,1.57,width+.056,.223,.034,'#e0d8bc',0,'metal');
+      box(0,.148,.01,width+.04,.015,.074,ink,0,'metal');
+      const plate=(u,v,y,l,h,color)=>w.quad([u,y,v],[u+l,y,v],[u+l,y,v+h],[u,y,v+h],color,'metal');
+      for(let j=0;j<4;j++)for(let i=0;i<columns;i++){
+        const x=(i-(columns-1)/2)*.36,z=.099+j*.366;
+        plate(x-.173,z,.153,.346,.352,(i*7+j)%5?'#ede0ae':'#e7d8a3');
+        plate(x+.084,z+.114,.16,.046,.133,'#393c39');
+        plate(x-.127,z+.251,.16,.122,.046,'#fffcf1');
+      }
+    }
     function notice(width,reverse,alarm){
-      const w=Math.min(1.76,width-.14);
+      const w=Math.min(1.88,width-.14);
       if(alarm){
         box(0,.09,.125,.61,.22,.91,'#b4aa93',0,'metal');
         box(0,.21,.19,.55,.025,.78,plaster,0,'metal');
@@ -203,22 +232,28 @@
         sign(0,.04,1.48,.65,.25,'消火栓','#923422',cream,reverse);
         return;
       }
-      box(0,.033,1.07,w,.061,1.04,'#745938',0,'wood');
-      box(0,.067,1.118,w-.08,.016,.94,green,0,'paint');
+      box(0,.043,1.07,w,.098,1.04,'#777976',0,'metal');
+      box(0,.096,1.118,w-.08,.018,.94,'#45614c',0,'paint');
       const count=Math.max(2,Math.floor(w/.36));
       for(let i=0;i<count;i++){
         const x=(i-(count-1)*.5)*(w-.12)/count;
         const y=1.31+(i%3)*.09;
-        box(x,.091,y,.252,.008,.362,['#f5e7c9','#ebe9dc','#decb94'][i%3],0,'paint');
-        box(x,.097,y+.297,.163,.006,.019,'#626970');
-        for(let k=0;k<5;k++)box(x,.097,y+.094+k*.029,.195,.004,.005,'#8f8a7d');
-        box(x,.1,y+.34,.023,.019,.022,'#933922');
+        box(x,.115,y,.252,.008,.362,['#f5e7c9','#edf1eb','#bfd7e2'][i%3],0,'paint');
+        box(x,.123,y+.297,.163,.006,.019,'#626970');
+        for(let k=0;k<5;k++)box(x,.123,y+.094+k*.029,.195,.004,.005,'#8f8a7d');
+        box(x,.127,y+.34,.023,.019,.022,'#933922');
       }
-      sign(0,.089,1.966,w*.73,.132,'連　絡　事　項','transparent',cream,reverse);
+      // Metal slider, rail and glints on the two panes of the notice case.
+      for(const z of [1.071,2.062])box(0,.131,z,w,.069,.046,alloy,0,'metal');
+      box(0,.141,1.109,.028,.03,.957,alloy,0,'metal');
+      for(const side of [-1,1]){
+        const u=side*w*.263;
+        rod([u-.16,.141,1.125],[u+.159,.141,2.042],.008,'#c6d4d5',4,'glass');
+      }
+      sign(0,.139,1.966,w*.73,.132,'連　絡　事　項','transparent',cream,reverse);
     }
 
     function opening(d,r,reverse,active,neighbour){
-      const stair=d.link==='stairs';
       if(!d.link||['pool','canteen','library','nurse','gym','counter','computer'].includes(d.link))
         roomBay(d,active,neighbour);
       if(['exit','bridge','atrium'].includes(d.link)){
@@ -244,6 +279,18 @@
             box(i*.10,-roomDepth-.28,.003,.034,.354,.006,'#8d8a78',0,'metal');
         });
       }
+      if(d.year&&active)w.when(Array.isArray,()=>frame(d,r,reverse,active));
+      else frame(d,r,reverse,active);
+    }
+    function frame(d,r,reverse,active){
+      const stair=d.link==='stairs';
+      if(d.year){
+        local(3.33,0,0,0,()=>lockers(8));
+        local(6.74,0,0,0,()=>{
+          for(const x of [-.62,.62])box(x,.074,.7,.056,.078,.39,iron,0,'metal');
+          notice(2.06,reverse,false);
+        });
+      }
       for(const edge of [-1,1]){
         const x=(r+.038)*edge;
         box(x,.017,0,.076,.23,2.65,ink,0,'metal');
@@ -254,7 +301,15 @@
       if(!active){
         box(0,-.014,2.48,r*2+.16,.24,.615,plaster,0,'concrete');
         box(0,.115,2.5,r*2+.16,.064,.059,iron,0,'metal');
-        if(stair)landing(r);
+        if(stair){
+          box(0,.111,2.51,2*r+.18,.117,.197,'#296140',0,'paint');
+          for(const s of [-1,1]){
+            box(s*(r+.044),.13,0,.089,.107,2.51,'#2d6242',0,'paint');
+            box(s*(r+.23),.137,.06,.282,.089,2.47,'#366f4d',0,'paint');
+            box(s*(r+.2),.201,1.033,.038,.048,.257,'#c5cbbf',0,'metal');
+          }
+          landing(r);
+        }
         else{
           // Two overlapping sliding door panels, the transom and recessed pulls.
           for(const s of [-1,1]){
@@ -333,6 +388,7 @@
       box(0,-3.72,1.7,r*2,.12,1.4,'#9ca995',0,'glass');
       for(const side of [-1,1]){
         box(side*r,-1.84,-.1,.093,3.73,3.2,plaster,0,'concrete');
+        box(side*(r-.049),-1.84,0,.026,3.73,.82,'#528369',0,'paint');
         rod([side*(r-.064),0,1],[side*(r-.064),-2.9,2.71],.032,iron,6,'metal');
       }
     }
@@ -352,13 +408,13 @@
           const other=neighbour(side);
           const partition=()=>{
             box(4.963*side,0,0,.066,roomDepth,2.97,'#8d8168',0,'stucco');
-            if(side<0&&d.year){
-              box(-4.894,0,.855,.11,5.94,1.692,'#60402b',0,'wood');
-              box(-4.826,0,.931,.038,5.81,1.545,'#223f31',0,'paint');
-              box(-4.79,0,.9,.127,5.87,.071,'#8e6438',0,'wood');
+            if(side>0&&d.year){
+              box(4.894,0,.855,.11,5.94,1.692,'#60402b',0,'wood');
+              box(4.826,0,.931,.038,5.81,1.545,'#223f31',0,'paint');
+              box(4.79,0,.9,.127,5.87,.071,'#8e6438',0,'wood');
             }
           };
-          if(other)w.when(key=>key!==other,partition);
+          if(other)w.when(key=>!open(key,other),partition);
           else partition();
         }
         for(let i=0;i<7;i++){
@@ -371,16 +427,16 @@
         // Adjacent classrooms use the same sightline, wall and chair offsets
         // as the open one, with only the small book and frame details omitted.
         for(const {x,y,tile} of JohokuHall.study(d.label).desks){
-          const u=(x-480-27)/96,v=(y-358)/roomScale;
-          shade(u+.13,v,0,1.3,1.48,.55);
+          const u=(x-480+27)/96,v=(y-358)/roomScale;
+          shade(u-.13,v,0,1.3,1.48,.55);
           for(const s of [-1,1]){
             box(u,v+s*.39,.008,.214,.042,.64,'#8e8b7c',0,'metal');
-            box(u+.45,v+s*.19,.008,.19,.036,.46,'#888373',0,'metal');
+            box(u-.45,v+s*.19,.008,.19,.036,.46,'#888373',0,'metal');
           }
           box(u,v,.65,.52,1.02,.071,'#9a6f46',0,'wood');
-          box(u+.402,v,.431,.39,.482,.042,'#81522e',0,'wood');
-          box(u+.56,v,.67,.042,.482,.164,'#774f30',0,'wood');
-          if(tile!==3)box(u-.04,v+.06,.726,.229,.334,.032,tile>=4?'#cec3aa':'#574f46',.047);
+          box(u-.402,v,.431,.39,.482,.042,'#81522e',0,'wood');
+          box(u-.56,v,.67,.042,.482,.164,'#774f30',0,'wood');
+          if(tile!==3)box(u+.04,v-.06,.726,.229,.334,.032,tile>=4?'#cec3aa':'#574f46',.047);
         }
       });
     }

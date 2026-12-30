@@ -77,14 +77,34 @@ with sync_playwright() as pw:
             tap("背景を見る")
             tap("会話に戻る")
         tap("授業を終える")
+        page.locator("#game[data-view=study] #location").filter(has_text="高3I組").wait_for()
+        assert not page.locator("dialog[open]").count()
         page.reload()
         tap("続きから")
-        page.locator("#game[data-view=campus]").wait_for()
+        page.locator("#game[data-view=corridor] #location").filter(has_text="高3I組").wait_for()
+        assert not page.locator("dialog[open]").count()
         assert page.evaluate("""() => {
             const p=JSON.parse(localStorage.getItem('johoku.rokunen.v1'));
             return p.won===9 && JohokuSchool.nextStage(p).kind==='rounds'
                 && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='rounds,errand,turf';
         }""")
+        # The globe suit is an opt-in challenge, never a required first-year lesson.
+        page.evaluate("""()=>{
+          const p=Object.assign(JohokuSchool.fresh(),{name:'北野',place:'corridor',hall:{label:'中1C組'}});
+          localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
+        }""")
+        page.reload()
+        tap("続きから")
+        tap("中1C組に入る")
+        page.locator("#game[data-view=study]:not([data-combat])").wait_for()
+        tap("社会科の模擬戦")
+        page.locator("#game[data-view=study][data-combat]").wait_for()
+        assert "ガンダム" in page.locator("#words").inner_text()
+        page.locator("#speech").tap()
+        assert all(w in page.locator("dialog[open]").inner_text() for w in ("ビームライフル","ビームサーベル","経線"))
+        tap("戻る")
+        assert "口答え" not in page.locator("#dock").inner_text()
+        assert page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1')).stage") == 0
         assert not errors, errors
-        print(engine, "PASS six grades, no early calculus, classroom reload and final destination")
+        print(engine, "PASS six grades, no early calculus, optional geography sparring and classroom reload")
         browser.close()

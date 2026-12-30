@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-for(const f of ['three.min','world-3d','route','school','campus','walk','hallway','locations-3d','hall-3d'])require('../'+f+'.js');
+for(const f of ['three.min','world-3d','route','school','campus','walk','hallway','locations-3d','hall-3d','rooms-3d'])require('../'+f+'.js');
 
 test('the extra classroom depth fits between neighbouring rooms, halls, stairs and links on every floor',()=>{
   const H=JohokuHall,L=JohokuLocations3D;
@@ -67,6 +67,18 @@ test('a landing or connecting passage continues at floor height beyond each entr
   }
 });
 
+test('the trees outside the common wing stay below the sightline across the pool and library',()=>{
+  for(const floor of [1,2]){
+    const heights=[];
+    const w=new Proxy({}, {get:(_,key)=>(...args)=>{
+      if(key==='local')return args[4]();
+      if(key==='tree'&&args[2]===-.1)heights.push(args[3]);
+    }});
+    JohokuHall3D.build(w,JohokuHall.create(JohokuHall.floor('common',floor).label));
+    assert.ok(heights.length&&Math.max(...heights)<=4.5,'keep the planting, clear the near edge of the room');
+  }
+});
+
 test('entering a courtyard keeps the surrounding trees in place',()=>{
   for(const wing of ['junior','senior']){
     const h=JohokuHall.fromEntrance(wing);
@@ -108,7 +120,7 @@ test('the active room owns both side partitions so a neighbouring classroom cann
 
 test('opening a room removes the actual sliding panels across the full doorway, including the angled side halls',()=>{
   const T=THREE;
-  for(const label of ['中1A組','中2E組','高1C組','高2E組','library','pool','nurse']){
+  for(const label of ['中1A組','中2E組','高1C組','高2E組','library','pool','nurse','gym']){
     const service=JohokuHall.services[label];
     const h=JohokuHall.create(service?JohokuHall.floor(service.wing,service.floor).label:label);
     const d=service?h.doors.find(d=>d.link===label):h.near;
@@ -169,5 +181,76 @@ test('running past five doors switches only those facades without rebuilding the
       assert.equal(ray.intersectObjects(visible).length===0,d===active,d.label);
     }
   }
+  // The two neighbouring rooms are on camera at the same time. Crossing
+  // the range of the E prompt cannot put a second wall over either door.
+  floor.select(doors.slice(0,2).map(d=>d.label));
+  const visible=floor.root.children.filter(m=>m.visible);
+  for(const [i,d] of doors.entries()){
+    const ray=new THREE.Raycaster(new THREE.Vector3(d.x/75,1.24,d.y/75+.4),new THREE.Vector3(0,0,-1),0,.75);
+    assert.equal(ray.intersectObjects(visible).length===0,i<2,d.label);
+  }
   floor.dispose();
+});
+
+test('the upper door sign stays on the corridor wall and cannot float in the classroom cutaway',()=>{
+  const hall=JohokuHall.create('中1C組');
+  function signs(selection){
+    const signs=[];
+    const w=new Proxy({}, {get:(_,key)=>(...args)=>{
+      if(key==='local')return args[4]();
+      if(key==='when'&&args[0](selection))return args[1]();
+      if(key==='sign'&&args[5]===hall.near.label)signs.push(args);
+    }});
+    JohokuHall3D.build(w,hall);
+    return signs.length;
+  }
+  assert.equal(signs([hall.near.label]),1);
+  assert.equal(signs(hall.near.label),0);
+});
+
+test('school lockers and glass display cases stay recessed and in place as classroom doors open',()=>{
+  for(const label of ['中1C組','高1D組']){
+    const hall=JohokuHall.create(label);
+    const scene=new THREE.Scene(),world=JohokuWorld3D.builder();
+    JohokuHall3D.build({...world,tree(){},sign(){},shade(){}},hall);
+    const floor=world.finish(scene);
+    scene.updateMatrixWorld();
+    const {x,y,dx,dy}=hall.near;
+    // The first 21 floor units border the walkable corridor. Fixtures
+    // should end before that boundary even at the closest point of approach.
+    const sample=key=>{
+      floor.select(key);
+      const visible=floor.root.children.filter(m=>m.visible);
+      return [[3.2,.36],[3.2,1.15],[6.7,1.5]].map(([u,z])=>{
+        const p=new THREE.Vector3(x/75-dy*u-dx*.4,z,y/75+dx*u-dy*.4);
+        const ray=new THREE.Raycaster(p,new THREE.Vector3(dx,0,dy),0,.39);
+        const d=ray.intersectObjects(visible)[0]?.distance;
+        assert.ok(d>.4-21/75&&d<.30,[label,u,z,d]);
+        return d;
+      });
+    };
+    assert.deepEqual(sample([label]),sample([]));
+    floor.dispose();
+  }
+});
+
+test('a period classroom keeps its chalk work and pupils’ notebooks in the hall view and during lessons',()=>{
+  for(const label of ['中1C組','高3I組']){
+    const details=preview=>{
+      const chalk=[],notes=[],bags=[];
+      const w=new Proxy({
+        local(x,y,z,a,fn){fn();},
+        rod(a,b,r,color){if(a[2]>1&&r<.015&&color==='#edf1de')chalk.push([a,b]);},
+        box(x,y,z,width,depth,h,color,yaw,material){
+          if(width>.34&&depth>.23&&z>.72&&z<.74)notes.push([x,y,z]);
+          if(h>.32&&z<.3&&color==='#25242a')bags.push([x,y,z]);
+        }
+      },{get:(o,k)=>o[k]||(()=>{})});
+      JohokuRooms3D.build(w,JohokuHall.study(label),preview);
+      assert.ok(chalk.length>=2,'a small chalk diagram belongs on the board');
+      assert.ok(notes.length>=4&&bags.length>=4,'reading materials and ordinary dark bags');
+      return {chalk,notes,bags};
+    };
+    assert.deepEqual(details(true),details(false));
+  }
 });

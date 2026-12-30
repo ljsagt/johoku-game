@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 require('../route.js');
+require('../landmarks.js');
 require('../three.min.js');
 require('../world-3d.js');
 require('../plateau-data.js');
@@ -20,7 +21,7 @@ test('the Itabashi extract uses real station roof surfaces and the school courty
   assert.equal(station.measured,11.87);
   assert.ok(station.roofs.length>1);
   assert.ok(new Set(station.roofs.flat().map(p=>p[2])).size>1,'do not replace the station roof with a flat cap');
-  assert.equal(school.name,'私立城北中学校');
+  assert.equal(school.name,'私立J北中学校');
   assert.equal(school.id,'bldg_039b8b81-e955-422e-b3e1-9645dbb14804');
   assert.equal(school.measured,26.4);
   assert.equal(school.survey,2021);
@@ -58,11 +59,13 @@ test('three-dimensional street includes labelled 1999 landmarks and only finite 
     for(const n of args.flat(2))if(typeof n==='number')assert.ok(Number.isFinite(n),key+' coordinates');
   }});
   JohokuTown3D.build(world);
-  for(const name of ['上板橋','川島商店','ローソン','上板橋第四小学校']){
+  for(const name of ['上板橋','カミイタバシ','川島商店','ローソン','上板橋第四小学校']){
     assert.ok(signs.some(s=>s.includes(name)),name+' should be visible without the guide');
   }
+  for(const kanji of '上板橋')assert.ok(!signs.includes(kanji),'station kanji need a mosaic, not the bare raised glyph');
+  assert.ok(signs.includes('駅')&&signs.includes('南口'),'the platform and exit remain readable');
   assert.ok(signs.includes('TAXI'),'traffic waits at the Kawagoe road pedestrian crossing');
-  assert.ok(signs.includes('城北学園'),'a school sign is visible from the far side of the road');
+  assert.ok(signs.includes('J北学園'),'a school sign is visible from the far side of the road');
   assert.ok(calls.poly>=city.roads.length,'side streets beyond the walking lane are visible');
   assert.ok(calls.box>300&&calls.rod>20,'facades and overhead lines are modelled in 3D');
   assert.ok(city.station.roofs.every(face=>roof.some(p=>face.some(q=>p.every((v,i)=>v===q[i])))),

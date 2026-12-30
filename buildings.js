@@ -352,7 +352,7 @@
     g.font='bold 15px Georgia, serif';
     g.textAlign='center';
     g.fillStyle='#1e313d';
-    g.fillText('JOHOKU',28,-90,76);
+    g.fillText('J-Poku',28,-90,76);
     g.restore();
   }
 

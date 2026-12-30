@@ -84,7 +84,7 @@
       }
       for(let i=0;i<4;i++)ellipse(g,'#ffe1a3',Math.sin(i*Math.PI/2)*27,1+Math.cos(i*Math.PI/2)*12,2,2);
     }
-    JohokuPeople.draw(g,0,0,{kind:lead?'hero':'student',height:size,year:lead?p.year:u.year,dir:u.dir,phase:u.phase,t:time,
+    JohokuPeople.draw(g,0,0,{kind:lead?'hero':u.kind||'student',height:size,year:lead?p.year:u.year,dir:u.dir,phase:u.phase,t:time,
       variant:u.variant||0,honors:!lead&&honors,moving:u.moving,bald:lead&&p.bald,hasBag:!lead||!p.bag,outfit:lead?p.outfit:'standard'});
     g.restore();
   }
@@ -95,9 +95,27 @@
       ellipse(g,'rgba(255,225,169,'+alpha+')',x,y,.5+i%3*.32,.6+i%3*.33);
     }
   }
+  let floor,lockers;
+  function lockerBank(){
+    const sheet=document.createElement('canvas');
+    sheet.width=216;sheet.height=124;
+    const g=sheet.getContext('2d');
+    rect(g,'#43463f',0,0,216,124);
+    const face=g.createLinearGradient(0,0,20,124);
+    face.addColorStop(0,'#ecdcac');face.addColorStop(.65,'#cfbe91');face.addColorStop(1,'#948369');
+    for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+      const x=1+i*27,y=3+j*29;
+      rect(g,face,x,y,25,27);
+      rect(g,'#fdf4dd',x+3,y+5,10,3);
+      rect(g,'#4e4738',x+18,y+8,4,11);
+      rect(g,'#d8d6bc',x+19,y+10,1,6);
+      rect(g,'#dacfa9',x,y,25,1);
+    }
+    rect(g,'#f9ecc2',0,0,216,2);
+    return sheet;
+  }
   // Blend the overlapping ends once, so the diagonal bands of daylight continue
   // across the concrete without a visible join as the camera tracks the pupil.
-  let floor;
   function floorTile(img){
     const tile=document.createElement('canvas');
     tile.width=1138;tile.height=504;
@@ -119,6 +137,7 @@
     rect(g,'#201d1a',0,0,w,height);
     if(!img.naturalWidth)return;
     if(!floor)floor=floorTile(img);
+    if(!lockers)lockers=lockerBank();
     // Carry the lower storeys under the near edge of the cutaway. Draw
     // these first so the opposite side of an inside turn stays walkable.
     for(const wall of h.walls){
@@ -156,6 +175,7 @@
       const length=Math.max(width,d),depth=Math.min(width,d),span=depth*2.25;
       g.beginPath();g.rect(-length/2,-depth/2,length,depth);g.clip();
       for(let i=-length/2;i<length/2;i+=span)g.drawImage(floor,i,-depth/2,span+1,depth);
+      rect(g,'#dddfe239',-length/2,-depth/2,length,depth);
       g.restore();
     }
     for(const door of h.doors){
@@ -199,9 +219,22 @@
         }
         for(const door of wall.doors){
           const x=(door.y-wall.y)*dx-(door.x-wall.x)*dy;
-          if(door.link==='stairs'&&stairs.naturalWidth)g.drawImage(stairs,x-103,-214,206,214);
+          if(door.link==='stairs'&&stairs.naturalWidth){
+            g.drawImage(stairs,x-103,-214,206,214);
+            rect(g,'#254635',x-98,-182,196,10);
+            for(const s of [-1,1]){
+              const edge=x+s*91;
+              rect(g,'#375a42',edge-13,-172,26,172);
+              rect(g,'#22382e',edge-13,-172,2,172);
+              metal(g,edge-2,-91,4,21);
+            }
+          }
           else{
             g.drawImage(img,630,0,348,485,x-74,-210,148,210);
+            if(door.year){
+              rect(g,'#20180e66',x+92,-128,224,128);
+              g.drawImage(lockers,x+96,-124);
+            }
             if(near===door&&Math.hypot(a.x-door.x,a.y-door.y)<85){
               const open=1-Math.hypot(a.x-door.x,a.y-door.y)/85;
               rect(g,'#ffdda6',x-48*open,-146,96*open,146);
@@ -224,7 +257,7 @@
       g.restore();
     }
 
-    const cast=h.pupils(t,chasing).filter(u=>Math.hypot(u.x-a.x,u.y-a.y)>=(chasing?165:45));
+    const cast=h.pupils().slice();
     if(!chasing)cast.push(a);
     const z=u=>u.y*sy+u.x*tilt;
     for(const u of cast.sort((a,b)=>z(a)-z(b))){
@@ -301,7 +334,9 @@
     const cell=document.createElement('canvas');
     cell.width=300;cell.height=244;
     const g=cell.getContext('2d'),reader=tile>=4;
-    g.setTransform(2,0,0,2,146,168);
+    // Mirror the frame in its cached cell. Keep the reader and the books
+    // unmirrored so their actual pose and print face the right wall.
+    g.setTransform(-2,0,0,2,146,168);
     g.lineCap='round';g.lineJoin='round';
     function stroke(color,width,x,y,...points){
       g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(x,y);
@@ -321,7 +356,7 @@
     rect(g,'#a06532',0,-40,27,32);
     const scale=art.naturalWidth/960;
     if(scale){
-      g.save();g.translate(13,-24);g.rotate(-Math.PI/2);
+      g.save();g.translate(13,-24);g.scale(-1,1);g.rotate(Math.PI/2);
       g.drawImage(art,810*scale,122*scale,76*scale,52*scale,-17,-14,34,28);
       g.restore();
     }
@@ -333,11 +368,11 @@
       }
       g.save();
       g.beginPath();g.rect(-18,-84,48,66);g.clip();
-      g.translate(14,15);g.rotate(-.15);
-      JohokuPeople.draw(g,0,0,{kind:'student',height:88,variant:tile-4,dir:Math.PI,hasBag:false});
+      g.translate(14,15);g.scale(-1,1);g.rotate(.15);
+      JohokuPeople.draw(g,0,0,{kind:'student',height:88,variant:tile-4,dir:0,hasBag:false});
       g.restore();
     }
-    // Curved, varnished chair back on the right.
+    // Curved varnished chair back at the rear edge of the seat.
     stroke('#372319',8,26,-59,28,-38,26,-27);
     stroke('#a5622f',5,25,-60,27,-38,25,-28);
     stroke('#efb874',1.4,23,-60,25,-38,23,-28);
@@ -351,7 +386,7 @@
     rect(g,'#807568',-45,-18,38,12);
     rect(g,'#382013',-52,-61,50,55);
     rect(g,'#9d6335',-52,-12,50,4);
-    g.save();g.translate(-27,-37);g.rotate(-Math.PI/2);
+    g.save();g.translate(-27,-37);g.scale(-1,1);g.rotate(Math.PI/2);
     rect(g,'#b4763b',-25,-24,50,48);
     if(scale){
       const col=reader?0:tile;
@@ -378,10 +413,20 @@
     }
     g.drawImage(cell,u.x-73,u.y-84,150,122);
   }
-  function study(g,inside,p,time){
+  function study(g,inside,p,time,errand){
     const room=H.room(inside.label);
     JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,armed:inside.armed,seating:!!inside.seating});
     if(!room){
+      if(inside.partner){
+        const {partner,actor,activity}=inside,{x,y}=partner;
+        JohokuPeople.draw(g,x,y,{...partner,t:time,height:98,dir:Math.atan2(actor.y-y,actor.x-x)});
+        if(!errand){
+          g.save();g.textAlign='center';g.font='bold 15px '+serif;
+          g.fillStyle='#171513da';g.fillRect(x-69,y-132,138,23);
+          g.fillStyle='#ffdc8c';g.fillText(JohokuSchool.martial[activity].name+'の先輩',x,y-115);
+          g.restore();
+        }
+      }
       if(inside.floor==='infirmary')JohokuPeople.draw(g,540,305,{kind:'passer',height:101,dir:2.57,variant:2,t:time,hasBag:false});
       figure(g,p,time,inside.actor,true,89,false);
       return;

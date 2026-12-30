@@ -86,7 +86,7 @@ with sync_playwright() as pw:
                     }""",[x,y])
                     assert arrived,(w,h,x,y,page.evaluate("frame3D.state?.inside?.actor||field.dataset.at"),errors)
 
-            # Every row faces left. Trace all three horizontal aisles, then
+            # Every row faces right. Trace all three horizontal aisles, then
             # the crosswalk, using distances that fit a portrait follow camera.
             for y,direction in [(471,1),(353,-1),(235,1)]:
                 path=[128,318,511,696,870]
@@ -97,12 +97,14 @@ with sync_playwright() as pw:
             walk(511,178)
             walk(511,520)
             walk(511,353)
-            walk(318,353)
-            walk(128,353)
-            walk(16 if webgl else 35,353,False,1.42)
+            walk(696,353)
+            walk(870,353)
+            walk(944 if webgl else 925,353,False,1.42)
             tap("教室に戻る")
+            for x in (696,511,318,128):
+                walk(x,353)
             walk(158,482)
-            walk(158,568,False,.32)
+            walk(158,568,False,.88)
             page.locator('#game[data-view=corridor]').wait_for()
             assert not errors,errors
             print(engine,w,h,"3D" if webgl else "Canvas","PASS all aisles, crossing, blackboard and exit",flush=True)

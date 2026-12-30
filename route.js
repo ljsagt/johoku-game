@@ -41,7 +41,7 @@
     [10,'school','上板橋第四小学校の手前','すぐ右へ。生垣に沿って進む','生垣で左へ'],
     [15,'highway','川越街道','街道の手前を左へ','街道から右へ'],
     [17,'signal','川越街道の信号','右折して横断歩道へ','渡ったら左へ'],
-    [points.length-1,'gate','城北学園 正門','服装を確認して校門へ','駅へ向かう']
+    [points.length-1,'gate','J北学園 正門','服装を確認して校門へ','駅へ向かう']
   ].map(([idx,key,name,go,back])=>({key,name,go,back,x:points[idx][0],y:points[idx][1],m:segments[idx]?.m??length}));
   // Approximate storefronts from alumni memories. Enter via the school end of the crossing.
   const shops=[{kind:'sweets',x:321,y:464},{kind:'lawson',x:337,y:469.55}];
@@ -75,7 +75,7 @@
     if(m<stops[4].m-20) return '上板橋第四小学校沿い';
     if(m<stops[5].m+38) return '川越街道';
     if(m<length-40) return '東新町の住宅街';
-    return '城北学園 正門';
+    return 'J北学園 正門';
   }
   // Preserve the surveyed centre line, but turn shoulders gradually. A hard
   // 90-degree change in a segment normal used to move a walker 5.7 m at once.

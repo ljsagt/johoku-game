@@ -2,18 +2,19 @@
 // Screen projection and artwork are handled separately, so routes survive a resize.
 (() => {
   'use strict';
-  const {buildings, office, outline,steps,atrium,tennis} = JohokuCampus.site;
+  const {buildings, office, outline,steps,atrium,tennis,basketball} = JohokuCampus.site;
   const unit=.29;
   const spots = [
     ['gate','正門',304,539],['senior','高校棟',311,403],['junior','中学棟',83,380],
-    ['common','共通棟',209,397],['hall','講堂',330,452],['budo','武道館',60,212],
+    ['common','共通棟',209,397],['hall','講堂',330,452],['budo','柔道場',46,216],['kendo','剣道場',75,96],
     ['office','管理棟',262,470],['archery','弓道場',92,418],
     ['field','土のグラウンド',302,148],['passage','共通棟と高校棟の吹き抜け',266,254],
     ['clock','丸時計',281,413],['car','白いパジェロ',299,509],
-    ['south','南門',85,83],['west','西門',421,205],['tennis','テニスコート',118,131]
+    ['south','南門',76,61],['west','西門',421,205],['tennis','テニスコート',135,186],
+    ['basketball','屋外バスケットコート',133,84]
   ].map(([id,name,x,y])=>({id,name,x,y}));
   const byId = Object.fromEntries(spots.map(spot=>[spot.id,spot]));
-  const entrances=[byId.junior,byId.common,byId.senior];
+  const entrances=[byId.junior,byId.common,byId.senior,byId.budo];
   const distance = (a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
   const rectangle = ({x,y,w,h})=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
   const car = {x:274,y:506,w:20,h:15,angle:-1.09};
@@ -44,12 +45,12 @@
     trees:[[269,425,6.5],[266,451,7],[265,478,5.7],[320,415,6],[320,434,5.5],
       [320,461,6],[320,483,6.3],[320,505,5],[277,530,7.6],[328,531,7],[156,224,6],
       [68,387,6.3],[135,354,6.9],[183,397,5.1],[247,453,5.3],[403,224,6.5],
-      [42,209,6],[76,209,6.2],[99,439,5.3],[246,382,4.9],[286,379,5.2]],
+      [25,221,6],[73,222,6.2],[99,439,5.3],[246,382,4.9],[286,379,5.2]],
     benches:[[275,424,Math.PI/2],[275,451,Math.PI/2],[316,435,Math.PI/2],[316,462,Math.PI/2],
       [320,487,-Math.PI/2],[174,395,0],[52,375,0],[147,250,Math.PI/2],[370,233,Math.PI]],
     boards:[[106,373,.052,'中学掲示板','junior'],[232,393,0,'生徒会から','common'],
       [289,393,0,'高校掲示板','senior'],[334,476,Math.PI*.42,'講堂の行事','hall'],
-      [73,202,0,'武道館掲示板','budo']],
+      [61,206,0,'柔道場掲示板','budo'],[67,119,-Math.PI/2,'剣道場掲示板','kendo']],
     signs:[[326,450,'講 堂  →','hall'],[90,414,'弓道場  →','archery'],[260,465,'←  管理棟','office']],
     doors:[],hedges:[],columns:[],
     clock:{x:clock.x-1.12/unit,y:clock.y},
@@ -70,6 +71,7 @@
     door(id,x,y);
     if(id!=='budo')for(const s of [-1,1])fixtures.hedges.push([x+s*4.24/unit,y+.74/unit,2.25,.95,0]);
   }
+  door('kendo',buildings.budo.x+buildings.budo.w,byId.kendo.y,-Math.PI/2,4.5);
   door('hall',buildings.hall.x,byId.hall.y,Math.PI/2,6.27);
   door('archery',buildings.archery.x,byId.archery.y,Math.PI/2,3.4);
   const [[ox,oy],[px,py]]=office;
@@ -95,6 +97,18 @@
   for(const [x,y,,id] of fixtures.signs)obstacle(id,x,y,.43,.39,.091);
   for(const [x,y,d,id] of fixtures.columns)obstacle(id,x,y,d,d);
   for(const shape of fixtures.hedges)obstacle(null,...shape);
+  // The same segments and gaps are used by the two renderers.
+  const {x:bx,y:by,w:bw,h:bh,opening}=basketball;
+  const rail=(bh-opening)/2;
+  fixtures.mesh=[[bx,by,bw,0],[bx,by+bh,bw,0],[bx,by,0,bh],
+    [bx+bw,by,0,rail],[bx+bw,by+bh-rail,0,rail]];
+  fixtures.hoops=[];
+  for(const dx of [.25,.75])for(const side of [-1,1]){
+    const x=bx+bw*dx,y=by+bh/2+(bh/2-3)*side;
+    fixtures.hoops.push([x,y,side]);
+    obstacle(null,x,y,.31,.32);
+  }
+  for(const [x,y,w,h] of fixtures.mesh)obstacle(null,x+w/2,y+h/2,w*unit||.14,h*unit||.14);
   for(const [x,y,w,h] of tennis)obstacle('tennis',x+w/2,y+h/2,Math.min(w,h)*unit*.76+.62,.11,w>h?Math.PI/2:0);
   for(const side of [-1,1])obstacle('gate',gate.x+side*(fixtures.opening+25)/unit,gate.y+2.8/unit,50,6.2);
   // Each convex footprint is the intersection of the inward-facing half planes.
@@ -205,6 +219,7 @@
       const spot=places.find(p=>distance(p,{x,y})<9);
       if(spot)return spot;
       const wall=blocking(x,y);
+      if(wall?.id==='budo'&&y<buildings.budo.y+buildings.budo.h/2)return byId.kendo;
       if(wall?.id)return places.find(p=>p.id===wall.id);
       return (wall?.fixture&&beside(x,y,actor))||{x,y};
     }
@@ -230,6 +245,8 @@
         const ty=walkable(tx,dy)&&clear({x:tx,y:actor.y},{x:tx,y:dy})?dy:actor.y;
         next={x:tx,y:ty};
         if(y<-.5)arrived=entrances.find(s=>Math.abs(tx-s.x)<8&&dy<=s.y-1.5&&actor.y>=s.y-7)?.id;
+        const kendo=byId.kendo;
+        if(x<-.5&&Math.abs(ty-kendo.y)<7&&tx<=kendo.x-1.5&&actor.x>=kendo.x-7)arrived='kendo';
         const hall=byId.hall;
         if(x>.5&&Math.abs(ty-hall.y)<8&&tx>=hall.x+1.5&&actor.x<=hall.x+8)arrived='hall';
         if(onLanding(next)){

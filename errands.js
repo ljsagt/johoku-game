@@ -127,11 +127,11 @@
     if(kind==='seat'){
       const deskY=(y<353?-50:50)-24;
       if(lit){
-        glow(g,-27,deskY,81,'#fff87bc9');
+        glow(g,27,deskY,81,'#fff87bc9');
         glow(g,0,-6,60,'#81ffbbbf');
       }
-      line(g,'#301d16a0',5,0,0,-27,deskY);
-      line(g,color,2,0,0,-27,deskY);
+      line(g,'#301d16a0',5,0,0,27,deskY);
+      line(g,color,2,0,0,27,deskY);
     }
     oval(g,'#180e0b6b',0,3,32,12);
     oval(g,lit?'#bffec9af':'#fdcc6823',0,0,34+pulse*2,14);
@@ -280,7 +280,7 @@
     let pens=[],launch=null,cast=null;
     function wave(delay){
       launch=time+delay;
-      const starts=[[78,-177],[373,0],[78,168]];
+      const starts=[[-24,-177],[-373,0],[-24,174]];
       pens=[[0,1],[1,2],[0,2,1]][count].map(i=>{
         const [dx,dy]=starts[i];
         return {dx,dy,x:pieces[0].x+dx,y:pieces[0].y+dy};

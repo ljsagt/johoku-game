@@ -1,6 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 require('../route.js');
+require('../landmarks.js');
 require('../school.js');
 const R=JohokuRoute,S=JohokuSchool;
 const profile=extra=>({...S.fresh(),name:'田中',threat:null,rivalType:'bullies',...extra});
@@ -152,7 +153,7 @@ test('during a street fight passers-by keep clear without disappearing or becomi
   assert.ok(Math.abs(actor.side)>=3.55);
 });
 
-test('the 2D road keeps the same pedestrians, enemy positions and dash warning through combat',()=>{
+function roadFrame(){
   const {runInNewContext}=require('node:vm');
   const {readFileSync}=require('node:fs');
   const actors=[],text=[];
@@ -169,15 +170,38 @@ test('the 2D road keeps the same pedestrians, enemy positions and dash warning t
     return canvas;
   }
   const world={
-    JohokuRoute:R,JohokuLandmarks:{draw(){}},document:{createElement},DOMMatrix:class{scale(){}},
+    JohokuRoute:R,JohokuLandmarks:{...JohokuLandmarks,draw(g,k,x,y){if(k==='station')JohokuLandmarks.draw(g,k,x,y);},drawCar(){}},document:{createElement},DOMMatrix:class{scale(){}},
     JohokuPeople:{apparentHeight:o=>o.height,draw(ctx,x,y,o){actors.push({...o,alpha:ctx.globalAlpha});}}
   };
   runInNewContext(readFileSync(require.resolve('../town.js'),'utf8'),world);
+  const ctx=createElement().getContext('2d');
+  return {actors,text,draw:(p,hero)=>world.JohokuTown.draw(ctx,960,640,p,'road',hero)};
+}
+
+test('only the three kanji on the station facade are masked in the classic street',()=>{
+  const {text,draw}=roadFrame();
+  draw(profile({m:0,direction:1}),{time:0,dir:1.2,crowd:{people:[]}});
+  assert.ok(text.some(line=>line.includes('カミイタバシ')));
+  assert.ok(text.includes('駅')&&text.includes('南口'));
+  assert.ok(!text.some(label=>['上','板','橋'].includes(label)));
+});
+
+test('the classic street shows 肉 at the gate on the way in and on the way home',()=>{
+  const {actors,text,draw}=roadFrame();
+  for(const direction of [1,-1]){
+    actors.length=text.length=0;
+    draw(profile({m:R.length-2,direction}),{time:0,dir:1.2,crowd:{people:[]}});
+    assert.equal(actors.find(a=>a.kind==='teacher')?.coach,'turf');
+    assert.ok(text.some(s=>s.includes('肉')));
+  }
+});
+
+test('the 2D road keeps the same pedestrians, enemy positions and dash warning through combat',()=>{
+  const {actors,text,draw}=roadFrame();
   const p=profile({m:204,threat:204,rivalType:'adult'}),foot=R.position(p);
   const walker={...R.position({m:208,side:2.5}),m:208,kind:'student',variant:18,year:4,dir:0};
   const hero={time:0,phase:0,dir:1.23,crowd:{people:[walker]}};
-  const ctx=createElement().getContext('2d');
-  const paint=()=>world.JohokuTown.draw(ctx,960,640,p,'road',hero);
+  const paint=()=>draw(p,hero);
   paint();
   assert.equal(actors.length,3,'a hero, the one supplied walker and an adult');
   assert.equal(actors.find(a=>a.variant===18)?.year,4);

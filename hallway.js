@@ -354,7 +354,7 @@
       }else start=space.project(position);
     }
     const actor={...(start||inset(focus)),phase:0,dir:Math.atan2(focus.dy,focus.dx),moving:false};
-    const walk=walker(actor,space,340);
+    const walk=walker(actor,{...space,slide:slidePastPupils},340);
     function closest(p,width,depth){
       let best,dist=Infinity;
       for(const d of active){
@@ -374,8 +374,13 @@
       return true;
     }
     function step(dt,input){
-      const arrived=walk.step(dt,input);
-      if(arrived)return arrived;
+      // Keep the sprint shorter than a shoulder even on a slow frame.
+      const steps=Math.max(1,Math.ceil(dt*40));
+      for(let i=0;i<steps;i++){
+        movePupils(dt/steps);
+        const arrived=walk.step(dt/steps,input);
+        if(arrived)return arrived;
+      }
       // A sideways swipe along the frame is not a deliberate entry.
       const door=closest(actor,61,21);
       if(door&&(input.x||0)*door.dx+(input.y||0)*door.dy>.45)return door;
@@ -385,20 +390,71 @@
         (Math.abs(p.y-top)<=half||Math.abs(p.y-bottom)<=half)||
         doors.some(d=>d.link==='stairs'&&distance(inset(d),p)<=half);
     }
+    // The same pupils occupy the concrete in both renderers. Each walks
+    // the length of a bay, turning at its ends instead of drifting in place.
+    const gap=.68*scale;
     const peers=active.filter(d=>d.year||!['stairs','exit','bridge','atrium'].includes(d.link));
-    function pupils(time,combat=false){
-      return peers.map((d,i)=>{
-        const phase=time*.74+i*1.69;
-        const u=(d.year?3.35*scale:0)+Math.sin(phase)*142;
-        const side=i%2?-1:1;
-        const lane=half+side*(combat?75:49);
-        const x=d.x-d.dx*lane-d.dy*u,y=d.y-d.dy*lane+d.dx*u;
-        const speed=Math.cos(phase), travel=Math.sign(speed);
-        return {...space.project({x,y}),year:d.year||1+i%6,honors:d.tag==='選抜クラス',
-          variant:i+1,phase:Math.sin(phase)*7.3+i,moving:Math.abs(speed)>.1,dir:Math.atan2(d.dx*travel,-d.dy*travel)};
-      });
+    const pupils=peers.map((d,i)=>{
+      const side=(d.dx||i%2)?-1:1;
+      const center=d.year?3.35*scale:0;
+      const lane=inset(d,half+side*56);
+      const point=u=>space.project({x:lane.x-d.dy*(center+u),y:lane.y+d.dx*(center+u)});
+      const offset=(i*147+115)%230-115;
+      let start=point(offset);
+      if(distance(start,actor)<gap)start=point(offset>0?-146:146);
+      return {...start,year:d.year||1+i%6,honors:d.tag==='選抜クラス',variant:i+1,phase:i,
+        dir:Math.atan2(d.dx,-d.dy),moving:true,speed:182+i%4*9,
+        ends:[point(304),point(-304)],way:i%2,dx:-d.dx*side,dy:-d.dy*side};
+    });
+    // Step across the line of approach, choosing the side with room.
+    // Keep the tap destination while the two pupils are in contact.
+    function giveWay(a){
+      const dx=a.x-actor.x,dy=a.y-actor.y,d=Math.hypot(dx,dy)||1;
+      const left=space.project({x:a.x-76*dy/d,y:a.y+76*dx/d});
+      const right=space.project({x:a.x+76*dy/d,y:a.y-76*dx/d});
+      a.aside=distance(left,actor)>distance(right,actor)?left:right;
     }
-    return {actor,doors,layout,...architecture(layout,doors),anchor,step,approach,stop:walk.stop,onCorner,pupils,
+    function slidePastPupils(next,x,y){
+      space.slide(next,x,y);
+      for(const a of pupils)if(distance(next,a)<gap&&distance(next,a)<distance({x,y},a)){
+        next.x=x;next.y=y;
+        if(!a.aside)giveWay(a);
+        break;
+      }
+    }
+    function movePupils(dt,chasing=false){
+      for(let i=pupils.length-1;i>=0;i--){
+        const a=pupils[i];
+        const target=a.aside||a.returning||a.ends[a.way];
+        const offset=chasing&&!a.aside&&!a.returning?22:0;
+        const goal=offset?{x:target.x+a.dx*offset,y:target.y+a.dy*offset}:target;
+        const next=space.corner(a,goal),d=distance(a,next);
+        const dir=Math.atan2(next.y-a.y,next.x-a.x);
+        a.moving=false;
+        if(a.turn>0&&!a.aside){
+          a.dir+=Math.atan2(Math.sin(dir-a.dir),Math.cos(dir-a.dir))*Math.min(1,dt/a.turn);
+          a.turn-=dt;
+          continue;
+        }
+        const step=Math.min(d,dt*a.speed);
+        const q=step===d?next:{x:a.x+step*Math.cos(dir),y:a.y+step*Math.sin(dir)};
+        if(distance(q,actor)<gap&&distance(q,actor)<=distance(a,actor)){
+          giveWay(a);
+          continue;
+        }
+        a.x=q.x;a.y=q.y;a.dir=dir;a.phase+=step*.052;a.moving=step>0;
+        if(a.x===goal.x&&a.y===goal.y){
+          if(a.aside)a.aside=null;
+          else if(a.returning)pupils.splice(i,1);
+          else{a.way=1-a.way;a.turn=.16;}
+        }
+      }
+    }
+    function returnPupil(door,student){
+      pupils.push({...student,moving:false,turn:.38,speed:194,returning:inset(door,21)});
+    }
+    return {actor,doors,layout,...architecture(layout,doors),anchor,step,approach,stop:walk.stop,onCorner,
+      pupils:()=>pupils,movePupils,returnPupil,slidePastPupils,
       walkable:space.walkable,slide:space.slide,corner:space.corner,
       pick:(x,y)=>closest({x,y},75,57),
       distanceTo:to=>space.route(actor,to).length,
@@ -407,19 +463,25 @@
       get position(){return {label:anchor.label,x:actor.x,y:actor.y};}};
   }
 
-  // Desks face the blackboard on the left. The gap between paired desks
+  // Desks face the blackboard on the right. The gap between paired desks
   // is too small to walk through; change aisles at the front, centre or back.
-  const seating={door:{x:158,y:568},threshold:{x:158,y:511},board:{x:88,y:353},exit:{x:158,y:526}};
+  const seating={door:{x:158,y:568},threshold:{x:158,y:511},board:{x:872,y:353},exit:{x:158,y:526}};
   const serviceEntry={door:{x:802,y:148},exit:{x:802,y:173},start:{x:802,y:188,dir:Math.PI*.7}};
   const columns=[246,400,622,776],rows=[185,285,421,521];
   const blocks=rows.flatMap(y=>[0,2].map(i=>({l:columns[i]-68,r:columns[i+1]+68,t:y-36,b:y+36})));
   const classroom=floorSpace(76,884,170,528,blocks,true);
   function study(label,floor='classroom',door){
-    const actor={x:seating.door.x,y:490,phase:0,dir:-3*Math.PI/4,moving:false};
+    const actor={x:seating.door.x,y:490,phase:0,dir:-Math.PI/4,moving:false};
     if(floor!=='classroom'){
-      Object.assign(actor,door?serviceEntry.start:{x:480,y:450,dir:-Math.PI/2});
-      return Object.assign(walker(actor,floorSpace(65,895,161,544,[]),240),{
-        label,floor,desks:[],door,entry:door&&serviceEntry
+      const activity=['judoMatch','kendoMatch','basketMatch','archeryMatch'].includes(floor)?floor.slice(0,-5):'';
+      const entry=door||activity?serviceEntry:null;
+      Object.assign(actor,entry?entry.start:{x:480,y:450,dir:-Math.PI/2});
+      const sport=activity==='basket'||activity==='archery';
+      const partner=activity?{x:520,y:337,variant:3,year:2,kind:'enemy',hasBag:false,pose:'guard',
+        martial:sport?'':activity,sport:sport?activity:''}:null;
+      const blocks=partner?[{l:partner.x-42,r:partner.x+42,t:partner.y-25,b:partner.y+25}]:[];
+      return Object.assign(walker(actor,floorSpace(65,895,161,544,blocks),240),{
+        label,floor,desks:[],door,entry,activity,partner
       });
     }
     const group=room(label),selected=group.tag==='選抜クラス';
@@ -432,5 +494,5 @@
     return Object.assign(walker(actor,classroom,240),{label,floor,desks,seating,entry:seating});
   }
   globalThis.JohokuHall={create,study,seating,serviceEntry,room,duty,senior,wingName,stride,scale,inset,landing,fromEntrance,
-    flight,floor,address,services,nextDoor,floorSpace,walker};
+    flight,floor,address,services,passage,nextDoor,floorSpace,walker};
 })();

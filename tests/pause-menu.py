@@ -58,7 +58,7 @@ with sync_playwright() as playwright:
         }""")
         page.reload()
         page.get_by_role("button", name="続きから").tap()
-        for state in ["campus", "study"]:
+        for state in ["walk", "study"]:
             if state == "study":
                 page.locator("#dock [data-do=guide]").tap()
                 # Opening the menu in transit cancels the destination. It

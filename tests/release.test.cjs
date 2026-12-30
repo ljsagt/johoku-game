@@ -5,7 +5,8 @@ const { createHash } = require('node:crypto');
 const path = require('node:path');
 const page = readFileSync(path.join(__dirname,'../johoku-game.html'),'utf8');
 test('the offline release embeds the client and art, never the credential handler or storage credentials',()=>{
-  for(const text of ['JohokuSaves.create','<img id="motherArt" src="data:image/webp;base64,','>新規ゲーム</button>'])
+  for(const text of ['JohokuSaves.create','>新規ゲーム</button>',
+    ...['motherArt','artClassArt','englishArt','archeryArt','judoArt','budoArt','omuraArt'].map(id=>'<img id="'+id+'" src="data:image/webp;base64,')])
     assert.equal(page.includes(text),true,text);
   for(const text of ['BLOB_READ_WRITE_TOKEN','vercel_blob_rw_','private.blob.vercel-storage','passwordKey(','__Host-johoku=', 'オカ','<script src='])
     assert.equal(page.includes(text),false,text);
@@ -30,7 +31,13 @@ test('Vercel only serves the standalone file as static output and protects the a
   assert.equal(headers.find(h=>h.key==='Referrer-Policy')?.value,'same-origin');
 });
 
-test('the play guide describes the actual courtyard hall, left blackboard, aisle layout and graphics control',()=>{
-  for(const t of ['中庭','４列','左の黒板','全景','軽量表示にする'])assert.ok(page.includes(t),t);
+test('the play guide describes the actual courtyard hall, right blackboard, aisle layout and graphics control',()=>{
+  for(const t of ['中庭','４列','右の黒板','全景','軽量表示にする'])assert.ok(page.includes(t),t);
   assert.ok(!page.includes('左右に歩けば別の教室、両端には階段'));
+});
+
+test('the public story has its own school name and station reading while retaining old save keys',()=>{
+  assert.ok(page.includes('<h1 id="gameTitle">J北学園</h1>'));
+  for(const name of ['J-Poku','カミイタバシ','johoku.rokunen.v1','J北祭'])assert.ok(page.includes(name),name);
+  assert.ok(!/城\s*北|JOHOKU\b|KAMI-ITABASHI|Ueitabashi/.test(page),'no old tower or festival lettering in the offline copy');
 });

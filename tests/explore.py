@@ -73,6 +73,8 @@ with sync_playwright() as pw:
             assert page.locator('#game').get_attribute('data-view')=="walk", "gate must leave control with the player"
             peaceful()
             assert saved()["phone"]=="held"
+            notice=page.locator('#toast').text_content()
+            assert "肉" in notice and "携帯を没収" in notice,notice
             tap("行き先")
             tap("白いパジェロ")
             view("gate")
@@ -84,9 +86,10 @@ with sync_playwright() as pw:
             page.wait_for_timeout(290)
             page.keyboard.up("ArrowUp")
             tap("校内図")
+            page.locator("#game[data-view=walk] #sheet.atlas[open]").wait_for()
             tap("教室一覧")
             page.get_by_role("button",name="中1B組",exact=False).tap()
-            # The map starts a walk. Crossing the threshold of the building
+            # Optional guidance starts a walk. Crossing the threshold of the building
             # and climbing the stairs must not start a lesson.
             page.locator("#game[data-view=walk][data-guiding]").wait_for()
             page.locator("#game[data-view=corridor][data-guiding][data-stairs]").wait_for(timeout=30000)
@@ -147,7 +150,7 @@ with sync_playwright() as pw:
             encounter()
             page.set_viewport_size({"width":390,"height":844})
             lens()
-            # The new left-hand aisle is open from the sliding door to the board.
+            # The rear aisle is clear from the sliding door to the centre crossing.
             page.wait_for_timeout(520)
             doorway=page.evaluate("window.doorway")
             assert 100<doorway<175,doorway

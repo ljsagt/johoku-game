@@ -19,7 +19,7 @@
       cam.updateMatrixWorld();
     }
     set(target);
-    return {camera:cam,scale,set,
+    return {camera:cam,scale,set,s,c,
       project(x,y,z=0){
         const u=x-target.x,v=y-target.y;
         return {x:ox+(c*u-s*v)*scale,y:oy+((s*u+c*v)*rise-(z-target.lift)*flat)*scale};
@@ -123,26 +123,22 @@
     }
     diffuseColor.rgb*=clamp(1.+wear,.5,1.54);
   `;
-  // Only trim solid scenery between the lens and the pupil. Keep jambs and
-  // low thresholds visible. Actors and the underlying collision never change.
+  // Test distance to the pupil's projected silhouette, not to the centre
+  // of the view. The camera can pan over the class without cutting a second
+  // hole in its walls. Characters never use this scenery shader.
   const cut=`
-    vec3 fromFeet=sitePoint-pupil;
+    vec3 fromFeet=sitePoint-pupil.xyz;
     vec2 lens=normalize(vec2(viewMatrix[0][2],viewMatrix[2][2]));
     float along=dot(fromFeet.xz,lens);
     float across=dot(fromFeet.xz,vec2(lens.y,-lens.x));
     float above=fromFeet.y-along*${rise/flat};
-    if(along>.52 && fromFeet.y>1.18) {
-      float aperture=length(vec2(across*.8,(above-.65)*.95));
-      float through=clamp((aperture-2.4-min(along*.105,1.65))*.94,0.,1.);
-      if(profile==1.) {
-        // Fold away whole storeys on the lens side of the pupil. An eyelet
-        // in the roof alone would hide the path from the landing to the pitch.
-        through*=1.-smoothstep(.66,1.4,along)*smoothstep(2.1,2.65,fromFeet.y);
-      } else if(profile==2.) {
-        // Steps, gates and the parked car only need to yield at the silhouette.
-        float radius=.55+smoothstep(1.75,3.6,fromFeet.y)*.48;
-        through=max(clamp((aperture-radius)*2.7,0.,1.),1.-smoothstep(-.14,.14,above));
-      }
+    if(along>.06 && fromFeet.y>.14) {
+      float silhouette=length(vec2(across,(above-clamp(above,.17,1.55))*${flat}));
+      // A wide view is needed on the stair and underneath the school wing.
+      // Elsewhere retain the entire facade, except directly over the pupil.
+      float roof=profile==1.?pupil.w*smoothstep(2.25,2.85,fromFeet.y)*smoothstep(.9,1.85,along):0.;
+      float radius=mix(.46,11.,roof);
+      float through=smoothstep(radius,radius+.22, silhouette);
       if(through<1. && through<=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))) discard;
     }
   `;
@@ -154,13 +150,14 @@
       shader.uniforms.grainMap={value:grain()};
       shader.vertexShader=varyings+'attribute vec3 finishUV; attribute float cutProfile;\n'+shader.vertexShader.replace(
         '#include <begin_vertex>','#include <begin_vertex>\n faceUV=finishUV;sitePoint=position;profile=cutProfile;');
-      shader.fragmentShader=varyings+'uniform vec3 pupil;uniform sampler2D grainMap;\n'+shader.fragmentShader
+      shader.fragmentShader=varyings+'uniform vec4 pupil;uniform sampler2D grainMap;\n'+shader.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+cut+detail);
     };
     return mat;
   }
   function builder(){
-    const cells=new Map(),colors=new Map(),atlases=[],painted=new Map(),focus={value:new T.Vector3()};
+    const cells=new Map(),colors=new Map(),atlases=[],painted=new Map(),focus={value:new T.Vector4()};
+    const wings=[];
     const solid=stone(focus);
     // A byte per vertex keeps wall panels and their lettering in sync without
     // making additional draw calls or re-rendering the static shadow atlas.
@@ -213,6 +210,11 @@
     const tri=(a,b,c,color,surface)=>face([a,b,c],color,surface);
     const quad=(a,b,c,d,color,surface)=>face([a,b,c,d],color,surface);
     function poly(ring,z,color,surface,holes=[]){
+      // Only the upper wings above the three-storey block project out over
+      // the playing field. Retain their outlines, not the full triangle mesh.
+      if(profile===profiles.building&&tz+z>11){
+        wings.push({top:tz+z,ring:ring.map(([a,b])=>({x:tx+a*cs-b*sn,y:ty+a*sn+b*cs}))});
+      }
       const points=v=>v.map(([x,y])=>new T.Vector2(x,y));
       const contour=points(ring),voids=holes.map(points);
       const faces=T.ShapeUtils.triangulateShape(contour,voids);
@@ -292,7 +294,7 @@
       face(corners(x,y,z+.006,w,d,angle).reverse(),new T.Color().setScalar(opacity).getHex(),'',shadows,[[0,0],[1,0],[1,1],[0,1]]);
     }
     function sign(x,y,z,w,h,text,bg,fg,angle=0){
-      const key=[text,bg,fg,Math.round(w/h*10)].join('~');
+      const key=[text.id||text,bg,fg,Math.round(w/h*10)].join('~');
       let slot=painted.get(key);
       if(!slot){
         let atlas=atlases.at(-1);
@@ -303,17 +305,29 @@
           mat.onBeforeCompile=shader=>{
             shader.uniforms.pupil=focus;
             shader.vertexShader=cutVaryings+'attribute float cutProfile;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsitePoint=position;profile=cutProfile;');
-            shader.fragmentShader=cutVaryings+'uniform vec3 pupil;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+cut);
+            shader.fragmentShader=cutVaryings+'uniform vec4 pupil;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+cut);
           };
           atlas={ctx,mat,used:0};atlases.push(atlas);
         }
         const n=atlas.used++,sx=n%4*256,sy=Math.floor(n/4)*64;
         const ctx=atlas.ctx;
         if(bg&&bg!=='transparent'){ctx.fillStyle=bg;ctx.fillRect(sx,sy,256,64);}
-        ctx.save();
-        ctx.translate(sx+128,sy+33);ctx.scale(4*h/w,1);
-        ctx.fillStyle=fg;ctx.font='bold 47px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
-        ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,0,0,59*w/h);ctx.restore();
+        if(text.naturalWidth){
+          // The school crest is printed on white. Use the dark ink as
+          // the alpha mask, leaving the concrete behind it visible.
+          ctx.drawImage(text,sx,sy,256,64);
+          const mark=ctx.getImageData(sx,sy,256,64);
+          for(let i=0;i<mark.data.length;i+=4){
+            mark.data[i+3]=(255-mark.data[i])*4;
+            mark.data[i]=mark.data[i+1]=mark.data[i+2]=49;
+          }
+          ctx.putImageData(mark,sx,sy);
+        }else{
+          ctx.save();
+          ctx.translate(sx+128,sy+33);ctx.scale(4*h/w,1);
+          ctx.fillStyle=fg;ctx.font='bold 47px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';
+          ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,0,0,59*w/h);ctx.restore();
+        }
         const l=(sx+2)/1024,r=(sx+254)/1024,t=1-(sy+2)/512,b=1-(sy+62)/512;
         slot={mat:atlas.mat,uv:[[l,b],[r,b],[r,t],[l,t]]};painted.set(key,slot);
       }
@@ -377,7 +391,30 @@
         for(const {mesh,show} of variants)mesh.visible=show(key);
       }
       select();
-      return {root,select,focus(x,y,lift=0){focus.value.set(x,lift,y);},
+      // Intersect the line from the pupil's torso to the camera with the
+      // high roof footprints. Ease open over the first four metres of cover
+      // so the stair is visible from the pitch before the pupil steps up.
+      function aim(x,y,lift=0,lens){
+        let opening=clamp(lift/2,0,1);
+        for(const {top,ring} of wings){
+          if(opening===1)break;
+          const reach=(top-lift-.75)*flat/rise;
+          let a=ring.at(-1),enter=Infinity,leave=-Infinity;
+          for(const b of ring){
+            const u=(a.x-x)*lens.c-(a.y-y)*lens.s,v=(b.x-x)*lens.c-(b.y-y)*lens.s;
+            if((u<0)!==(v<0)){
+              const t=u/(u-v);
+              const d=(a.x-x+(b.x-a.x)*t)*lens.s+(a.y-y+(b.y-a.y)*t)*lens.c;
+              enter=Math.min(enter,d);leave=Math.max(leave,d);
+            }
+            a=b;
+          }
+          const overlap=Math.min(reach,leave)-Math.max(0,enter);
+          opening=Math.max(opening,Math.min(1,overlap/4));
+        }
+        focus.value.set(x,lift,y,opening);
+      }
+      return {root,select,focus:aim,
         dispose(){
           scene.remove(root);
           for(const m of root.children)m.geometry.dispose();
@@ -410,9 +447,9 @@
     const people=JohokuPeople3D.create(scene);
     const cache=new Map();
     let frame=0,stamp=0,lastShadow='',quality=1,frames=0,began=0;
-    let cam,target,indoor,evening,ids='',viewW,viewH;
-    function start(w,h,hero,turn,span,time,interior,dusk,pixels=1){
-      ++frame;ids='';target=hero;indoor=interior;evening=dusk;viewW=w;viewH=h;
+    let cam,target,pupil,indoor,evening,ids='',viewW,viewH;
+    function start(w,h,hero,turn,span,time,interior,dusk,pixels=1,subject=hero){
+      ++frame;ids='';target=hero;pupil=subject;indoor=interior;evening=dusk;viewW=w;viewH=h;
       const size=Math.min(pixels,Math.sqrt(2650000/(w*h)))*quality;
       const width=Math.round(w*size),height=Math.round(h*size);
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
@@ -428,7 +465,7 @@
         obj=w.finish(scene);
         cache.set(id,obj);
       }
-      obj.frame=frame;obj.focus(target.x,target.y,target.lift);
+      obj.frame=frame;obj.focus(pupil.x,pupil.y,pupil.lift,cam);
       obj.select(selection);
       ids+=id+':'+selection+'|';
     }
@@ -479,5 +516,5 @@
     }
     return {start,layer,person,render,dispose};
   }
-  globalThis.JohokuWorld3D={builder,camera,direction,display};
+  globalThis.JohokuWorld3D={builder,camera,direction,display,hallTurn:-2*angle};
 })();

@@ -42,6 +42,9 @@ with sync_playwright() as playwright:
         resume()
 
     def canteen():
+        page.locator("#game[data-view=walk]").wait_for()
+        tap("校内図")
+        page.locator("#sheet.atlas[open]").wait_for()
         tap("寄り道")
         tap("食堂", False)
         page.locator("#game[data-view=canteen]:not([data-guiding])").wait_for(timeout=30000)

@@ -158,7 +158,7 @@ test('forms and envelopes are in the clear front and rear crossings beside the p
   }
 });
 
-test('the red pens approach the left blackboard on clear paths and start beyond the area attack',()=>{
+test('the red pens approach the right blackboard on clear paths and start beyond the area attack',()=>{
   const {task,step,active}=lesson(5);
   const room=JohokuHall.study('高2C組');
   const [ward]=active();
@@ -169,6 +169,7 @@ test('the red pens approach the left blackboard on clear paths and start beyond 
     const {pens,range}=task.frame;
     for(const p of pens){
       assert.ok(room.walkable(p.x,p.y),'every pencil tip must stay above a clear aisle');
+      assert.ok(p.dx<0,'the ward on the right must be approached from inside the classroom');
       assert.ok(Math.hypot(p.dx,p.dy)>range);
       starts.add([p.dx,p.dy].join(','));
     }

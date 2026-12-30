@@ -122,3 +122,74 @@ test('the lifted foot changes on alternating steps and the body settles into a c
   }
   people.dispose();
 });
+
+test('practice partners keep their kit on the same rig and release only one ball or bowstring',()=>{
+  const {frame,bone,bodies,people}=crowd();
+  function gear(sport,charge=0,pose='guard'){
+    frame({kind:'enemy',variant:3,year:2,sport,pose,charge});
+    const model=bodies()[0],{position,skinIndex}=model.geometry.attributes;
+    const grip=model.skeleton.bones.indexOf(model.skeleton.getBoneByName('grip'));
+    const bounds=new THREE.Box3();
+    for(let i=0;i<position.count;i++)if(skinIndex.getX(i)===grip)
+      bounds.expandByPoint(model.localToWorld(model.getVertexPosition(i,new THREE.Vector3())));
+    return bounds.getSize(new THREE.Vector3());
+  }
+  const rest=gear('archery'),archer=bodies()[0];
+  assert.ok(rest.y>1.8&&rest.y<2.3,'the asymmetric bow is taller than its archer');
+  const hand=bone('left hand'),draw=bone('right hand');
+  gear('archery',.95);
+  assert.equal(bodies()[0],archer);
+  assert.ok(bone('left hand').z>hand.z+.15&&bone('right hand').z<draw.z-.08,'the hands separate during the warning');
+  assert.ok(bone('left hand').distanceTo(bone('grip'))<.08);
+  assert.ok(bone('right hand').distanceTo(bone('nock'))<.08);
+  gear('archery',0,'attack');
+  assert.ok(bone('nock').distanceTo(bone('grip'))<.2,'the string has sprung forward on release');
+  const ball=gear('basket'),player=bodies()[0];
+  assert.ok(ball.x>.2&&ball.x<.27&&Math.abs(ball.x-ball.y)<.02);
+  assert.ok(gear('basket',.4).length()<.01,'the arc now owns the ball');
+  assert.equal(bodies()[0],player);
+  assert.ok(gear('basket').x>.2);
+  assert.equal(gear('').length(),0,'a regular pupil never inherits the previous partner’s equipment');
+  people.dispose();
+});
+
+test('the geography teacher towers just above a senior and carries both tools on one animated rig',()=>{
+  const {frame,bone,bodies,people}=crowd();
+  const size=()=>new THREE.Box3().setFromObject(bodies()[0],true);
+  frame({kind:'student',year:6,hasBag:false});
+  const senior=size().max.y;
+  const render=opts=>frame({kind:'cartographer',year:1,pose:'guard',...opts})[0];
+  render();
+  const robot=bodies()[0],height=size().max.y;
+  assert.ok(height/senior>1.11&&height/senior<1.17,'one size above a high-school senior');
+  assert.ok(Math.abs(size().min.y)<.02);
+  assert.ok(robot.geometry.index.count<40000);
+  for(const f of Object.values(robot.geometry.attributes))assert.ok(f.array.every(Number.isFinite));
+  for(const dir of [0,Math.PI/4,Math.PI/2,Math.PI,Math.PI*1.5]){
+    const tip=(beam,swing)=>render({beam,dir,pose:'attack',swing});
+    const shot=tip('rifle',.32);
+    assert.ok(Math.abs(shot.x-3-1.05*Math.cos(dir))<.03);
+    assert.ok(Math.abs(shot.y-7-1.05*Math.sin(dir))<.03);
+    assert.ok(Math.abs(shot.lift-1.34)<.03);
+    const before=tip('saber',.12),cut=tip('saber',.32),after=tip('saber',.55);
+    const lateral=v=>(v.x-3)*Math.sin(dir)-(v.y-7)*Math.cos(dir);
+    assert.ok(lateral(before)*lateral(after)<-.2,'the blade must cut across the aim line');
+    assert.ok(Math.abs(lateral(cut))<.03);
+    assert.ok(Math.hypot(cut.x-3,cut.y-7)>1.75);
+    assert.equal(bodies()[0],robot,'switching attacks reuses the same skinned mesh');
+  }
+  // A tapered edge must not extend past the effect or out of the back of
+  // the arm when the blade stretches to full length.
+  const tip=render({beam:'saber',pose:'attack',swing:.32});
+  const blade=robot.skeleton.bones.indexOf(robot.skeleton.getBoneByName('light blade'));
+  const {position,skinIndex}=robot.geometry.attributes,points=new THREE.Box3();
+  for(let i=0;i<position.count;i++)if(skinIndex.getX(i)===blade){
+    points.expandByPoint(robot.localToWorld(robot.getVertexPosition(i,new THREE.Vector3())));
+  }
+  assert.ok(Math.abs(points.min.z-8.05)<.02&&Math.abs(points.max.z-tip.y)<.02);
+  render({moving:true,phase:Math.PI});
+  assert.ok(bone('right shoe').y>bone('left shoe').y+.06);
+  render({pose:'bow'});
+  assert.ok(bone('head').y<height-.31);
+  people.dispose();
+});

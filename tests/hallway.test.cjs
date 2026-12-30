@@ -54,7 +54,7 @@ test('all 45 numbered doorways use the same floor, lettering and order as the ma
       const room = C.classrooms.find(r=>r.label===label);
       assert.equal(room.floor,floor,label);
       assert.equal(room.wing,i<2?'junior':'senior',label);
-      assert.equal(C.hit(room.x+5,room.y+9,i+1).label,label);
+      assert.ok(C.diagram({wing:room.wing,floor}).includes('>'+label+'<'),label);
     }
   }
   assert.deepEqual(C.classrooms.filter(r=>r.year===1&&r.floor===3).map(r=>r.label),
@@ -256,10 +256,11 @@ test('the junior third floor follows the two bends past the south and north stai
 test('corridor classmates keep the same year and stay on concrete, including in the turn beside a stair',()=>{
   for(const wing of ['junior','senior','common'])for(let n=1;n<=(wing==='senior'?5:3);n++){
     const h=H.create(H.floor(wing,n).label);
-    const cast=h.pupils(0);
+    const cast=h.pupils().map(a=>({...a}));
     assert.ok(cast.length,wing+n);
     for(let i=0;i<15;i++){
-      const students=h.pupils(i,true);
+      for(let n=0;n<20;n++)h.movePupils(.05,true);
+      const students=h.pupils();
       for(const [index,p] of students.entries()){
         assert.ok(h.walkable(p.x,p.y),[wing,n,p.x,p.y]);
         assert.equal(p.year,cast[index].year);
@@ -269,13 +270,51 @@ test('corridor classmates keep the same year and stay on concrete, including in 
   }
 });
 
-test('a classmate giving way to a chase walks along the wall instead of sliding with frozen feet',()=>{
+test('classmates actually walk along the hall at half a player stride or faster, including when giving way to a chase',()=>{
   const h=H.create('中2B組');
-  const a=h.pupils(0,true)[0],b=h.pupils(.35,true)[0];
-  assert.ok(Math.hypot(b.x-a.x,b.y-a.y)>25);
-  assert.ok(a.moving&&b.moving);
-  assert.notEqual(b.phase,a.phase);
-  assert.equal(h.pupils(Math.PI/1.48,true)[0].moving,false,'pause at the turn');
+  const a=h.pupils()[0],first=a.phase;
+  let walked=0,turns=0;
+  for(let t=0;t<480;t++){
+    const {x,y,moving}=a;
+    if(t<240)h.step(1/60,{});else h.movePupils(1/60,true);
+    const step=Math.hypot(a.x-x,a.y-y);
+    assert.ok(step<4,'no teleport to the wall on a change of view');
+    if(moving&&!a.moving)turns++;
+    walked+=step;
+  }
+  assert.ok(walked/8>=170,walked);
+  assert.ok(turns,'a brief pause at the turn');
+  assert.ok(a.phase>first+50,'footsteps follow travelled distance');
+});
+
+test('a head-on run, tap or guided approach meets a real shoulder before the classmate steps aside',()=>{
+  const gap=.68*H.scale;
+  for(const route of ['keys','tap','guide']){
+    const h=H.create('中1C組'),a=h.pupils()[0];
+    const start={x:a.x+95,y:a.y};
+    Object.assign(h.actor,start);
+    if(route!=='keys')h.go(a.x-220,a.y);
+    let paused=false,widest=0;
+    for(let i=0;i<120;i++){
+      const {x}=h.actor;
+      h.step(1/60,{x:route==='keys'?-1:0,run:route!=='tap'});
+      assert.ok(Math.hypot(a.x-h.actor.x,a.y-h.actor.y)>=gap-1e-7,route);
+      widest=Math.max(widest,Math.abs(a.y-start.y));
+      if(x===h.actor.x&&x>start.x-95)paused=true;
+      if(h.actor.x<start.x-310)break;
+    }
+    assert.ok(paused,'a collision must briefly check the runner: '+route);
+    assert.ok(h.actor.x<start.x-310,'the same walk continues after the sidestep: '+route);
+    assert.ok(widest>gap,route);
+  }
+});
+
+test('resuming at an occupied point keeps the hero on the saved spot and moves the classmate clear',()=>{
+  const label='中1C組',spot=H.create(label).pupils()[0];
+  const hall=H.create(label,spot);
+  assert.equal(hall.actor.x,spot.x);
+  assert.equal(hall.actor.y,spot.y);
+  assert.ok(hall.pupils().every(a=>Math.hypot(a.x-spot.x,a.y-spot.y)>=.68*H.scale));
 });
 
 test('the junior second floor and senior floors have two ways around, with a stair at the same landing above',()=>{
@@ -404,19 +443,19 @@ test('manual movement slides around the inner wall, a plain floor click never ex
   assert.ok(h.actor.y>d.y);
 });
 
-test('classrooms share the left blackboard and lower door, while the dojo has its own entrance',()=>{
+test('classrooms share the right blackboard and lower door, while the dojo has its own entrance',()=>{
   const room=H.study('中1A組');
   assert.deepEqual(H.seating,{door:{x:158,y:568},threshold:{x:158,y:511},
-    board:{x:88,y:353},exit:{x:158,y:526}});
+    board:{x:872,y:353},exit:{x:158,y:526}});
   assert.equal(room.seating,H.seating);
   assert.deepEqual([room.actor.x,room.actor.y],[158,490]);
-  assert.ok(Math.cos(room.actor.dir)<0&&Math.sin(room.actor.dir)<0);
+  assert.ok(Math.cos(room.actor.dir)>0&&Math.sin(room.actor.dir)<0);
   const dojo=H.study('柔道場','dojo');
   assert.equal(dojo.seating,undefined);
   assert.deepEqual([dojo.actor.x,dojo.actor.y],[480,450]);
 });
 
-test('all 45 classrooms have three clear aisles toward the left board, plus front, middle and rear crossings',()=>{
+test('all 45 classrooms have three clear aisles toward the right board, plus front, middle and rear crossings',()=>{
   for(const room of C.classrooms){
     const space=H.study(room.label);
     assert.equal(space.desks.length,16,room.label);
@@ -468,7 +507,7 @@ test('a diagonal tap can pass a rival through the middle crosswalk, without retr
 
 test('the chalkboard and exit remain reachable from all four quadrants, and an assisted walk can be cancelled',()=>{
   const lesson=H.study('高2I組');
-  for(const [x,y] of [[300,235],[710,471],[720,235],[290,471],[88,353],[158,511],[158,526]]){
+  for(const [x,y] of [[300,235],[710,471],[720,235],[290,471],[872,353],[158,511],[158,526]]){
     lesson.go(x,y,'there');
     let reached;
     for(let n=0;n<500&&!reached;n++){

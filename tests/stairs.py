@@ -31,7 +31,12 @@ with sync_playwright() as pw:
             page.evaluate("""()=>{
                 const create=JohokuHall.create;
                 JohokuHall.create=(...args)=>window.walkingHall=create(...args);
+                const trip=JohokuWalk.create;
+                JohokuWalk.create=(...args)=>window.walkingTrip=trip(...args);
             }""")
+
+        def outside():
+            return page.evaluate("()=>{const {x,y}=walkingTrip.actor;return {x,y};}")
 
         def turn(key,edge):
             page.keyboard.down(key)
@@ -98,7 +103,8 @@ with sync_playwright() as pw:
             stairs.wait_for(state="hidden")
             assert button[:2] in page.locator("#chapter").inner_text(),(engine,button,point,state()["hall"])
 
-        # A record made with the previous release should still open on its map.
+        # The previous release saved on the map. Resume at the gate and
+        # explicitly open the overlay before asking for directions.
         page.evaluate("""() => {
             const p=JohokuSchool.fresh();
             Object.assign(p,{name:'散歩',place:'campus',tidy:true,hp:1,phone:'hidden',outfit:'shirt',
@@ -107,6 +113,10 @@ with sync_playwright() as pw:
         }""")
         page.reload()
         tap("続きから")
+        walking.wait_for()
+        assert not page.locator("dialog[open]").count()
+        tap("校内図")
+        page.locator("#sheet.atlas[open]").wait_for()
         tap("教室一覧")
         tap("高２")
         page.get_by_role("button",name="高2E組",exact=False).tap()
@@ -180,9 +190,15 @@ with sync_playwright() as pw:
         page.keyboard.up("ArrowDown")
         walking.wait_for()
         assert "移動中" not in page.locator("#location").inner_text()
+        # The overlay no longer changes scene or forces a save. Compare
+        # the live position, then verify the same point survives reload.
+        pos=outside()
         tap("校内図")
-        pos=state()["outside"]
-        tap("校内散策")
+        page.locator("#game[data-view=walk] #sheet.atlas[open]").wait_for()
+        assert pos==outside()
+        page.keyboard.press("m")
+        assert not page.locator("dialog[open]").count()
+        assert pos==outside()
         page.reload()
         tap("続きから")
         walking.wait_for()

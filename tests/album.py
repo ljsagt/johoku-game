@@ -95,19 +95,22 @@ with sync_playwright() as playwright:
     initial = save()
     tap("校内アルバム")
     visited = set()
-    for _ in range(23):
+    for _ in range(24):
         title = page.locator("#location").inner_text()
         assert title not in visited
         visited.add(title)
         assert covered(), title
         tap("次へ")
     location("校内全景")
-    assert {"先生たち", "文実の夏", "城北祭の朝", "物理の授業", "理科の授業", "英語の授業", "ＰＣルーム", "少林寺拳法部", "売店"} <= visited
+    assert {"先生たち", "文実の夏", "J北祭の朝", "物理の授業", "理科の授業", "英語の授業", "ＰＣルーム", "少林寺拳法部", "売店", "弓道場"} <= visited
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
     page.keyboard.press("Escape")
+    assert save() == initial, "browsing the album must leave even a legacy map save untouched"
     tap("続きから")
-    location("「糖」を守る会")
-    assert save() == initial
+    page.locator("#game[data-view=walk]").wait_for()
+    location("正門")
+    assert "「糖」を守る会" in page.locator("#detail").inner_text()
+    assert not page.locator("dialog[open]").count()
     assert not errors, errors
     print(f"PASS {len(visited)} views, aerial hit, zoom, pan, rotation, index, arrows and unchanged save")
     browser.close()

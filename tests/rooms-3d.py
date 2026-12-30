@@ -15,6 +15,13 @@ with sync_playwright() as pw:
         observe(page)
         page.goto(game)
 
+        def readers(label):
+            # The preview may include other classrooms through neighbouring
+            # doors. Compare just the people sitting in this room.
+            return page.evaluate("""label=>frame3D.people
+              .filter(a=>a.pose==='sit'&&a.key.startsWith('seat:'+label+':'))
+              .map(a=>[a.x,a.y,a.dir])""",label)
+
         def stand_at(label,stage=0,year=6):
             page.evaluate("""([label,stage,year])=>{
               const H=JohokuHall,service=Object.values(H.services).find(s=>s.label===label);
@@ -32,23 +39,25 @@ with sync_playwright() as pw:
             page.locator('#start').tap()
             page.locator('#game[data-view=corridor][data-graphics="3d"]').wait_for()
             page.wait_for_function("label=>frame3D.state?.hall?.near?.label===label",arg=label)
-            return page.evaluate("frame3D.people.filter(a=>a.pose==='sit').map(a=>[a.x,a.y,a.dir])")
+            return readers(label)
 
         for label in ["中1C組","中2E組","高2C組","高1D組"]:
             before=stand_at(label)
             assert len(before)==4,(label,before)
             page.keyboard.press("e")
             page.locator('#game[data-view=study]').wait_for()
-            page.wait_for_function("""()=>{
+            page.wait_for_function("""label=>{
               const {scene,state,people}=frame3D;
               if(!state.inside)return false;
-              return people.filter(a=>a.pose==='sit').every(a=>Math.cos(a.dir+scene.turn)<-.9999);
-            }""")
-            after=page.evaluate("frame3D.people.filter(a=>a.pose==='sit').map(a=>[a.x,a.y,a.dir])")
+              const boys=people.filter(a=>a.pose==='sit'&&a.key.startsWith('seat:'+label+':'));
+              return boys.length===4&&boys.every(a=>Math.cos(a.dir+scene.turn)>.75);
+            }""",arg=label)
+            after=readers(label)
             assert after==before,(label,before,after)
             assert page.evaluate("""() => {
-              const p=frame3D.screen({x:88,y:353}),q=frame3D.screen({x:776,y:353});
-              return p[0]<q[0] && frame3D.state.inside.desks.length===16;
+              const room=frame3D.state.inside;
+              const p=frame3D.screen(room.seating.board),q=frame3D.screen({x:776,y:353});
+              return p[0]>q[0] && room.desks.length===16;
             }"""),label
             page.keyboard.press("q")
             page.locator('#game[data-view=corridor]').wait_for()
@@ -81,6 +90,27 @@ with sync_playwright() as pw:
                 page.locator('#game[data-view=corridor]').wait_for()
             page.wait_for_function("name=>frame3D.state.hall.near?.label===name",arg=label)
 
+        # In the dojo the label above the senior would intercept tape B.
+        # The same doorway serves free sparring and the second-year mission.
+        page.evaluate("""()=>{
+          const p=Object.assign(JohokuSchool.fresh(),{name:'小川',year:2,stage:2,
+            place:'walk',outside:{x:46,y:216},tidy:true,phone:'hidden'});
+          localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+        }""")
+        page.reload()
+        page.locator('#start').tap()
+        page.keyboard.press("e")
+        page.locator('#game[data-view=study]:not([data-errand]) #location').filter(has_text="柔道場").wait_for()
+        page.keyboard.press("f")
+        page.wait_for_function("()=>frame3D.state?.errand?.targets.length>0")
+        assert page.evaluate("""()=>{
+          const {scene,state}=frame3D;
+          return state.errand.targets.every(t=>{
+            const q=scene.project(t),hit=scene.point(q.x,q.y);
+            return Math.hypot(t.x-hit.x,t.y-hit.y)<1;
+          });
+        }"""), "a practice partner must not steal taps from the recording assignment"
+
         for width,height in [(1280,800),(390,844)]:
             page.set_viewport_size({"width":width,"height":height})
             # The portrait hall camera culls the students furthest inside.
@@ -89,7 +119,7 @@ with sync_playwright() as pw:
             page.locator("#game[data-view=study][data-errand]").wait_for()
             page.get_by_role("button",name="全景",exact=True).tap()
             page.wait_for_function("frame3D.state.fullScene")
-            assert page.evaluate("frame3D.people.filter(a=>a.pose==='sit').length")==10
+            assert len(readers("高3I組"))==10
             for name in ["ＭＤ再生","17番","６番","48番","49番"]:
                 page.wait_for_function("label=>frame3D.state.errand?.targets.some(t=>t.label===label&&t.active)",arg=name)
                 x,y,hit=page.evaluate("""() => {
@@ -102,5 +132,5 @@ with sync_playwright() as pw:
             page.locator("#game:not([data-errand])").wait_for()
             assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage===3")
             assert not errors,errors
-        print("PASS",engine,"four physical approaches, left-facing seats, pool, nurse, MiniDisc replay and four desk targets",flush=True)
+        print("PASS",engine,"four physical approaches, right-facing seats, pool, nurse, MiniDisc replay and four desk targets",flush=True)
         browser.close()

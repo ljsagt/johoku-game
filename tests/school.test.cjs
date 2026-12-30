@@ -4,6 +4,20 @@ const assert = require('node:assert/strict');
 require('../school.js');
 const S = globalThis.JohokuSchool, R = globalThis.JohokuRoute;
 
+test('Omura takes at most one hundred yen per save, separate from all other street encounters',()=>{
+  for(const money of [0,46,100,1000]){
+    const old={...S.fresh(),money,memories:['omura'],year:6,hp:1,ability:[70,70,70]};
+    delete old.omuraPaid;
+    const p=S.restore(old),before=structuredClone(p),loss=Math.min(money,100);
+    assert.equal(S.omuraResult(p),loss);
+    assert.deepEqual(p,{...before,money:money-loss,omuraPaid:true},'the event must not penalize progress or gear');
+    const replay=S.restore(JSON.parse(JSON.stringify(p)));
+    replay.money+=300;
+    assert.equal(S.omuraResult(replay),0);
+    assert.equal(replay.money,money-loss+300,'earning more later does not reset the encounter');
+  }
+});
+
 function finish(p,stage){
   if(stage.kind==='rounds'){
     S.visit(p,stage.stops[0].id);
@@ -19,7 +33,7 @@ test('the first classroom sets up the unwanted rugby signup before the player ag
   const opening=S.nextStage(S.fresh());
   assert.equal(opening.room,'中1A組');
   assert.equal(opening.name,'見学者名簿を取り返す');
-  for(const term of ['小川','ラグビー部','見学','名前','体育教師','仮入部主任','全員入部'])assert.ok(opening.line.includes(term),term);
+  for(const term of ['小川','ラグビー部','見学','名前','体育教師','ニノキン','全員入部'])assert.ok(opening.line.includes(term),term);
   assert.doesNotMatch(JSON.stringify([S.stages,S.snacks]),/オカ/);
 });
 
@@ -246,14 +260,21 @@ test('the six screen puzzle changes only neighbours, never connects the right ed
   }
 });
 
+test('the kendo adviser introduces his own club, leaving the senior as the practice opponent',()=>{
+  assert.match(S.clubs.kendo.line,/顧問のヒャックマン/);
+  assert.equal(S.martial.kendo.name,'剣道部');
+});
+
 test('a first sparring win signs the club up early without advancing the year or repeating the prize', () => {
   const p=S.fresh();
-  for (const id of ['judo','kendo','shorinji']) {
+  for (const id of ['judo','kendo','shorinji','basket','archery']) {
     const before=p.money;
     assert.equal(S.signClub(p,id),true);
     assert.ok(p.sparred.includes(id));
-    assert.equal(p.club,id);
+    const bonus=id==='basket'?'track':id; // The existing basketball alliance grants track's quick step.
+    assert.equal(p.club,bonus);
     assert.equal(p.ally,S.martial[id].name);
+    assert.equal(S.restore(JSON.parse(JSON.stringify(p))).club,bonus,'return to the same ally after changing devices');
     assert.equal(p.money,before+50);
     assert.equal(S.signClub(p,id),false);
     assert.equal(p.money,before+50);
@@ -341,8 +362,8 @@ test('cafeteria tickets, vending drinks and street purchases each affect only th
 test('an admission starts without a preset name and carries the chosen name to graduation', () => {
   const p = S.fresh();
   assert.equal(p.name, '');
-  p.name = S.pupilName('　城北  太郎  ');
-  assert.equal(p.name, '城北 太郎');
+  p.name = S.pupilName('　J北  太郎  ');
+  assert.equal(p.name, 'J北 太郎');
   for (let year = 1; year < 7; year++) {
     for (const stage of S.stages[year - 1]) finish(p,stage);
     if (year < 6) {
@@ -352,7 +373,7 @@ test('an admission starts without a preset name and carries the chosen name to g
     }
   }
   assert.equal(p.place, 'graduation');
-  assert.equal(S.restore(JSON.parse(JSON.stringify(p))).name, '城北 太郎');
+  assert.equal(S.restore(JSON.parse(JSON.stringify(p))).name, 'J北 太郎');
 });
 
 test('the senior calculus lecture only starts in 高3I組 and adds no battle or reward', () => {
@@ -362,10 +383,10 @@ test('the senior calculus lecture only starts in 高3I組 and adds no battle or 
   assert.equal(S.nextStage(p).room,'高3I組');
   assert.equal(S.nextStage(p).kind,'physics');
   S.win(p,'physics');
-  assert.deepEqual(p,{...before,stage:1,place:'campus'});
+  assert.deepEqual(p,{...before,stage:1});
   assert.equal(S.nextStage(S.restore(p)).kind,'rounds');
   S.win(p,'physics');
-  assert.deepEqual(p,{...before,stage:1,place:'campus'},'repeating the class cannot skip the final battle');
+  assert.deepEqual(p,{...before,stage:1},'repeating the class cannot skip the final battle');
   finish(p,S.nextStage(p));
   finish(p,S.nextStage(p));
   assert.equal(S.nextStage(p).kind,'turf');
@@ -519,6 +540,31 @@ test('only untidy arrivals get scolded, confiscation lasts until home and can be
   assert.equal(q.phone,'hidden');
 });
 
+test('the gate checks a visible phone each morning, never on campus or on the return trip',()=>{
+  const p={...S.fresh(),bad:55,weapon:3,melee:'ruler'};
+  for(let year=1;year<=6;year++){
+    assert.equal(p.year,year);
+    assert.equal(p.phone,'visible');
+    const {money,bad,weapons,melee}=p;
+    assert.equal(S.inspect(p).phone,true);
+    assert.equal(p.scolded,year);
+    const saved=S.restore(JSON.parse(JSON.stringify(p)));
+    assert.equal(saved.phone,'held');
+    assert.deepEqual([saved.money,saved.bad,saved.weapons,saved.melee],[money,bad,weapons,melee]);
+    const again={...saved,phone:'visible',tidy:false};
+    const before={...again};
+    assert.equal(S.inspect(again).phone,false);
+    assert.deepEqual(again,before,'walking back to the gate is not another arrival');
+    for(const stage of S.stages[year-1])finish(p,stage);
+    if(year===6)break;
+    S.homeward(p);
+    const goingHome={...p};
+    assert.equal(S.inspect(p).scolded,false);
+    assert.deepEqual(p,goingHome,'passing the teacher at dismissal does not restart school');
+    S.nextYear(p);
+  }
+});
+
 test('a tidy school uniform is safe, other shirts and knitwear trade a better impression for a real inspection risk', () => {
   for(const id of ['standard','shirt','knit']){
     const p=S.fresh();
@@ -668,8 +714,8 @@ test('old players keep earned levels while unknown, unearned or out-of-order tec
   assert.deepEqual(old.learned,[]);
   assert.deepEqual(old.memories,[]);
   const q=S.restore({...p,learned:['return','guard','guard','toString','counter','scatter'],technique:'return',
-    memories:['omura','rugby','rugby','unexpected','chemistry']});
+    memories:['omura','english','rugby','rugby','unexpected','chemistry','art','art']});
   assert.deepEqual(q.learned,['guard','counter']);
   assert.equal(q.technique,'counter');
-  assert.deepEqual(q.memories,['omura','rugby','chemistry']);
+  assert.deepEqual(q.memories,['omura','english','rugby','chemistry','art']);
 });

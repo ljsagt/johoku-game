@@ -139,10 +139,11 @@
     box(l,-165,191,41,wash(l,-165,l,-124,'#fdf4da','#ddd0b3'));
     for(const [i,ch] of ['上','板','橋','駅','南口'].entries()){
       box(l+35*i,-165,1.4,41,'#554e43');
-      label(ch,l+35*i+(i===4?26:18),-149,i===4?18:23);
+      if(i<3)JohokuLandmarks.stationMosaic(i,(u,v,color)=>box(l+35*i+6+u*4,-162+v*4,4.1,4.1,color));
+      else label(ch,l+35*i+(i===4?26:18),-149,i===4?18:23);
     }
     box(l,-136,191,11,'#204467');
-    label('KAMI-ITABASHI     STATION',l+69,-130,8,cream);
+    label('カミイタバシ　 STATION',l+69,-130,8,cream);
     label('SOUTH',l+166,-130,7.5,cream);
     box(l+140,-136,1,11,'#151d21');
     enamel(-155,-95,52,67,'','#d9c8a5',ink,9);
@@ -848,7 +849,7 @@
       }
       box(side-9,y-77,20,51,'#b4955d');
       box(side-8,y-76,18,49,'#252521');
-      for(let j=0;j<4;j++)label('城北学園'[j],side+1,y-69+j*11.5,10,cream);
+      for(let j=0;j<4;j++)label('J北学園'[j],side+1,y-69+j*11.5,10,cream);
       c.restore();
       for(let i=0;i<5;i++)bush(side+s*(52+i*58),y+5,i);
     }
@@ -857,8 +858,8 @@
     box(x+165,y-68,205,3,'#f7dfa5');box(x+165,y-63,205,3,'#71604b');
     for(let i=0;i<6;i++)box(x+165+i*38,y-59,1,57,'#54412e47');
     c.textAlign='center';c.font='bold 18px Georgia,serif';
-    c.fillStyle=cream;c.fillText('JOHOKU GAKUEN',x+268,y-30);
-    c.fillStyle='#302721';c.fillText('JOHOKU GAKUEN',x+267,y-31);
+    c.fillStyle=cream;c.fillText('J-Poku Gakuen',x+268,y-30);
+    c.fillStyle='#302721';c.fillText('J-Poku Gakuen',x+267,y-31);
     c.restore();
     stand(y+103);
     pool(x-93,y+80,94,33,'#0c0d10d9');
@@ -951,7 +952,7 @@
       bush(363.8*X,485*Y,3);
       bicycle(376.4*X,489.2*Y,'#424f51');
       fence(365.8*X,490*Y,65);
-      locSign(363*X,468*Y,'城北学園 ↓',98);
+      locSign(363*X,468*Y,'J北学園 ↓',98);
       for(const s of R.shops){
         if(s.kind==='sweets')sweets(s.x*X,s.y*Y);
         else landmark(s.kind,s.x*X,s.y*Y);
@@ -969,7 +970,7 @@
         bush((329+i*9)*X,723*Y,i+5);
       }
       frontGate(329*X,739*Y,p.charred);
-      if(p.direction>0)person(group,332.7*X,730*Y,{kind:'teacher',dir:-2.2,variant:1});
+      person(group,332.7*X,730*Y,{kind:'teacher',coach:'turf',pose:'whistle',dir:-2.2,variant:2});
     }
   }
   // Keep combat in the walking camera. Project the actual locked charge
@@ -1047,7 +1048,8 @@
       moving:hero.moving,outfit:p.outfit,hasBag:!p.bag});
     drawPeople(group);
     if(greeting)bubble(ax,ay,p.direction===1?'おい、新入生！ こっち！':'北口、寄ってく？');
-    if(p.direction>0&&p.m>785)bubble(332.7*X,730*Y,p.tidy?'よし。次！':'第一ボタン！');
+    const duty=group.find(a=>a.coach==='turf');
+    if(duty)bubble(duty.x,duty.y,'肉');
   }
   function plaza(w,h,p,mode,hero) {
     const north=mode==='north',group=[];
@@ -1081,7 +1083,7 @@
     if(north){
       landmark('magic',0,-5);machine(180,-2);
       bicycle(118,16,'#9e4134');bicycle(156,26,'#155475');
-      locSign(-195,5,'上板橋 北口 →');
+      locSign(-195,5,'カミイタバシ 北口 →',152);
       person(group,62,39,{kind:'clerk',dir:2.12});
     }else{
       sweets(-127,-8);landmark('lawson',126,-8);

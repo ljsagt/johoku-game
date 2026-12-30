@@ -301,3 +301,42 @@ test('younger pupils have narrower shoulders and proportionally larger heads, an
     assert.ok(first.head>last.head*1.05,'head growth is slower than torso growth');
   }
 });
+
+test('the lightweight geography suit keeps the same size, muzzle and blade contact timing',()=>{
+  const {draw,apparentHeight}=host.window.JohokuPeople;
+  const suit={kind:'cartographer',height:85,pose:'attack'};
+  const senior=apparentHeight({height:85,year:6});
+  for(const year of [1,6])assert.ok(Math.abs(apparentHeight({...suit,year})/senior-1.14)<.001);
+  const ctx=new Proxy({canvas:{},createLinearGradient:()=>({addColorStop(){}})},
+    {get:(o,k)=>o[k]??(()=>{})});
+  const strike=(beam,dir,swing)=>draw(ctx,100,230,{...suit,beam,dir,swing});
+  for(const dir of [0,1,2,3,4,5]){
+    const shot=strike('rifle',dir,.32);
+    assert.ok(Math.abs(shot.x-100-54*Math.cos(dir))<1);
+    assert.ok(Math.abs(shot.y-230-54*Math.sin(dir)*.32+69)<1);
+    assert.notDeepEqual(shot,strike('saber',dir,.32));
+    assert.notDeepEqual(strike('saber',dir,.10),strike('saber',dir,.55));
+  }
+});
+
+test('the lightweight club partner carries a long curved bow or one regulation-sized basketball',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function gear(sport,charge=0,dir=0){
+    let path=[],span=0,balls=0;
+    const ctx=new Proxy({
+      canvas:{},createLinearGradient:()=>({addColorStop(){}}),
+      moveTo(x,y){path=[y];},lineTo(x,y){path.push(y);},
+      stroke(){if(path.length>=5)span=Math.max(span,Math.max(...path)-Math.min(...path));},
+      ellipse(x,y,w,h){if(w===h&&w>7&&w<10)balls++;}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(ctx,0,0,{kind:'enemy',variant:3,year:2,pose:'guard',sport,dir,charge});
+    return {span,balls};
+  }
+  for(const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    assert.ok(gear('archery',.8,dir).span>130,'bow tips remain visible after turning');
+    assert.equal(gear('basket',0,dir).balls,1);
+    assert.equal(gear('basket',.5,dir).balls,0,'no duplicate when the shot is in flight');
+    assert.ok(gear('',0,dir).span<120);
+  }
+});

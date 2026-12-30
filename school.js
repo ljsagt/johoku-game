@@ -8,11 +8,11 @@
   const stages=[
     [
       {kind:'classroom',name:'見学者名簿を取り返す',label:'中1A組',room:'中1A組',
-        line:'隣の席の小川「ラグビー部の見学、お前の名前も書いといたぞ！」\n体育教師・仮入部主任「見学者は全員入部！　今日から居残りだ！」',drop:'shield'}
+        line:'隣の席の小川「ラグビー部の見学、お前の名前も書いといたぞ！」\n体育教師・ニノキン「見学者は全員入部！　今日から居残りだ！」',drop:'shield'}
     ],
     [
       {kind:'pool',name:'プールの永久補習を消す',label:'共通棟・温水プール',line:'小川の後ろで委員長が白状した。「鳴ったの、俺のだ」。連帯責任で全員の予定表に「永久補習」。\n点検主任「点検の前に、前回の点検をしたか点検する！」\n視線の外で札を３枚回収し、掲示板の命令を消そう。人への攻撃はできない。',drop:'watch'},
-      {kind:'dojo',name:'怒号の顧問と静座対決',label:'武道館・柔道場',line:'「静かにしろおおお！」 声が壁を一周して戻り、二度叱られた。床の輪を避けて、居残り命令を止めろ。',drop:'slipper'}
+      {kind:'dojo',name:'怒号の顧問と静座対決',label:'柔道場',line:'「静かにしろおおお！」 声が壁を一周して戻り、二度叱られた。床の輪を避けて、居残り命令を止めろ。',drop:'slipper'}
     ],
     [
       {kind:'classroom',name:'手紙を開かずに返す',label:'中3F組　選抜クラス',room:'中3F組',line:'中３の春。選抜クラスの眼鏡の同級生、ヨウスケの机に模試の答案とデートの誘い文句が山積みだ。「みんなで行こう」ばかり。代筆屋の回覧を止めて手紙を取り返せ。',drop:'answer'},
@@ -20,7 +20,7 @@
     ],
     [
       {kind:'relay',name:'全員アンカーの体育祭',label:'校庭・クラブ対抗リレー',line:'高入生３クラスが加わり９クラスに。高校から入った同級生のゾノ「自主練なのに出欠とるの？」\n教室の手書きのスポーツ大会掲示には「６人×２組」。誰かが赤字で「計10名」と足した。ヨウスケ「２人どこ行った？」\nそのゾノが４部を率いて走ってくる。赤い帯が出たら横に避けよう。',drop:'stamp'},
-      {kind:'festival',name:'自動改札の中に、友達がいる',label:'一度きりの城北祭',line:'男子校に他校からお客さんが来る日。今日は武器をしまって、少しだけ遠回りしよう。'}
+      {kind:'festival',name:'自動改札の中に、友達がいる',label:'一度きりのJ北祭',line:'男子校に他校からお客さんが来る日。今日は武器をしまって、少しだけ遠回りしよう。'}
     ],
     [
       {kind:'classroom',name:'誤字を守れ',label:'高2C組',room:'高2C組',line:'正門の白い車の主は、ラグビー部顧問の体育教師。あだ名は「肉」。今日も赤いチョークで「パジェロ、糖結注意」と書いた。ヨウスケ「絶対に直すな」 校正委員長の赤ペン隊からこの一文字を守れ。',drop:'eraser'},
@@ -49,7 +49,7 @@
       {id:'tennis',title:'コートの金網',line:'ボールに「今度、二人で」。打ち返したら返事になるらしい。俺は拾っただけなのに、もう三回デートしたことになった。',keepsake:'返事のボール'},
       {id:'hall',title:'講堂の座席番号',line:'肘掛けの下に「みんなで座ろう」。ヨウスケ「一人掛けだ」　ノートに初めて、数学以外のバツがついた。',keepsake:'一人分の半券'}
     ]},
-    {name:'城北祭、片道きっぷ',line:'高校から来た同級生のゾノが「帰宅部なら駅を作れ」と図面を置いた。吹き抜けで門を塗る前に、校内の二か所で材料を集めよう。',stops:[
+    {name:'J北祭、片道きっぷ',line:'高校から来た同級生のゾノが「帰宅部なら駅を作れ」と図面を置いた。吹き抜けで門を塗る前に、校内の二か所で材料を集めよう。',stops:[
       {id:'common',title:'売店の空き箱',line:'校章入りシャツの箱。小川がすっぽり入った。「これ、改札にしようぜ。俺、明日までここにいるわ」',keepsake:'自動改札の外箱'},
       {id:'south',title:'南門の方向幕',line:'鉄道研究部が巻物を寄こした。行き先は全部「上板橋」。ゾノ「逆にどこから乗ってるんだ、これ」',keepsake:'上板橋ゆきの幕'},
       {id:'archery',title:'的紙の月',line:'弓道部の古い的紙を裏返した。絵の具をのせれば満月だ。「穴は？」　「クレーターだ」　予算、ゼロ円。',keepsake:'穴だらけの満月'}
@@ -67,8 +67,8 @@
   ];
   const errands=[
     {name:'三枚つづりの入部届',room:'中1B組',line:'小川「控えにまで名前が移ってる。迷惑な複写機だな、俺」　自分の名前の紙だけ、３枚回収しよう。',ending:'最後の一枚に「本人の意思で入部する」と書き足した。小川「で、本当は何部に入りたかった？」'},
-    {name:'静座中、移動自由',spot:'budo',label:'武道館・柔道場',floor:'dojo',line:'委員長「俺が放送で名乗り出る。録音をこっちへ」　顧問が息を吸うあいだに畳を渡り、３本のテープを届けよう。「静座」のときだけ足を止める。',ending:'再生ボタンを押すと、最初に聞こえたのは顧問の「静かにしろ」だった。委員長「俺の着信音、これにしようかな」'},
-    {name:'開封厳禁、本人限定',room:'中3F組',line:'ヨウスケ「中身を見なくても、封筒の折り目で分かるよ」　指定された印の封筒だけを順に返す。間違っても中身は開けない。',ending:'最後の封筒は俺宛て。「来年の城北祭、二人で駅を作らないか。小川」　あいつ、口で言えよ。'},
+    {name:'静座中、移動自由',spot:'budo',label:'柔道場',floor:'dojo',line:'委員長「俺が放送で名乗り出る。録音をこっちへ」　顧問が息を吸うあいだに畳を渡り、３本のテープを届けよう。「静座」のときだけ足を止める。',ending:'再生ボタンを押すと、最初に聞こえたのは顧問の「静かにしろ」だった。委員長「俺の着信音、これにしようかな」'},
+    {name:'開封厳禁、本人限定',room:'中3F組',line:'ヨウスケ「中身を見なくても、封筒の折り目で分かるよ」　指定された印の封筒だけを順に返す。間違っても中身は開けない。',ending:'最後の封筒は俺宛て。「来年のJ北祭、二人で駅を作らないか。小川」　あいつ、口で言えよ。'},
     {name:'片道きっぷの試運転',spot:'field',label:'土のグラウンド',floor:'relay',line:'鉄道研究部が白線を引いた。「上板橋ゆき、発車します」　走る駅員とぶつからないよう、三つの改札を番号順にくぐろう。',ending:'改札一号機は小川の声で「扉が閉まります」と言った。ゾノ「駅員が入ってるじゃねえか」　鉄道研究部「だから自動です」'},
     {name:'赤ペンより先に',room:'高2C組',line:'化学部が角砂糖を一つ、黒板の「糖」の中に描いた。校正委員が直す前に赤い文字を守れ。迫ってくる赤ペンは範囲技でまとめて消せる。',ending:'黒板の文字が膨らみ、チョークの粉が立方体になった。「うち、来年から魔法部かもな」'},
     {name:'49脚目の音',room:'高3I組',line:'澪のＭＤに入っていた机の音を、選抜クラスが座席順に書き起こした。光る順番を覚え、同じ順に机をたどろう。最後の２席に名前を戻す。',ending:'後輩が二人、隣に椅子を並べた。赤い点呼表の余白に俺の字で「17＋６」。答えはこの口で言う。'}
@@ -140,7 +140,7 @@
       {id:'kendoGi',name:'剣道着',price:140,desc:'稽古で自動着用。面の被害を半減'}
     ],
     canteen:[
-      {id:'bento',name:'城北弁当',price:120,food:1},
+      {id:'bento',name:'J北弁当',price:120,food:1},
       {id:'double',name:'母の二段弁当',price:200,food:2},
       {id:'lunch',name:'なんでもランチ',price:90}
     ],
@@ -167,9 +167,11 @@
   }
   const wearable=(p,id)=>typeof id==='string'&&Object.hasOwn(styles,id)&&(['standard','knit','shirt'].includes(id)||p.clothes.includes(id));
   const martial={
-    judo:{name:'柔道部',label:'武道館・柔道場',hint:'一本背負い。赤い円を見たら、つかまれる前に外へ。',quote:'「受け身、上手いな」「卒業まで、理不尽を受け流す予定です」'},
-    kendo:{name:'剣道部',label:'武道館・剣道場',hint:'踏み込み面。細長い赤い帯の横に出て、振り向く前に反撃しよう。',quote:'「返事は腹から！」「帰ります！」「いい声だ。もう一本！」'},
-    shorinji:{name:'少林寺拳法部',label:'高校棟３階　高2D組',hint:'二段の連撃。最初の赤い円を出た後、二の手が来る。足を止めるな。',quote:'「一人じゃ組演武にならないだろ。次はそっち側に立つ」'}
+    judo:{name:'柔道部',label:'柔道場',hint:'一本背負い。赤い円を見たら、つかまれる前に外へ。',quote:'「受け身、上手いな」「卒業まで、理不尽を受け流す予定です」'},
+    kendo:{name:'剣道部',label:'剣道場',hint:'踏み込み面。細長い赤い帯の横に出て、振り向く前に反撃しよう。',quote:'「返事は腹から！」「帰ります！」「いい声だ。もう一本！」'},
+    basket:{name:'バスケ部',label:'体育館',support:'track',hint:'山なりスリー。着地点の赤い円から出て、次のシュートの前に距離を詰めよう。',quote:'「よくかわせたな」「球技大会で一度もパスが回ってこなかったので」'},
+    archery:{name:'弓道部',label:'弓道場',hint:'的当て勝負。練習用の吸盤矢が飛んでくる。赤い帯が出たら横へ動こう。',quote:'「見事だ。狙いがいい」「毎朝、遅刻ギリギリの電車を狙ってます」'},
+    shorinji:{name:'少林寺拳法部',label:'高2D組',hint:'二段の連撃。最初の赤い円を出た後、二の手が来る。足を止めるな。',quote:'「一人じゃ組演武にならないだろ。次はそっち側に立つ」'}
   };
   // A pupil can train in one club and ask a different ally to help.
   const clubs={
@@ -183,7 +185,7 @@
     rugby:{name:'ラグビー部',skill:'スクラム',desc:'正面の半円にいる敵を止めてまとめて攻撃',line:'主将「先生の言う通りにするのと、パスを回すのは別の話だろ」'},
     football:{name:'アメフト部',skill:'パスプロテクト',desc:'８秒以内の一撃を防いで周囲へ反撃',line:'「守るのはボールと、お前が帰る時間だ」'},
     judo:{name:'柔道部',skill:'一本背負い',desc:'密着した一人に大ダメージを与え足止め',line:'「はい、もう一本。次は理不尽な注文の受け身だ」'},
-    kendo:{name:'剣道部',skill:'踏み込み面',desc:'離れた相手に打ち込み、予告中の技を中断',line:'「先生の『最後に』が来たら、そこで一本取れ」'},
+    kendo:{name:'剣道部',skill:'踏み込み面',desc:'離れた相手に打ち込み、予告中の技を中断',line:'「顧問のヒャックマンが『最後にもう一本』って言ったら、そこからが長いぞ」'},
     shorinji:{name:'少林寺拳法部',skill:'三連突き',desc:'近くの敵を狙い直しながら３連撃',line:'「相方がいないと組演武にならない。今日は俺と組もう」'},
     archery:{name:'弓道部',skill:'皆中',desc:'最も遠い相手を狙う。離れるほど高威力',line:'「引いて、待って、離す。下校の改札で肩から鞄が抜けるときと同じだ」'},
     chemistry:{name:'化学部',skill:'泡だらけ',desc:'足元の泡に触れた敵に３秒間持続攻撃',line:'「この泡、汚れと一緒に先生の指示書も消せるぞ」'},
@@ -219,11 +221,11 @@
   // Some teams share a combat effect but retain their own name in the alliance menu.
   const allies={track:['陸上部','バスケ部'],soccer:['サッカー部','バドミントン部','テニス部'],
     hand:['ハンドボール部'],rugby:['ラグビー部','アメフト部'],study:['選抜クラス']};
-  for(const [id,team] of Object.entries(martial))allies[id]=[team.name];
+  for(const [id,team] of Object.entries(martial))if(!team.support)allies[id]=[team.name];
   function signClub(p,id){
     if(!Object.hasOwn(martial,id)||p.sparred.includes(id))return false;
     p.sparred.push(id);p.money+=50;
-    p.club=id;p.ally=martial[id].name;
+    p.club=martial[id].support||id;p.ally=martial[id].name;
     return true;
   }
   // The two rows represent middle and high school. A switch affects its own
@@ -296,7 +298,7 @@
     for(const key of ['styleYear','sampleYear','summonYear']){
       if(count(data[key])&&data[key]<=p.year)p[key]=data[key];
     }
-    for(const key of ['bald','tidy','lawUsed','arcadeWin','firstAid','motherDue'])p[key]=data[key]===true;
+    for(const key of ['bald','tidy','lawUsed','arcadeWin','firstAid','motherDue','omuraPaid'])p[key]=data[key]===true;
     if(['held','hidden'].includes(data.phone))p.phone=data.phone;
     if(['friends','caught','stars'].includes(data.festival))p.festival=data.festival;
     if(data.direction===-1)p.direction=-1;
@@ -334,7 +336,7 @@
     join(p,data.membership);
     for(const id of ids(data.learned,Object.keys(techniques)))learn(p,id);
     if(p.learned.includes(data.technique))p.technique=data.technique;
-    p.memories=ids(data.memories,['chemistry','rugby','omura']);
+    p.memories=ids(data.memories,['chemistry','english','art','rugby','omura']);
     // Previous saves counted only the original events. New chapters insert two
     // milestones after the first event, so an old retry must keep its destination.
     if(data.entries===undefined){
@@ -368,7 +370,7 @@
       scolded:0,shaves:0,won:0,encounters:0,festival:'',arcadeBest:0,arcadeWin:false,
       targeted:false,giveWay:false,rivalType:'bullies',
       entries:inquiries.map(()=>[]),membership:'home',charred:false,
-      learned:[],technique:'',memories:[],
+      learned:[],technique:'',memories:[],omuraPaid:false,
       treats:0,shopStop:-1,snackYear:0,firstAid:false,club:'',ally:'',practiced:[],clothes:[],sparred:[]
     };
   }
@@ -422,6 +424,14 @@
     if(choice==='pay') p.money=Math.max(0,p.money-100);
     if(choice==='help') evidence(p,'witness');
   }
+  // The notebook can replay the duel, even from a save that saw the shop
+  // before a challenge existed. Only the first defeat costs real pocket money.
+  function omuraResult(p){
+    if(p.omuraPaid)return 0;
+    const taken=Math.min(100,p.money);
+    p.money-=taken;p.omuraPaid=true;
+    return taken;
+  }
   function streetResult(p,outcome){
     if(p.threat==null||p.rivalType==='yield'||!['won','escaped','lost'].includes(outcome))return 0;
     p.threat=null;
@@ -442,6 +452,8 @@
     return (risk*(100-p.bad)+strict*p.bad)/100;
   }
   function inspect(p,rng=Math.random) {
+    // The teacher stays at his post. Only an inbound crossing counts.
+    if(p.direction!==1||p.place!=='road')return {scolded:false,phone:false,caught:false};
     const caught=rng()<risk(p);
     const phone=p.phone==='visible',scolded=phone||!p.tidy||caught;
     if (scolded) p.scolded++;
@@ -472,7 +484,8 @@
     const s=nextStage(p);
     if(!s||s.kind!==kind)return '';
     if(kind==='rounds'&&p.entries[p.year-1].length!==2)return '';
-    p.stage++;p.place='campus';
+    // The overlay is not a destination. Keep the current door or outdoor checkpoint.
+    p.stage++;
     if(kind==='rounds'||kind==='errand'){
       advanceDay(p);
       if(kind==='errand')p.hp=p.maxHp;
@@ -551,6 +564,6 @@
     if(p.points>0 && id>=0 && id<3){p.points--;p.ability[id]++;}
   }
   globalThis.JohokuSchool={fresh,restore,arm,clubs,join,rewards,visit,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
-    begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,streetResult,
+    begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,streetResult,omuraResult,
     techniques,unspent,learn};
 })();

@@ -162,6 +162,40 @@
     line(c,1,-1,-h*.46,-1,h*.46);
     g.restore();
   }
+  function basketball(){
+    const {x,y,w,h}=site.basketball;
+    g.save();
+    g.translate(x*6,y*4);g.scale(6,4);
+    box('#547780',0,0,w,h);
+    for(const cx of [w/4,3*w/4]){
+      const d=w*.42,r=3.3;
+      box('#618689',cx-d/2,5,d,h-10);
+      border(cream,cx-d/2,5,d,h-10,.48);
+      line(cream,.42,cx-d/2,h/2,cx+d/2,h/2);
+      g.beginPath();g.arc(cx,h/2,r,0,Math.PI*2);g.stroke();
+      for(const side of [0,1]){
+        const t=side?h-5:5;
+        border(cream,cx-4,t,8,side?-9:9,.45);
+        g.beginPath();g.arc(cx,t,12,0,Math.PI,!!side);g.stroke();
+      }
+    }
+    g.restore();
+    for(const [x,y,dx,dy] of W.fixtures.mesh){
+      const n=Math.ceil(Math.hypot(dx,dy)*.61);
+      for(let i=0;i<=n;i++){
+        const a=6*(x+dx*i/n),b=4*(y+dy*i/n);
+        line(i%5?'#27483c61':'#204438',i%5?1:3,a,b,a,b-44);
+      }
+      for(const dz of [2,42])line('#364c42',2,x*6,y*4-dz,(x+dx)*6,(y+dy)*4-dz);
+    }
+    for(const [x,y,side] of W.fixtures.hoops){
+      upright(x*6,y*4);
+      line(ink,5,0,0,0,-65);
+      box('#e5ddc7',-18,-78,36,22);border(ink,-18,-78,36,22);
+      oval('#bb522e',0,-60-4*side,8,4);oval('#4a5a51',0,-60-4*side,6,2);
+      g.restore();
+    }
+  }
   function sportsField(){
     const {x,y,w,h}=site.ground;
     g.save();g.translate(x*6,y*4);
@@ -374,7 +408,7 @@
       if(main){
         box('#4b483b',side-7,-82,18,44);box('#2e302a',side-6,-81,16,42);
         border('#d4ac65',side-4,-79,12,38,.8);
-        for(let k=0;k<4;k++)letters('#e4c592','城北学園'[k],side+2,-73+k*8,8);
+        for(let k=0;k<4;k++)letters('#e4c592','J北学園'[k],side+2,-73+k*8,8);
       }
     }
     if(main){
@@ -383,8 +417,8 @@
       for(let a=272;a<457;a+=35)box('#6d615434',a,-63,1,54);
       box('#5c5548',264,-65,195,6);box('#f4dba9',264,-68,195,4);
       g.font='bold 18px Georgia,serif';g.textAlign='center';g.textBaseline='middle';
-      g.fillStyle='#efe0b3';g.fillText('JOHOKU GAKUEN',362,-36);
-      g.fillStyle='#342c25';g.fillText('JOHOKU GAKUEN',361,-37);
+      g.fillStyle='#efe0b3';g.fillText('J-Poku Gakuen',362,-36);
+      g.fillStyle='#342c25';g.fillText('J-Poku Gakuen',361,-37);
     }
     g.restore();
   }
@@ -561,7 +595,7 @@
     oval('#ebb12d',79,23,26,18);
     for(let i=0;i<3;i++)line('#47779f',1.8,52,21+i*4,106,21+i*4);
     line('#e2ad47',2.5,8,68,122,68);
-    letters('#fff2d3','城北祭',89,53,18);
+    letters('#fff2d3','J北祭',89,53,18);
     g.save();g.translate(30,43);g.rotate(-.75);
     box('#e0b16e',-28,-8,56,16);
     for(const a of [-28,28])oval('#0c2342',a,0,3,3);
@@ -617,7 +651,7 @@
     poly('#ae9875',...edge);
     g.save();path(edge);g.clip();
     for(let x=65;x<2610;x+=52){
-      for(let y=286;y<2270;y+=34){
+      for(let y=184;y<2270;y+=34){
         box(rand()>.5?'#67503823':'#e9c79830',x,y,51,33);
         box('#5e4d372d',x,y,1,34);box('#e3c7994e',x+1,y,1,33);
         box('#59453049',x,y,52,1);
@@ -628,6 +662,7 @@
     }
     paving();
     for(const [x,y,w,h] of site.tennis)court(x*6,y*4,w*6,h*4);
+    basketball();
     box('#676938',183,1544,455,201);
     for(let j=0;j<5;j++){
       const y=1564+j*39;
@@ -641,9 +676,9 @@
     }
     g.restore();
     line('#2f3730',10,...loop);line('#b4ab8e',2,...loop);
-    for(let x=115;x<2603;x+=75)if(x<426||x>600)tree(x,320,.70+rand()*.27,rand()<.65);
-    for(let y=390;y<1740;y+=87)tree(103,y,1,rand()<.63);
-    for(let y=391;y<2214;y+=76)if(y<697||y>966)tree(2580,y,.86,rand()<.70);
+    for(let x=115;x<2603;x+=75)if(x<372||x>540)tree(x,236,.70+rand()*.27,rand()<.65);
+    for(let y=302;y<1740;y+=87)tree(103,y,1,rand()<.63);
+    for(let y=315;y<2214;y+=76)if(y<697||y>966)tree(2580,y,.86,rand()<.70);
     sportsField();
     for(let i=0;i<5;i++)tree(159+182*i,965,.87,true);
     for(let i=0;i<14;i++)litter(135+i*174,900+rand()*127,84,36,29);
@@ -741,7 +776,7 @@
   // points along the route even when the player walks around the other wing.
   const offsetX={hall:34,car:-112,clock:-18,archery:58};
   const offsetY={gate:73,car:-78,hall:-103,clock:-168,archery:-74,west:-59,
-    junior:-132,senior:-132,common:-132,budo:-131,passage:-245};
+    junior:-132,senior:-132,common:-132,budo:-131,kendo:-116,passage:-245};
   const entrance=W.spots.find(s=>s.id==='gate');
   let marked='';
   function labels(trip,w,h,cam){
@@ -912,11 +947,12 @@
   const apron={19:[485,777],20:[525,776],21:[570,776],25:[30,805],26:[125,783]};
   function sideline(i,x){
     if(apron[i])return apron[i];
-    // Two staggered rows on the outer track, behind the nets and posts.
+    // Keep the rows on the outer track beside the fight. Extending the
+    // far goal line should not move the crowd across the projected arena.
     const slot=i<9?i:i-18,field=site.ground,left=x<480;
     const spot=pitch.locate({
       x:field.x+(left?3:field.w-11)+slot%2*7,
-      y:field.y+(left?16+slot*7:23+slot*4.5)
+      y:field.y+field.h-(left?122-slot*7:115-slot*4.5)
     });
     return [spot.x,spot.y];
   }
@@ -1073,9 +1109,13 @@
       }
       const training=u.kind==='student'&&(u.variant<9||u.variant>=27&&u.variant<=29);
       JohokuPeople.draw(g,u.x,u.y,{kind:u.kind,year:u.year,
+        coach:u.teacher?'turf':'',pose:u.teacher?'whistle':'idle',
         height:u.height,dir:u.dir+(album?0:angle),
         moving:u.moving,phase:u.phase,t:time,variant:u.variant||0,outfit:here?profile.outfit:'standard',
         bald:here&&profile.bald,hasBag:here?!profile.bag:!training});
+      if(u.teacher&&!album){
+        g.save();g.translate(u.x,u.y-u.height-24);nameplate({name:'肉'});g.restore();
+      }
     }
     if(action){
       g.save();
@@ -1112,7 +1152,7 @@
   // building footprints and units are shared with the live walk.
   const albumSigns=[
     ['junior',480,1230],['senior',2140,1350],['common',1170,1350],
-    ['budo',363,580],['hall',2240,1900],['field',1700,366],
+    ['budo',275,710],['kendo',275,381],['basketball',699,386],['tennis',702,667],['hall',2240,1900],['field',1700,292],
     ['office',1410,1940],['gate',1824,2224],['clock',1690,1590],['passage',1596,1152]
   ].map(([id,x,y])=>[W.spots.find(s=>s.id===id),x,y]);
   const overview={

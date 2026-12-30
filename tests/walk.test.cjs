@@ -164,8 +164,8 @@ test('the physical school entrance, planters, signs and furniture keep clear pat
   const fixed=[
     [322.4,539,'gate post'],[320,505,'tree'],[275,424,'bench'],
     [277.14,413,'clock post'],[289,393,'high school board'],[326,450,'hall sign'],
-    [291,528.65,'visitor reception'],[296.4,395.55,'hedge'],[60+2.84/.29,206.66,'canopy column'],
-    [248.17,242.58,'landing support'],[118,145,'tennis net'],[330,540,'boundary']
+    [291,528.65,'visitor reception'],[296.4,395.55,'hedge'],[46+2.84/.29,210.66,'canopy column'],
+    [248.17,242.58,'landing support'],[99,166,'tennis net'],[330,540,'boundary']
   ];
   for(const [x,y,name] of fixed)assert.ok(!walkable(x,y),name);
   for(const [x,y] of [[294.7,539],[313.3,539],[304,522],[281,413],[330,452],[266,242],[118,131]]){
@@ -230,5 +230,35 @@ test('walking right into the auditorium enters the hall, but walking past it or 
   for(let i=0;i<15;i++){
     assert.equal(pass.step(.02,{x:0,y:1}),undefined);
     assert.equal(side.step(.02,{x:1,y:0}),undefined);
+  }
+});
+
+test('the aerial plan places paired fenced basketball courts south of the tennis pair, by football and the dojo',()=>{
+  const {basketball:b,tennis:[t1,t2],buildings:{budo},ground}=JohokuCampus.site;
+  // The south gate is UP, so east lies to the left. These are the outdoor courts.
+  assert.ok(budo.x+budo.w<b.x&&b.x+b.w<ground.x);
+  assert.ok(t1[0]<t2[0]&&t1[1]===t2[1]&&t1[1]>b.y+b.h);
+  const game=spots.find(s=>s.id==='basketball');
+  assert.ok(game.x>b.x&&game.x<b.x+b.w&&game.y>b.y&&game.y<b.y+b.h);
+  assert.ok(!walkable(b.x,game.y)&&!walkable(b.x+b.w,b.y+3),'chain link stops movement');
+  assert.ok(walkable(b.x+b.w,b.y+b.h/2),'the court gate faces the pitches');
+  assert.ok(!walkable(b.x+b.w/4,b.y+3),'hoop post');
+  const trip=create({x:b.x+b.w+6,y:game.y});
+  assert.ok(trip.go(game));
+  assert.ok(trip.path.some(p=>Math.abs(p.y-(b.y+b.h/2))<5),'walk into the opening');
+  assert.ok(walkable(118,131),'an old save at the previous court remains valid');
+});
+
+test('enter the adjacent judo and kendo halls on foot at different doors',()=>{
+  for(const [id,title,x,y] of [['budo','柔道場',0,-1],['kendo','剣道場',-1,0]]){
+    const p=spots.find(s=>s.id===id);
+    assert.equal(p.name,title);
+    const trip=create(p);
+    let arrival;
+    for(let i=0;i<8&&!arrival;i++)arrival=trip.step(.016,{x,y});
+    assert.equal(arrival,id,title);
+    const door=JohokuWalk.fixtures.doors.find(d=>d.id===id);
+    assert.equal(door.title,title);
+    assert.equal(trip.pick(door.x,door.y).id,id);
   }
 });

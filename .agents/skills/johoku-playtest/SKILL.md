@@ -1,9 +1,9 @@
 ---
 name: johoku-playtest
-description: 城北学園「仁義なき六年間」の配布HTMLを作成し、Playwrightで通学、校内、メニュー、戦闘、保存と卒業を検証する。城北ゲームの操作確認や公開前の回帰テストに使う。
+description: J北学園「仁義なき六年間」の配布HTMLを作成し、Playwrightで通学、校内、メニュー、戦闘、保存と卒業を検証する。J北ゲームの操作確認や公開前の回帰テストに使う。
 ---
 
-# 城北ゲームのプレイテスト
+# J北ゲームのプレイテスト
 
 `build.mjs` のあるディレクトリから実行する。ゲームは `index.html` をもとにした単体の `johoku-game.html` を配布する。修正先は元の JS・CSS・HTML。配布版はビルドし直す。
 
@@ -29,11 +29,13 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 自由探索、教室に入る判定、向きの切り替えと戦闘 | `python3 -B tests/explore.py webkit chrome firefox` |
 | 階段、ＰＣ室、案内中断、敗北とカバンの回収 | `python3 -B tests/stairs.py webkit chrome firefox` |
 | 校内図からの再開、吹き抜けの手動移動と案内 | `python3 -B tests/landing.py webkit chrome firefox` |
-| 廊下の４方向と左向きの16席、中央のＭＤから４席までをタップで回る | `python3 -B tests/rooms-3d.py webkit chrome firefox` |
+| 廊下の４方向と右向きの16席、中央のＭＤから４席までをタップで回る | `python3 -B tests/rooms-3d.py webkit chrome firefox` |
 | 教室の横通路３本と中央の縦通路、黒板と出口をスマホ幅とＰＣ幅で往復 | `python3 -B tests/aisles.py webkit chrome firefox` |
 | 高3I組の見学、特別授業と再開、画面内の数式 | `python3 -B tests/lessons.py webkit chrome firefox` |
 | 習得条件、付け替え、再開、戦闘中の技と７画面サイズ | `python3 -B tests/techniques.py webkit chrome firefox` |
-| 金の家くん、小川、大村先輩の思い出、中断と再生 | `python3 -B tests/recollections.py webkit chrome firefox` |
+| 金家くん、小川、大村先輩の思い出、中断と再生 | `python3 -B tests/recollections.py webkit chrome firefox` |
+| 体育館、柔道場、剣道場、弓道場の入退室、聞き込み、同じ場所で手合わせ | `python3 -B tests/training.py webkit chrome firefox` |
+| 卒業の日、校内から公道へ、無人の車、卒業証書と旧記録 | `python3 -B tests/last-day.py webkit chrome firefox` |
 | 校内図と縦横の切り替え | `python3 -B tests/campus-touch.py` |
 | アルバムとセーブの独立 | `python3 -B tests/album.py` |
 | 長押しの発射と残数 | `python3 -B tests/attack-hold.py` |
@@ -43,7 +45,7 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 
 既定は WebKit。Chrome と Playwright 用 Firefox があれば `python3 -B tests/pause-menu.py webkit chrome firefox` で３種類を比較できる。画面外のボタンは自動スクロールで不具合が隠れるので、タップ前に画面上の中心を押せるか確認する。
 
-立体表示のテストには WebGL 2 を利用できる環境を使う。`projection.py` は実際に描画したフレーム上の位置を取得する補助。単独では実行しない。`graphics.py` ではブラウザの `WEBGL_lose_context` 拡張で中断を試す。軽量表示は散策中にメニューから切り替えられる。教室では４列×４段が左、黒板が左壁、引き戸が手前、窓が奥にあることを確認する。
+立体表示のテストには WebGL 2 を利用できる環境を使う。`projection.py` は実際に描画したフレーム上の位置を取得する補助。単独では実行しない。`graphics.py` ではブラウザの `WEBGL_lose_context` 拡張で中断を試す。管理棟脇は歩いても窓が残り、吹き抜けの階段は主人公を遮る部分だけが開くことも確認する。軽量表示は散策中にメニューから切り替えられる。教室では４列×４段が右向き、黒板が右壁、引き戸が手前、窓が奥にあることを確認する。
 
 `accounts.py` は OpenSSL で一時証明書を作り、ローカルの HTTPS とメモリ内の保存先を使う。公開サイトの利用者の記録には触れない。
 

@@ -122,15 +122,6 @@ small{font-size:12px;font-weight:700}
   .credentials .choices{padding-bottom:9px}
   .credentials input{padding:5px}
 }
-#game[data-view=campus] #field{cursor:pointer}
-#mapScale{display:none}
-@media(orientation:portrait) and (max-width:960px){
-  #game[data-view=campus] #hint{display:none}
-  #game[data-view=campus] #mapScale{display:flex;border:1px solid #ab8a5e;overflow:hidden;background:#211d19}
-  #mapScale button{min-height:36px;min-width:62px;font-size:12px;font-weight:700;padding:6px 10px;color:var(--cream)}
-  #mapScale button+button{border-left:1px solid #877152}
-  #mapScale button[aria-pressed=true]{color:var(--ink);background:linear-gradient(#f5d198,#c09c65)}
-}
 #game[data-view=arcade] #field{cursor:ew-resize}
 header,footer{position:absolute;z-index:1;left:var(--x);right:var(--x);pointer-events:none;display:flex}
 header{top:var(--top);justify-content:space-between;align-items:flex-start;gap:10px}
@@ -152,6 +143,7 @@ header button,footer button{pointer-events:auto}
 #mission{min-width:288px;max-width:min(58vw,570px);margin-left:auto;padding:8px 16px 10px;position:relative;border-left:3px solid #b57840}
 #mission::before{content:"";position:absolute;left:-2px;top:50%;width:6px;height:6px;transform:translate(-50%,-50%) rotate(45deg);background:#8a2414;border:1px solid #f4dba1;box-shadow:0 0 0 2px #211609}
 #chapter{font-size:11px;letter-spacing:.09em;color:var(--gold);display:block;line-height:1.5}
+ruby rt{font:600 max(.53em,8px)/1.1 Georgia,serif;letter-spacing:.02em}
 #location{font-family:var(--serif);letter-spacing:.05em;font-weight:850;font-size:21px;line-height:1.35;margin:2px 0 1px}
 #detail{font-size:12px;letter-spacing:.025em;line-height:1.5;color:#e9dac3}
 #pathMeter{margin-top:6px;background:#15120f;overflow:hidden;height:3px}
@@ -362,10 +354,10 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   #game[data-combat] .key small{font-size:min(10px,2.75vw);white-space:nowrap}
   #game[data-combat] .key[data-do=special]>span{font-size:min(11px,2.76vw)}
   #game[data-combat] .key[data-do=use]{grid-column:span 3}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)){display:grid;grid-template-columns:repeat(3,1fr);width:100%}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)):not(:has(> :nth-child(6))) .key:last-child{grid-column:span 2}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key{flex-direction:row;padding:7px 3px;min-height:45px;font-size:11px;gap:3px}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) .key :is(svg,.item){width:21px;height:21px}
+  #game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)){display:grid;grid-template-columns:repeat(3,1fr);width:100%}
+  #game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)):not(:has(> :nth-child(6))) .key:last-child{grid-column:span 2}
+  #game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key{flex-direction:row;padding:7px 3px;min-height:45px;font-size:11px;gap:3px}
+  #game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) .key :is(svg,.item){width:21px;height:21px}
   .outfits{gap:5px}
   .outfits .paper{font-size:11px;min-width:0}
   .outfits .paper small{font-size:10px}
@@ -409,7 +401,7 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   #menu{height:38px;width:38px}
   #dock{padding:3px;gap:4px}
   #game[data-view=study]{--footer:72px}
-  #game[data-combat] #dock,#game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)){display:flex}
+  #game[data-combat] #dock,#game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)){display:flex}
   #game[data-combat] .key,.key{padding:3px 5px;min-height:35px;min-width:0;flex-direction:row;gap:2px;font-size:11px}
   #game[data-combat] .key{padding-inline:3px}
   #game[data-combat] .key :is(svg,.item),.key :is(svg,.item){height:21px;width:21px}
@@ -440,8 +432,8 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
   #game[data-combat] #hint{display:none}
   #game[data-view=study]{--footer:58px}
   .balance{gap:1px}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key{min-height:34px;font-size:10px;padding:3px}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key :is(svg,.item){width:18px;height:18px}
+  #game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key{min-height:34px;font-size:10px;padding:3px}
+  #game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key :is(svg,.item){width:18px;height:18px}
   #location{font-size:13px}
   #hint{padding:1px 5px;line-height:1.2}
 }
@@ -457,7 +449,7 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
 }
 @media(max-width:365px){
   #health{font-size:9px;white-space:nowrap;letter-spacing:0}
-  #game:is([data-view=road],[data-view=campus],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key[data-do=north]{font-size:10px;white-space:nowrap}
+  #game:is([data-view=road],[data-view=walk],[data-view=study],[data-view=corridor]):not([data-combat]) #dock:has(> :nth-child(5)) .key[data-do=north]{font-size:10px;white-space:nowrap}
   #menu{height:34px;width:31px}
   #mission{padding:7px}
   .pupil b{padding:0 2px}
@@ -544,3 +536,70 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
 #game:not([data-graphics="3d"]) #plateauSource{display:none}
 #plateauSource{margin-left:9px}
 #game[data-graphics="3d"] #frame::after{content:"";pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 46%,#1e110b21 79%,#120e0d59)}
+
+/* The survey floats over the actual scene. Only the tabs and footer are controls. */
+#game:has(#sheet.atlas[open]) :is(header,footer,#toast,#cursor,#lens){visibility:hidden}
+dialog.atlas[open]{
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;
+  height:min(850px,calc(100dvh - var(--top) - var(--bottom)));max-height:none;
+  width:min(790px,calc(100vw - var(--x)*2));border:0;box-shadow:none;color:var(--cream);
+  background:radial-gradient(ellipse closest-side,#0a1419b5,#0e171ac7 67%,#0e15187a 94%,transparent 144%);
+}
+dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
+.atlas .sheetHead{padding:4px 8px 9px;background:none;box-shadow:none;border-bottom:1px solid #b4966488}
+.atlas .sheetHead>div{display:flex;align-items:center;gap:14px}
+.atlas .sheetHead h2:before{content:'◆';font:normal 12px var(--serif);margin-right:14px;vertical-align:middle;color:#c59960}
+.atlas .sheetHead h2{letter-spacing:.18em;color:#ffe5ac;font-size:23px}
+.atlas .sheetHead .close{flex:none;color:var(--cream);background:#191919bf}
+.atlas .sheetText{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;padding:6px 0;gap:4px}
+.atlas nav,.atlas .choices{display:flex;justify-content:center;gap:6px;flex-wrap:nowrap}
+.atlas nav button,.atlas .choices>button{
+  font:700 14px var(--sans);color:#eeddbb;padding:5px 13px;min-width:54px;min-height:34px;
+  background:linear-gradient(180deg,#253039a6,#080d12df);border:1px solid #a88d5f85;box-shadow:inset 0 0 0 2px #080e1259;margin:0;
+}
+.atlas nav button[aria-pressed=true],.atlas .choices>button.primary{
+  color:#ffe8b1;border-color:#dcbb7a;background:var(--grain),var(--lacquer);box-shadow:inset 0 0 0 2px #381911;
+}
+.atlas .levels button{border-color:transparent;min-width:42px;min-height:32px;font-size:13px;padding-inline:8px}
+.atlas .choices{padding:8px 0;border-top:1px solid #b4966488}
+.atlas .choices>button{flex:1;max-width:180px;min-height:39px}
+.atlas .legend{display:flex;justify-content:center;align-items:baseline;gap:16px;font-size:14px;font-weight:700;line-height:1.3;text-shadow:0 1px 4px #000}
+.atlas .legend span{color:#89ffea;white-space:nowrap}
+.atlas .legend strong{color:#ffb195}
+.atlas .plan{min-height:0}
+.atlas svg{display:block;width:100%;height:100%;fill:none;stroke:#dfbc77;stroke-width:1.6;stroke-linejoin:round;pointer-events:none;filter:drop-shadow(0 2px 2px #020508)}
+.atlas text{font-family:var(--sans);text-anchor:middle;dominant-baseline:central;font-weight:700;fill:#fff3d5;paint-order:stroke;stroke:#10171a;stroke-width:4px}
+.atlas .sub{fill:#a0dfd3}.atlas .gold{fill:#ffcf83}.atlas .red{fill:#ffad86}
+.atlas .boundary{stroke:#d6b67f;stroke-width:2;fill:#11191973}
+.atlas .masonry,.atlas .room{fill:#483c2ead;fill-rule:evenodd;stroke:#edc688}
+.atlas .inset,.atlas .lines{stroke:#baa67d;stroke-width:1.1}
+.atlas .pitch,.atlas .facility{stroke:#a0c1b0;fill:#1c3a3e95}
+.atlas .trail,.atlas .steps{stroke:#d8bd86b8;stroke-width:1.3;stroke-dasharray:3 5}
+.atlas .gate{stroke:#122021;stroke-width:4}
+.atlas .door,.atlas .jamb{stroke:#ede2b2;fill:#cfb382}
+.atlas .lane,.atlas .stair{fill:#72542b9c}
+.atlas .court{fill:#122b2d69;stroke:#88c2b082;stroke-dasharray:4 6}
+.atlas .marked{fill:#823425ca;stroke:#ffa282;stroke-width:2.3}
+.atlas .wall{stroke:#f5cf88;stroke-width:25;stroke-linecap:square}
+.atlas .hallway{stroke:#273339;stroke-width:22;stroke-linecap:square}
+.atlas .here{fill:#0b3a3a;stroke:#9affef;stroke-width:1.6;filter:drop-shadow(0 0 4px #21cfaf)}
+.atlas .here path{fill:#77ffe7;stroke:none}
+.atlas .objective{fill:#e64524;stroke:#ffd399;stroke-width:2;filter:drop-shadow(0 1px 1px #1e100d)}
+@media(max-width:570px){
+  dialog.atlas[open]{width:calc(100vw - 12px);height:min(100dvh - var(--top) - var(--bottom), 100vw + 240px)}
+  .atlas .sheetText{padding-inline:0}
+  .atlas .legend{gap:10px;font-size:12px}
+  .atlas nav button,.atlas .choices>button{padding:6px 9px;font-size:13px;min-height:37px}
+}
+@media(orientation:landscape) and (max-height:570px){
+  dialog.atlas[open]{grid-template-columns:minmax(0,1fr) 142px;grid-template-rows:auto minmax(0,1fr);
+    height:calc(100dvh - 14px);width:min(900px,100vw - 20px)}
+  .atlas .sheetHead{grid-column:2;grid-row:1;padding:2px 0 5px}
+  .atlas .sheetHead small{display:none}
+  .atlas .sheetHead h2{font-size:19px}
+  .atlas .sheetText{grid-column:1;grid-row:1/3;grid-template-columns:72px 48px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .atlas nav,.atlas .choices{flex-direction:column;gap:4px;align-items:stretch}
+  .atlas nav button,.atlas .choices>button{min-height:34px;padding:4px;font-size:13px;flex:none}
+  .atlas .legend{grid-column:1/4;font-size:12px}
+  .atlas .choices{border:0;grid-row:2;grid-column:2}
+}

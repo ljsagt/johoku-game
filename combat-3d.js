@@ -86,9 +86,21 @@
       const {radius,type,dir,start,end,length}=a;
       const progress=Math.min(1,(time-start)/(end-start));
       const edge=progress>.8?'#ffebae':red;
-      if(radius){
+      if(a.path){
+        const tint=type==='rifle'?'#8effff':type==='arrow'?gold:'#ffaf56';
+        shape(a.path,edge,'#e22c1c45',2.4);
+        shape(a.path.map(p=>({x:a.x+progress*(p.x-a.x),y:a.y+progress*(p.y-a.y)})),tint,'#da342137',1.8);
+      }else if(radius){
         shape(arc(a,radius),edge,'#cb22192f',2.6);
         shape(arc(a,radius*progress),red,'#d6312125');
+        if(type==='three'){
+          const q=project({x:a.from.x+(a.x-a.from.x)*progress,y:a.from.y+(a.y-a.from.y)*progress},
+            1.48*(1-progress)+2.36*Math.sin(progress*Math.PI));
+          const r=Math.max(5,.135*scale);
+          dot(q,r+1.2,'#492317');dot(q,r,'#ed822e');
+          g.strokeStyle='#603323';g.lineWidth=1.4;
+          g.beginPath();g.arc(q.x-r,q.y,r*1.14,-.8,.8);g.stroke();
+        }
       }else if(type==='dash'){
         const b=(r,u)=>offset(a,dir,r,u);
         shape([b(0,-44),b(length,-44),b(length,44),b(0,44)],'#b32014','#ee331c25',4.4);
@@ -123,7 +135,7 @@
       const kind=s.encounter?.street&&!hero&&!s.encounter.adult?'rival':appearance.kind;
       person(hero?'hero':'opponent'+a.slot,m,{...appearance,kind},Math.atan2(n.y-m.y,n.x-m.x));
       if(hero||a===inspector||!a.resolve)continue;
-      const top=project(a,chief?2.11:1.97),color=a.weak>time?gold:red;
+      const top=project(a,kind==='cartographer'?2.45:chief?2.11:1.97),color=a.weak>time?gold:red;
       if(!visible(q,70)){pointer(q,red,{x:a.x,y:a.y-23});continue;}
       ring(q,a===focus?'#fff0b8':color,chief?.54:.42);
       bar(top,a.resolve/a.max,chief?102:46,a.weak>time?'#d9a84b':'#e53d26');
@@ -151,6 +163,18 @@
     for(const fx of frame.effects){
       const t=fx.age/fx.life,color=fx.color||mint;
       g.save();g.globalAlpha=1-t*t;
+      if(fx.path){
+        const saber=fx.type==='saber',rifle=fx.type==='rifle';
+        const stroke=saber?fx.path.slice(1):[rifle?fx.muzzle:fx,fx.target];
+        const z=saber?1.05:1.335;
+        if(saber)shape(fx.path,null,'#ff8c314d',1,z);
+        g.globalCompositeOperation='lighter';
+        const size=(rifle?1:.65)*(1-t*.7);
+        shape(stroke,color+'47',null,20*size,z);
+        shape(stroke,color,null,7*size,z);
+        shape(stroke,'#fffbe6',null,2.4*size,z);
+        dot(project(stroke[stroke.length-1],z),6*(1-t),color);
+      }
       if(fx.type==='ring')shape(arc(fx,fx.range*Math.sqrt(t)),gold,'#e8b6541c',3);
       if(fx.type==='sweep')shape(arc({...fx,y:fx.y+32},fx.range||94,fx.dir-1.4,fx.dir-1.4+2.8*Math.sqrt(t)),gold,null,4,.83);
       if(fx.type==='trail'||fx.type==='skill'){

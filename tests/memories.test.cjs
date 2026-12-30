@@ -6,8 +6,9 @@ const {runInNewContext} = require('node:vm');
 
 function projection() {
   const art={};
-  for(const id of ['lessonArt','pitchArt','streetsArt','staffArt'])
-    art[id]={id,complete:true,naturalWidth:id==='staffArt'?570:1586};
+  for(const id of ['lessonArt','pitchArt','streetsArt','staffArt','englishArt','artClassArt'])
+    art[id]={id,complete:true,naturalHeight:1024,naturalWidth:id==='staffArt'?570:1586};
+  art.omuraArt={id:'omuraArt',complete:true,naturalWidth:1024,naturalHeight:1536};
   const gradient=()=>({addColorStop(){}});
   let frame, points, depth;
   const ctx=new Proxy({
@@ -29,9 +30,9 @@ function projection() {
     JohokuLandmarks:{draw(g,key){frame.shops.push(key);}}
   };
   runInNewContext(readFileSync(join(__dirname,'../memories.js'),'utf8'),host);
-  return {art,show(kind,t,p={year:1}){
+  return {art,show(kind,t,p={year:1},action){
     frame={words:[],images:[],posts:[],people:[],shops:[]}; depth=0;
-    host.JohokuMemories.draw(ctx,kind,t,p);
+    host.JohokuMemories.draw(ctx,kind,t,p,action);
     assert.equal(depth,0,'do not shift the dialogue or next scene');
     return frame;
   }};
@@ -45,7 +46,7 @@ test('the first-year experiment uses the white jacket portrait and a single brie
   const teacher=impact.images.find(([id])=>id==='staffArt');
   assert.ok(teacher && teacher[2]>=0 && teacher[2]+teacher[4]<=570,'only the top portrait');
   assert.ok(impact.people.some(a=>a.kind==='student' && a.year===1));
-  assert.ok(impact.words.some(label=>label.includes('金の家くん')));
+  assert.ok(impact.words.some(label=>label.includes('金家くん')));
   assert.ok(impact.words.includes('ポワッ'));
   for(const shot of [before,show('chemistry',2.8),show('chemistry',12)])
     assert.ok(!shot.words.includes('ポワッ'),'do not replay the incident while the reader waits');
@@ -69,7 +70,7 @@ test('both rugby uprights tip on the dirt once, then the coach stops beside the 
 });
 
 test('the older boy closes the gap at the two stores while the hero keeps his school bag and outfit',()=>{
-  const {show}=projection();
+  const {show,art}=projection();
   const p={year:2,outfit:'knit',bald:true};
   const first=show('omura',.25,p),close=show('omura',1.9,p);
   assert.ok(close.images.some(([id])=>id==='streetsArt'));
@@ -77,10 +78,35 @@ test('the older boy closes the gap at the two stores while the hero keeps his sc
   assert.ok(close.words.includes('コロッケ'),'the answer is on the shop window behind the senior');
   function distance(frame) {
     const me=frame.people.find(a=>a.kind==='hero');
-    const senior=frame.people.find(a=>a.height>=200 && a.year>p.year);
+    const senior=frame.images.find(([id])=>id==='omuraArt');
+    assert.ok(senior,'the full figure with his school bag must appear by the shop');
+    const [,x,y,w,h]=senior;
+    assert.ok(y>0&&y+h<600&&h>w&&h>=330,'show his face and bag together');
+    assert.ok(!frame.people.some(a=>a.kind==='student'&&a.height>=200),'no second senior or backpack');
     assert.ok(me.hasBag && me.bald && me.outfit==='knit' && me.year===2);
-    return Math.abs(me.x-senior.x);
+    return Math.abs(me.x-x-w/2);
   }
   assert.ok(distance(first)-distance(close)>75);
   assert.equal(distance(show('omura',12,p)),distance(close));
+  art.omuraArt.complete=false;
+  assert.ok(show('omura',1.9,p).people.some(a=>a.kind==='student'&&a.height>=200&&!a.hasBag),
+    'even an image loading failure must not leave the hero confronting thin air');
+});
+
+test('each approach to Omura has its own pose and the senior counters all three',()=>{
+  const {show}=projection();
+  for(const [move,pose] of [['punch','attack'],['block','guard'],['dodge','idle']]){
+    const hero=t=>show('omura',t,{year:1},move).people.find(a=>a.kind==='hero');
+    assert.equal(hero(.25).pose,pose);
+    assert.ok(hero(.64).recoil>0,'a counter should visibly stagger the player even after a dodge');
+  }
+});
+
+test('the two extra classes use distinct paintings, even when replaying the story',()=>{
+  const {show,art}=projection();
+  for(const [key,img] of [['english','englishArt'],['art','artClassArt']]){
+    for(const t of [0,2,10])assert.ok(show(key,t).images.some(([id])=>id===img),key);
+    art[img].complete=false;
+    assert.ok(show(key,0).words.includes(key==='english'?'イギリス最高':'フランシスコ・ザビエル'), 'fallback must still tell the joke');
+  }
 });

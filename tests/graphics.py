@@ -15,6 +15,43 @@ with sync_playwright() as pw:
         observe(page)
         page.goto(game)
 
+        # Read back the real shader output. A red wall in front of the
+        # pupil should reveal the green background only at the silhouette.
+        probe=page.evaluate("""()=>{
+          const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:false});
+          const display=JohokuWorld3D.display(canvas,gl);
+          const sample=(subject,profile,tall=false,wing=false)=>{
+            const lift=subject.lift||0;
+            const camera=display.start(560,420,{x:0,y:0,lift},0,tall?16:8,0,true,false,1,subject);
+            display.layer('occlusion'+profile+tall+lift+wing,w=>{
+              w.box(0,-1.4,lift-4,16,.06,10,'#00ff00');
+              const wall=()=>tall?w.box(4,14,lift+12,24,12,.12,'#ff0000'):w.box(0,1.1,lift,16,.1,6,'#ff0000');
+              if(profile)w.cutaway(profile,()=>{
+                wall();
+                if(wing)w.poly([[-9,8],[16,8],[16,25],[-9,25]],19.85,'#ff0000');
+              });else wall();
+            });
+            display.render();
+            const q=camera.project(subject.x,subject.y,lift+1),pixel=new Uint8Array(4);
+            return (tall?[0,-4,4]:[0,-1,1]).map(dx=>{
+              gl.readPixels(Math.round(q.x+camera.scale*dx),419-Math.round(q.y),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+              return pixel[1]>pixel[0]?'green':pixel[0]>pixel[1]?'red':'none';
+            });
+          };
+          const result=['','prop','building'].flatMap(profile=>[0,1.8].map(x=>sample({x,y:0},profile)));
+          // Passing the office at ground level must not open a hole in its
+          // roof four metres to the side, even with the camera moving.
+          for(const x of [-1.8,0,1.8])result.push(sample({x,y:0},'building',true));
+          result.push(sample({x:0,y:0},'building',true,true));
+          result.push(sample({x:0,y:0,lift:3.4},'building',true));
+          display.dispose();
+          return result;
+        }""")
+        # The overhead floors must also clear the width of the stairs.
+        assert probe.pop()==["green"]*3, "roof over stair landing"
+        assert probe.pop()==["green"]*3, "the projecting school wing must also clear the approach from the pitch"
+        assert all(p==["green","red","red"] for p in probe),(engine,probe)
+
         def press(name):
             page.get_by_role("button", name=name, exact=True).click()
 
@@ -62,6 +99,31 @@ with sync_playwright() as pw:
         recover("study")
         page.keyboard.press("q")
         page.locator('#game[data-view=corridor]:not([data-combat])').wait_for()
+
+        # Follow the same upstairs window in the office while walking past
+        # the Pajero. The window used to turn into the grey floor below.
+        start("walk", year=2, outside={"x": 276, "y": 496})
+        page.evaluate("""()=>{
+          const gl=world.getContext('webgl2'),pixel=new Uint8Array(4);
+          const [,a,b]=JohokuCampus.site.office;
+          const pane={x:a[0]+.225*(b[0]-a[0]),y:a[1]+.225*(b[1]-a[1])};
+          window.panes=[];
+          frame3D.onFrame=({scene,state,width,height})=>{
+            const {y,moving}=state.trip.actor;
+            if(!moving||y<482)return;
+            const q=scene.project(pane,5.1);
+            gl.readPixels(Math.round(q.x*world.width/width),world.height-1-Math.round(q.y*world.height/height),
+                          1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+            panes.push([y,pixel[2]-pixel[0]]);
+          };
+        }""")
+        page.keyboard.down("ArrowUp")
+        try:
+            page.wait_for_function("()=>frame3D.state.trip.actor.y<481")
+        finally:
+            page.keyboard.up("ArrowUp")
+        panes=page.evaluate("panes")
+        assert panes and all(blue>9 for y,blue in panes),(engine, "office glass disappeared", panes)
 
         start("walk", year=3, stage=3, outside={"x": 310, "y": 211})
         page.keyboard.down("ArrowUp")

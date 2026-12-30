@@ -66,6 +66,7 @@ test('the doorway joins both walkers, then the seniors stop at the first bend or
     assert.equal(f.player,inside.actor);
     const hp=p.hp;
     for(let i=0;i<600&&!chase.escaped();i++){
+      hall.movePupils(1/60,true);
       f.step(1/60,{...chase.direction(door.dy||0,-door.dx||0),run:true});
       assert.ok(hall.walkable(hall.actor.x,hall.actor.y));
     }
@@ -125,6 +126,50 @@ test('a dash toward the edge of the door must stop at the last desk before switc
   assert.equal(chase.outside,false);
   assert.equal(a.y,485);
   assert.ok(inside.walkable(a.x,a.y));
+});
+
+test('the same pursuing seniors turn around at the corner and walk back to their own door',()=>{
+  for(const label of ['中2D組','中3A組','高2D組']){
+    const hall=H.create(label),inside=H.study(label),door=hall.near;
+    const chase=E.pursuit(inside,hall,door),p=JohokuSchool.fresh();
+    const fight=JohokuCombat.create({kind:'classroom',year:1,profile:p,label,seniorYear:door.year,space:chase});
+    for(let i=0;i<800&&!chase.escaped();i++){
+      const input=chase.outside?{...chase.direction(-door.dy,door.dx),run:true}:{target:H.seating.door};
+      hall.movePupils(1/60,true);
+      fight.step(1/60,input);
+      if(chase.outside)for(const a of hall.pupils()){
+        assert.ok(Math.hypot(a.x-hall.actor.x,a.y-hall.actor.y)>=.68*H.scale-1e-7,
+          'a classmate still has a body during a chase');
+      }
+    }
+    assert.ok(chase.escaped(),label);
+    const frame=fight.frame,profile=JSON.stringify(p);
+    const seniors=frame.people.filter(({actor:a})=>a.resolve&&chase.inHall(a));
+    const back=()=>hall.pupils().filter(a=>a.returning);
+    chase.returnToClass(frame);
+    assert.equal(back().length,seniors.length);
+    for(const {actor,appearance} of seniors){
+      const q=back().find(a=>a.variant===appearance.variant);
+      assert.deepEqual([q.x,q.y,q.year],[chase.toHall(actor).x,chase.toHall(actor).y,door.year]);
+    }
+    const nearest=back().find(a=>Math.hypot(a.x-hall.actor.x,a.y-hall.actor.y)<4*H.scale);
+    assert.ok(nearest,'turnaround must remain visible even to a sprinting player');
+    const {x,y,dir}=nearest;
+    for(let i=0;i<12;i++)hall.step(1/60,{});
+    assert.ok(back().includes(nearest));
+    assert.ok(Math.abs(nearest.dir-dir)>.12,'pause and turn towards the classroom before walking');
+    assert.deepEqual([nearest.x,nearest.y],[x,y]);
+    for(let i=0;i<1500&&back().length;i++){
+      const before=back();
+      hall.step(1/60,{});
+      for(const a of before){
+        assert.ok(hall.walkable(a.x,a.y));
+        if(!back().includes(a))assert.ok(Math.hypot(a.x-door.x,a.y-door.y)<=25,'disappear only at own threshold');
+      }
+    }
+    assert.equal(back().length,0,label);
+    assert.equal(JSON.stringify(p),profile,'retreat has no combat or save consequences');
+  }
 });
 
 test('returning chalk continues down the street past the old classroom bounds',()=>{
