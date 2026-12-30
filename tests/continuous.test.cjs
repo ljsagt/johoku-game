@@ -1,7 +1,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-for(const file of ['school','campus','walk','walk-art','hallway','combat','landmarks'])require('../'+file+'.js');
-const S=JohokuSchool,H=JohokuHall,W=JohokuWalk,C=JohokuCombat,P=JohokuWalkArt.pitch;
+for(const file of ['route','school','campus','walk','walk-art','hallway','combat','landmarks','locations-3d','combat-3d','errands'])require('../'+file+'.js');
+const S=JohokuSchool,H=JohokuHall,W=JohokuWalk,C=JohokuCombat,P=JohokuWalkArt.pitch,A=JohokuWalkArt.artwork;
 
 test('the outdoor encounter preserves position, facing and gait on the campus even at a phone aspect ratio',()=>{
   const trip=W.create(W.spots.find(s=>s.id==='field'));
@@ -10,8 +10,8 @@ test('the outdoor encounter preserves position, facing and gait on the campus ev
       Object.assign(trip.actor,{x,y,phase:.55,moving:true,dir:-2.3});
       const a={...trip.actor};
       const local=P.locate(a), camera=P.camera(a,w,h);
-      assert.ok(Math.abs((local.x-camera.x)*camera.zoom-w*.5)<.001);
-      assert.ok(Math.abs((local.y-camera.y)*camera.zoom-h*.6)<.001);
+      assert.ok(Math.abs(camera.project(local).x-w*.5)<.001);
+      assert.ok(Math.abs(camera.project(local).y-h*.6)<.001);
       P.sync(trip.actor,local);
       for(const key of ['x','y','phase','dir'])assert.ok(Math.abs(trip.actor[key]-a[key])<.001,key);
       assert.equal(trip.actor.moving,true);
@@ -22,7 +22,7 @@ test('the outdoor encounter preserves position, facing and gait on the campus ev
 });
 
 test('an armband student tapped from outside the field stays at that spot until the player approaches',()=>{
-  const t=W.create({x:310,y:211}),w=1024,h=730;
+  const t=W.create({x:305,y:166}),w=1024,h=730;
   assert.ok(!P.near(t.actor));
   for(const kind of ['soccer','relay','turf']){
     const team=C.fieldRivals(kind);
@@ -44,7 +44,8 @@ test('an armband student tapped from outside the field stays at that spot until 
       assert.ok(P.near(a));
     }
     const front=team[1];
-    const point=JohokuWalkArt.point(t,w,h,(front.x-cam.x)*cam.zoom,(front.y-cam.y-35)*cam.zoom,team);
+    const q=cam.project(front,.8);
+    const point=JohokuWalkArt.point(t,w,h,q.x,q.y,team);
     assert.equal(point.rival,front);
     assert.ok(t.go(point));
     assert.equal(t.goal.rival,front);
@@ -57,7 +58,7 @@ test('the pupil can walk out instead of hitting an invisible pitch wall, without
   const space={actor:P.locate(trip.actor),outdoor:true};
   const battle=C.create({profile:{...S.fresh(),hp:400},kind:'turf',year:6,space});
   assert.equal(battle.player,space.actor);
-  battle.step(1.6,{y:1,run:true});
+  for(let i=0;i<240;i++)battle.step(1/60,{y:1,run:true});
   assert.ok(battle.player.y>544);
   assert.equal(W.onField(P.plan(battle.player)),false);
   const g=canvas();
@@ -78,7 +79,7 @@ function canvas(){
 // Share the context, like the renderer's persistent campus canvas.
 const pitchCanvas=canvas();
 function observePitch({profile=S.fresh(),rivals=[],lettering=[],cars=[]}={}){
-  const g=pitchCanvas,origin=P.locate({x:0,y:0});
+  const g=pitchCanvas,origin=A.locate({x:0,y:0});
   g.canvas={ownerDocument:{getElementById(){},createElement(){return {getContext:()=>g};}}};
   g.fillText=text=>lettering.push(text);
   g.createImageData=(w,h)=>({data:new Uint8ClampedArray(w*h*4)});
@@ -96,13 +97,13 @@ function observePitch({profile=S.fresh(),rivals=[],lettering=[],cars=[]}={}){
       people.set(id,{x:x+origin.x,y:y+origin.y,dir,phase,moving,year,coach,sport});
     }};
     if(album)JohokuWalkArt.overview.draw(g,trip,time,1,profile.charred,profile);
-    else JohokuWalkArt.draw(g,4900,5900,trip,profile,time,'field',0,action,rivals);
+    else JohokuWalkArt.draw(g,11200,13000,trip,profile,time,'field',0,action,rivals);
     return people;
   };
 }
 
 const tracks=[0,1,2,3,4,5,6,7,8,19,20,21,25,26,27,28,29];
-const match={player:{},draw(){}};
+const match={player:{},frame:{people:[],time:0,shots:[],effects:[],loot:[]}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const atField=()=>W.create({x:291,y:154});
 
@@ -163,8 +164,8 @@ test('the stairs lead straight to handball with soccer on the left and rugby on 
     ]){
       const [left,back,right,front]=rect;
       const onCourt=tracks.filter(index=>{
-        const p={};
-        return P.sync(p,players.get(index))&&p.x>left&&p.x<right&&p.y>back&&p.y<front;
+        const p=A.plan(players.get(index));
+        return W.walkable(p.x,p.y)&&p.x>left&&p.x<right&&p.y>back&&p.y<front;
       });
       assert.ok(onCourt.length>=3,id+' club should train inside the lines');
     }
@@ -178,12 +179,12 @@ test('the stair treads lift the walker and every painted step remains a valid to
     const x=266,y=220+19*i/8;
     Object.assign(trip.actor,{x,y});
     const spot=frame(trip,i).get('hero0');
-    const lift=Math.round(P.locate(trip.actor).y-spot.y);
+    const lift=Math.round(A.locate(trip.actor).y-spot.y);
     levels.add(lift);
     assert.equal(lift,Math.round(i*23/8));
     for(const [w,h] of [[390,844],[1280,800]]){
       const cam=P.camera(trip.actor,w,h);
-      const picked=JohokuWalkArt.point(trip,w,h,(spot.x-cam.x)*cam.zoom,(spot.y-cam.y)*cam.zoom);
+      const picked=JohokuWalkArt.point(trip,w,h,w*.5,h*.6-lift*cam.zoom);
       assert.ok(distance(picked,{x,y})<.5,'screen-to-ground inverse on step '+i);
     }
   }
@@ -284,7 +285,8 @@ test('track pupils run to the nearest sideline and watch, leaving the entire fig
       for(const i of tracks){
         const a=last.get(i),b=now.get(i);
         assert.ok(b,'the spectator cannot simply disappear');
-        assert.ok(P.sync({},b),'exit route avoids physical obstructions for pupil '+i);
+        const at=A.plan(b);
+        assert.ok(W.walkable(at.x,at.y),'exit route avoids physical obstructions for pupil '+i);
         assert.ok(distance(a,b)<50,'moves continuously at 20fps');
         if(distance(a,b)>1&&b.moving){
           assert.ok(Math.cos(b.dir)*(b.x-a.x)+Math.sin(b.dir)*(b.y-a.y)>0,'runs facing the correct way');
@@ -298,8 +300,8 @@ test('track pupils run to the nearest sideline and watch, leaving the entire fig
       const p=last.get(i);
       assert.ok(p.x < -65 || p.x > 1025 || p.y > 710,'no spectator body in the playable area: '+i);
       if(i<9||i>=27)assert.equal(p.x<0,before.get(i).x<480,'take the near side');
-      const onCampus={};
-      assert.ok(P.sync(onCampus,p),'a spectator stands on walkable ground');
+      const onCampus=A.plan(p);
+      assert.ok(W.walkable(onCampus.x,onCampus.y),'a spectator stands on walkable ground');
       if(i<9||i>=27){
         const {ground}=JohokuCampus.site;
         const inset=Math.min(onCampus.x-ground.x,ground.x+ground.w-onCampus.x);
@@ -328,7 +330,7 @@ test('withdrawal, a quick rematch, the album, and a second save never jump or sh
   const side=frame(trip,7,match);
   assert.deepEqual(frame(trip,7,null,true),frame(other,7,null,true),'album keeps normal practice');
   const fresh=frame(other,7);
-  assert.deepEqual(frame(other,7,{draw(){}}),fresh,'high-school ticket trial is not a fight');
+  assert.deepEqual(frame(other,7,{frame:{runners:[]},targets:[]}),fresh,'high-school ticket trial is not a fight');
   assert.notDeepEqual(side.get(0),fresh.get(0),'no state leaks to another pupil');
   const release=frame(trip,7);
   for(const i of tracks)assert.deepEqual(release.get(i),side.get(i));
@@ -346,12 +348,12 @@ test('a fight can reach either outside track without walking through a stationar
     const trip=atField();
     frame(trip,0,match);
     const watching=frame(trip,2,match),home=watching.get(i);
-    Object.assign(trip.actor,P.plan(home));
+    Object.assign(trip.actor,A.plan(home));
     let prev=home;
     for(let n=1;n<=60;n++){
       const now=frame(trip,2+n/20,match).get(i);
       assert.ok(distance(now,prev)<18,'no jump in either direction');
-      const foot=P.plan(now);
+      const foot=A.plan(now);
       assert.ok(W.onField(foot)&&W.walkable(foot.x,foot.y));
       if(n===20){
         assert.ok(distance(now,home)>40,'step away from the runner at the sideline');
@@ -368,10 +370,11 @@ test('the lightweight view clears the sideline even at running speed',()=>{
   for(const i of [0,5]){
     const trip=atField();
     frame(trip,0,match);
-    const home=P.plan(frame(trip,2,match).get(i));
-    for(let n=-15;n<=15;n++){
-      Object.assign(trip.actor,{x:home.x,y:home.y+n*110/60,dir:Math.PI/2,moving:true});
-      const time=3+n/60,person=frame(trip,time,match).get(i),foot=P.plan(person);
+    const home=A.plan(frame(trip,2,match).get(i));
+    // Begin just beyond the 22-unit sidestep radius at the shared court speed.
+    for(let n=-50;n<=50;n++){
+      Object.assign(trip.actor,{x:home.x,y:home.y+n*30/60,dir:Math.PI/2,moving:true});
+      const time=3+n/60,person=frame(trip,time,match).get(i),foot=A.plan(person);
       assert.ok(W.onField(foot)&&W.walkable(foot.x,foot.y));
       assert.ok(distance(foot,trip.actor)>5,'leave room for the runner before he reaches the crowd');
       assert.deepEqual(frame(trip,time,match).get(i),person,'rendering a paused frame preserves the stride');
@@ -379,10 +382,10 @@ test('the lightweight view clears the sideline even at running speed',()=>{
   }
   const trip=atField();
   frame(trip,0,match);
-  const home=P.plan(frame(trip,4,match).get(30));
+  const home=A.plan(frame(trip,4,match).get(30));
   Object.assign(trip.actor,{x:home.x,y:home.y+4});
   for(let n=1;n<=180;n++){
-    const foot=P.plan(frame(trip,4+n/10,match).get(30));
+    const foot=A.plan(frame(trip,4+n/10,match).get(30));
     if(n>5)assert.ok(distance(foot,trip.actor)>5,'the student pacing the back line stays clear on his next pass');
   }
 });
@@ -554,5 +557,31 @@ test('club practice starts on the floor that the student entered and keeps both 
     assert.equal(peer.appearance.year,room.partner.year,'the same senior waits and fights');
     assert.equal(peer.appearance.variant,room.partner.variant);
     assert.ok(fight.objective.includes(team.name));
+  }
+});
+
+test('a tap on an armband and on each painted ticket label goes to the rendered actor or gate',()=>{
+  const trip=atField(),profile={...S.fresh(),year:4};
+  const people=[],labels=[],g=pitchCanvas,w=1080,h=680;
+  const prepare=observePitch({profile,lettering:labels});
+  prepare(trip,0);
+  globalThis.JohokuPeople={draw(ctx,x,y,a){people.push({...a,x,y});}};
+  const fight=C.create({kind:'relay',profile,year:4,space:{outdoor:true,actor:P.locate(trip.actor)}});
+  const cam=P.camera(trip.actor,w,h);
+  JohokuWalkArt.draw(g,w,h,trip,profile,1,'field',0,fight);
+  for(const {actor} of fight.frame.people){
+    const q=cam.project(actor);
+    const painted=people.find(p=>p.kind===actor.kind&&p.variant===actor.variant);
+    assert.ok(painted&&distance(q,painted)<.01,'fighters stand where the projected feet are');
+    if(actor.kind!=='enemy')continue;
+    const hit=P.point(trip.actor,w,h,q.x,q.y-45,fight);
+    assert.ok(fight.isEnemy(hit.x,hit.y),'torso taps must still hit after projection');
+  }
+  const challenge=JohokuErrands.create({year:4,name:'真'});
+  JohokuWalkArt.draw(g,w,h,trip,profile,1,'field',0,challenge);
+  for(const gate of challenge.targets){
+    const q=cam.project(gate);
+    assert.ok(labels.includes(gate.label),'the cardboard gate has a caption');
+    assert.ok(distance(gate,P.point(trip.actor,w,h,q.x,q.y-66,challenge))<.01,'tapping the caption walks to the gate');
   }
 });

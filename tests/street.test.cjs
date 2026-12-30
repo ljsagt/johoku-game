@@ -209,13 +209,13 @@ test('during a street fight passers-by keep clear without disappearing or becomi
 function roadFrame(loaded=false){
   const {runInNewContext}=require('node:vm');
   const {readFileSync}=require('node:fs');
-  const actors=[],text=[],fills=new Set(),cars=[];
+  const actors=[],text=[],fills=new Set(),cars=[],radial=[];
   const gradient=()=>({addColorStop(){}});
   function createElement(){
-    const canvas={ownerDocument:{getElementById(id){if(loaded&&id==='streetsArt')return {naturalWidth:1536};}}},alpha=[];
+    const canvas={ownerDocument:{createElement,getElementById(id){if(loaded&&id==='streetsArt')return {naturalWidth:1536};}}},alpha=[];
     const ctx=new Proxy({
       globalAlpha:1,save(){alpha.push(this.globalAlpha);},restore(){this.globalAlpha=alpha.pop();},
-      canvas,createLinearGradient:gradient,createRadialGradient:gradient,
+      canvas,createLinearGradient:gradient,createRadialGradient(...args){radial.push(args);return gradient();},
       getTransform:()=>({a:1}),createPattern:()=>({setTransform(){}}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
       measureText:()=>({width:48}),fillText(msg){text.push(msg);},
       fillRect(){fills.add(this.fillStyle);}
@@ -230,8 +230,17 @@ function roadFrame(loaded=false){
   };
   runInNewContext(readFileSync(require.resolve('../town.js'),'utf8'),world);
   const ctx=createElement().getContext('2d');
-  return {actors,text,fills,cars,draw:(p,hero,mode='road')=>world.JohokuTown.draw(ctx,960,640,p,mode,hero)};
+  return {actors,text,fills,cars,radial,draw:(p,hero,mode='road')=>world.JohokuTown.draw(ctx,960,640,p,mode,hero)};
 }
+
+test('passing the same blocks twice reuses the painted shadows while retaining the full-screen light',()=>{
+  const {draw,radial}=roadFrame(true);
+  const pass=m=>draw(profile({m}),{time:0,dir:1.2,crowd:{people:[]}});
+  pass(156);pass(320);
+  radial.length=0;
+  pass(156);
+  assert.ok(radial.length<=1,'rebuilding '+radial.length+' gradients at the crossing blocks the next frame in WebKit');
+});
 
 for(const [mode,loaded] of [['road',false],['road',true],['north',true]]){
   test('classic station masks the name and its reading, keeping the exit legible: '+mode+(loaded?'':' before images load'),()=>{

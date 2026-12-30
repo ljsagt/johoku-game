@@ -19,6 +19,16 @@
       <h1 id="gameTitle">J北学園</h1>
       <div class="subtitle">仁義なき六年間</div>
     </div>
+    <div id="displayChoice" role="group" aria-label="ゲームの表示">
+      <button type="button" data-do="2d" aria-label="2D 軽量" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8 12 3 22 8 12 13Z M2 12 12 17 22 12 M2 16 12 21 22 16"/></svg>
+        2D<span>軽量</span>
+      </button>
+      <button type="button" data-do="3d" aria-label="3D 立体" aria-pressed="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 7 12 2 21.5 7V17L12 22 2.5 17Z M2.5 7 12 12 21.5 7 M12 12V22"/></svg>
+        3D<span>立体</span>
+      </button>
+    </div>
     <button type="button" class="titleTool" id="files" data-do="slots" aria-label="セーブ一覧" hidden>セーブ一覧</button>
     <button type="button" class="titleTool" id="account" data-do="account" hidden>登録・ログイン</button>
     <nav class="start" aria-label="ゲーム開始">

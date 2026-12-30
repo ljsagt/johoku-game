@@ -103,3 +103,36 @@ test('losing WebGL near the far goal must preserve the same player, position and
     assert.ok(gap(space.fromCampus(a),fight.player)<1e-5);
   }
 });
+
+test('both views meet the same armbands on the same patch of dirt, including ticket gates and retired opponents',()=>{
+  const classic=JohokuWalkArt.pitch;
+  for(const a of [{x:310,y:196},{x:296.5,y:151},{x:276,y:151},{x:296,y:164},{x:331,y:109}]){
+    assert.equal(classic.near(a),L.pitch.near(a),'no early engagement at '+JSON.stringify(a));
+    assert.deepEqual(classic.locate(a),L.pitch.locate(a),'travel and attack distances use the same metres');
+  }
+  for(const target of [...C.fieldRivals('relay'),{x:146,y:326},{x:531,y:410},{x:822,y:223}]){
+    const here=classic.plan(target);
+    assert.ok(gap(here,L.pitch.plan(target))<1e-6,'the same feet and ticket positions');
+    const trip=W.create(here);
+    const space=E.field(classic,trip.actor);
+    const actor={...target,retired:1};
+    const [fallen]=E.fallen({frame:{people:[{actor,appearance:{kind:'enemy'}}]}},space);
+    assert.ok(gap(fallen,L.pitch.plan(target))<1e-6);
+  }
+});
+
+test('the 2D field camera keeps one projection for walking, melee and the ticket challenge',()=>{
+  const classic=JohokuWalkArt.pitch;
+  for(const [w,h] of [[1070,645],[518,980],[1250,525]]){
+    const a={x:305,y:166},here=classic.locate(a),cam=classic.camera(a,w,h);
+    const center=cam.project(here);
+    assert.ok(gap(center,{x:w*.5,y:h*.6})<1e-5,'no jump when combat starts');
+    for(const [x,y] of [[1,0],[0,1],[-1,-1],[1,-1]]){
+      const d=classic.direction(x,y),at={x:here.x+143*d.x,y:here.y+143*d.y},pixel=cam.project(at);
+      assert.ok(Math.abs(Math.hypot(d.x,d.y)-1)<1e-6);
+      assert.ok(Math.abs((pixel.x-center.x)*y-(pixel.y-center.y)*x)<1e-6,'held directions continue on-screen');
+      assert.ok((pixel.x-center.x)*x+(pixel.y-center.y)*y>0);
+      assert.ok(gap(cam.point(pixel.x,pixel.y),at)<1e-5,'a ground touch goes to those exact feet');
+    }
+  }
+});

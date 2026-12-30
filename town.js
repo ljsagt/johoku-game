@@ -33,10 +33,7 @@
     return fill;
   }
   function pool(x,y,w,h,color) {
-    c.save();c.translate(x,y);c.scale(w,h);
-    const shade=c.createRadialGradient(0,0,0,0,0,1);
-    shade.addColorStop(0,color);shade.addColorStop(1,color.slice(0,7)+'00');
-    box(-1,-1,2,2,shade);c.restore();
+    JohokuLandmarks.drawGlow(c,x,y,w,h,color);
   }
   function raster(key,w,h,paint) {
     if(!cache.has(key)){
@@ -1070,10 +1067,34 @@
     const duty=group.find(a=>a.coach==='turf');
     if(duty)bubble(duty.x,duty.y,'肉');
   }
+  const shopFriends=[[-199,23],[-156,17],[-100,39],[-52,58],[82,69],[129,57],[207,41]];
+  const plazaScale=(w,h,mode)=>Math.min(1.38,w/(mode==='north'?550:676),h/445);
+  function plazaPoint(w,h,mode,x,y){
+    const z=plazaScale(w,h,mode),u=(x-w/2)/z,v=(y-h*.52)/z;
+    if(mode==='north'){
+      // Only the arcade frontage costs a coin. The street sign and the
+      // vending machine in front of the neighbouring houses are scenery.
+      const sign=u<-115&&v>-78&&v<-40;
+      if(!sign&&Math.abs(u)<151&&v>-201&&v<0)return {action:'play'};
+    }else{
+      const talking=Math.abs(u+82)<69&&Math.abs(v+64)<18;
+      if(talking||shopFriends.some(([a,b])=>Math.abs(u-a)<16&&v>b-56&&v<b+4))return {action:'chat'};
+      if(v<0&&v>(u<0?-185:-152)&&Math.abs(u)>9&&Math.abs(u)<240)return {action:u<0?'snack':'lawson'};
+    }
+    return {x:u/24,y:v/24};
+  }
+  function plazaExit(g,x,y){
+    g.save();g.translate(x,y);g.lineJoin='round';g.lineCap='round';
+    g.beginPath();
+    for(const t of [-6,2]){g.moveTo(-15,t-3);g.lineTo(0,t+3);g.lineTo(15,t-3);}
+    g.strokeStyle='#2e1c0edd';g.lineWidth=6;g.stroke();
+    g.strokeStyle='#ffda89';g.lineWidth=2.5;g.stroke();
+    g.restore();
+  }
   function plaza(w,h,p,mode,hero) {
     const north=mode==='north',group=[];
     c.save();c.translate(w/2,h*.52);
-    const z=Math.min(1.38,w/(north?550:676),h/445);
+    const z=plazaScale(w,h,mode);
     c.scale(z,z);
     const dx=w/z,dy=h/z;
     box(-dx,-dy,2*dx,2*dy,paving('slabs'));
@@ -1110,14 +1131,15 @@
     }else{
       sweets(-127,-8);landmark('lawson',126,-8);
       machine(263,-5);bicycle(178,16,'#3b8077');
-      const peers=[[-199,23],[-156,17],[-100,39],[-52,58],[82,69],[129,57],[207,41]];
-      for(const [i,[x,y]] of peers.entries()){
+      for(const [i,[x,y]] of shopFriends.entries()){
         person(group,x,y,{dir:i%2?2.94:.35,variant:i,kind:'student',
           snack:['#bb3b2b','#c48224','#2d654e'][i%3]});
       }
     }
     bush(-295,42,3,true,true);bush(314,31,5,false,true);
     pole(-251,39,true);
+    plazaExit(c,0,126);
+    if(hero.goal)marker(hero.goal.x*24,hero.goal.y*24);
     const x=hero.plazaX||0,y=hero.plazaY||78;
     for(let i=0;i<5;i++){
       const u=((time*24+197*i)%928)-464,v=112+i%2*15;
@@ -1203,5 +1225,5 @@
     c.restore();
   }
   function goal(x,y){return R.goal((x-lean*y+cameraX)/X,(y+cameraY)/Y);}
-  globalThis.JohokuTown={draw,goal};
+  globalThis.JohokuTown={draw,goal,plazaPoint,plazaExit};
 })();

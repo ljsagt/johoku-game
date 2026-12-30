@@ -1249,22 +1249,22 @@ test('the track starters and both waves enter on dirt, clear of the projected hi
   const scene={};
   for(const file of ['campus','walk','walk-art','buildings'])
     runInNewContext(readFileSync(join(__dirname,'../'+file+'.js'),'utf8'),scene);
-  const pitch=scene.JohokuWalkArt.pitch;
+  const {pitch,artwork}=scene.JohokuWalkArt;
   const {ground,buildings:{senior}}=scene.JohokuCampus.site;
-  const west=pitch.locate(senior), east=pitch.locate({x:senior.x+senior.w,y:senior.y});
+  const west=artwork.locate(senior), east=artwork.locate({x:senior.x+senior.w,y:senior.y});
   const height=scene.JohokuBuildings.heights.senior;
   function onDirt(foe) {
     const pt={};
     assert.ok(pitch.sync(pt,foe) && pt.x>ground.x && pt.x<ground.x+ground.w &&
       pt.y>ground.y && pt.y<ground.y+ground.h, 'the pupil must be inside the actual ground');
     // Walkability alone misses the roof. Check the lower right corner of the tap area.
-    const edge=foe.x+34-west.x;
+    const dot=artwork.locate(pt),edge=dot.x+34-west.x;
     const roof=west.y-height+edge*(east.y-west.y)/(east.x-west.x);
-    assert.ok(edge<0 || foe.y+16<roof,'the school roof obscures rival '+foe.variant);
+    assert.ok(edge<0 || dot.y+16<roof,'the school roof obscures rival '+foe.variant);
   }
   for(const [kind,year] of [['relay',4],['turf',6]]) {
     const match=()=>fight(kind,year,{hp:3000,maxHp:3000},false,'',undefined,false,
-      {outdoor:true,actor:pitch.locate({x:291,y:154,dir:0,phase:0})});
+      {outdoor:true,actor:pitch.locate({x:296.5,y:151,dir:0,phase:0})});
     const f=match(), starters=f.view().actors.filter(a=>a.kind==='enemy');
     assert.equal(starters.length,4);
     for(const a of starters) {

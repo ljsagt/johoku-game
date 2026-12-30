@@ -7,6 +7,8 @@ from playwright.sync_api import sync_playwright
 game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
 with sync_playwright() as playwright:
     engine = sys.argv[1] if len(sys.argv) > 1 else "webkit"
+    mode = sys.argv[2] if len(sys.argv) > 2 else "3d"
+    assert mode in ("2d", "3d")
     browser = playwright.chromium.launch(channel="chrome") if engine == "chrome" else getattr(playwright,engine).launch()
     page = browser.new_page(viewport={"width": 1280, "height": 800}, locale="ja-JP")
     page.set_default_timeout(30000)
@@ -28,7 +30,33 @@ with sync_playwright() as playwright:
         # normal school day or an incorrect coach should be visible to the test.
         page.evaluate("""() => {
             window.cast = {guests: [], staff: {}};
+            const make=JohokuCombat.create;
+            JohokuCombat.create=(...args)=>cast.fight=make(...args);
+            // Use the same pointer tests on both displays. Read the coordinates
+            // painted on the canvas, with the room or field camera applied.
+            const study=JohokuHallArt.study,walk=JohokuWalkArt.draw;
+            JohokuHallArt.study=(g,inside,p,time,errand)=>{
+                const m=g.getTransform(),r=g.canvas.getBoundingClientRect();
+                cast.walk=[inside.actor.x,inside.actor.y];
+                cast.screen=a=>{
+                    const q=m.transformPoint(a);
+                    return [r.x+q.x*r.width/field.width,r.y+q.y*r.height/field.height];
+                };
+                const t=errand?.targets.find(t=>t.active);
+                cast.goal=t?[...cast.screen(t),t.label]:null;
+                return study(g,inside,p,time,errand);
+            };
+            JohokuWalkArt.draw=(g,w,h,trip,p,time,objective,album,action,...rest)=>{
+                const t=action?.targets?.find(t=>t.active);
+                if(t){
+                    const q=JohokuWalkArt.pitch.camera(trip.actor,w,h).project(t);
+                    const r=g.canvas.getBoundingClientRect();
+                    cast.goal=[r.x+q.x*r.width/w,r.y+(q.y-(t.kind==='gate'?66:51))*r.height/h,t.label];
+                }else cast.goal=null;
+                return walk(g,w,h,trip,p,time,objective,album,action,...rest);
+            };
             frame3D.onFrame=({state,people,screen,graph})=>{
+                cast.screen=screen;
                 if(state.inside)cast.walk=[state.inside.actor.x,state.inside.actor.y];
                 const t=state.errand?.targets.find(t=>t.active);
                 cast.goal=t?[...screen(t),t.label]:null;
@@ -57,11 +85,18 @@ with sync_playwright() as playwright:
             JohokuPeople.draw = function(g,x,y,options) {
                 if (options?.kind==='visitor' && !cast.guests.includes(game.dataset.view))
                     cast.guests.push(game.dataset.view);
+                if(g.canvas===field&&game.hasAttribute('data-combat')&&options?.kind==='teacher'&&options.coach){
+                    const role=['recruit','dojo','turf','physics'].indexOf(options.coach);
+                    cast.staff.field=role;
+                    field.dataset.coach=role;
+                }
                 return paint(g,x,y,options);
             };
             // The illustrated science lesson still uses the original portrait.
             const draw = CanvasRenderingContext2D.prototype.drawImage;
             CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
+                if (image.id==='headsArt' && this.canvas===field && game.hasAttribute('data-combat'))
+                    field.dataset.model=Math.floor(args[1]/(image.naturalWidth/4));
                 if (image.id === 'staffArt' || image.id === 'staffRightArt') {
                     const col = image.id === 'staffRightArt' ? 1 : 0;
                     cast.staff[this.canvas.id] = col+2*Math.floor(args[1]/image.naturalWidth);
@@ -248,7 +283,7 @@ with sync_playwright() as playwright:
         else:
             reached=page.evaluate("""() => {
                 const [x,y]=cast.goal||[];
-                return {actor:cast.walk,goal:frame3D.state.inside?.goal,frame:frame3D.count,
+                return {actor:cast.walk,goal:frame3D.state?.inside?.goal,frame:frame3D.count,
                         focus:document.hasFocus(),hidden:document.hidden,
                         overlay:document.querySelector('dialog[open] h2')?.textContent,
                         hit:x!=null&&document.elementFromPoint(x,y)?.id};
@@ -260,7 +295,7 @@ with sync_playwright() as playwright:
         if year != 3:
             start(coach=3 if year==6 else None)
             expected={1:"サザエさん",2:"ヒャックマン",4:"ザビエル",5:"ガンダム",6:"ハッタリ先生"}
-            page.wait_for_function("name=>frame3D.state.fight?.frame.leader===name",arg=expected[year])
+            page.wait_for_function("name=>cast.fight?.frame.leader===name",arg=expected[year])
             assert not page.locator("#dock [data-do=object], #dock [data-do=law]").count()
             page.keyboard.press("0")
             page.keyboard.down("Space")
@@ -273,7 +308,7 @@ with sync_playwright() as playwright:
     def open_floor():
         # The non-classroom back wall is walkable except at its actual exit (x=802).
         for x in (475,675):
-            page.mouse.click(*page.evaluate("x=>frame3D.screen({x,y:142})",x))
+            page.mouse.click(*page.evaluate("x=>cast.screen({x,y:142})",x))
             for _ in range(60):
                 assert not errors and not dialog.count(), errors
                 if page.evaluate('x=>cast.walk[1]<164 && Math.abs(cast.walk[0]-x)<4',x): break
@@ -304,10 +339,12 @@ with sync_playwright() as playwright:
         page.locator(f'#dock [data-do=bag] .item.{bag}').wait_for()
         print("Entering school year", year, flush=True)
 
+    click("2D 軽量" if mode == "2d" else "3D 立体")
     click("新規ゲーム")
     assert "1999年４月１日" in dialog.inner_text()
     page.get_by_label("主人公の名前").fill("北野")
     click("登校する")
+    assert page.locator("#game").get_attribute("data-graphics")==mode
     click("メニュー")
     click("これまでの話")
     assert "1999年４月１日" in dialog.inner_text()
@@ -373,10 +410,12 @@ with sync_playwright() as playwright:
     story()
     click("校庭に戻る")
     assert page.evaluate("cast.guests") == []
+    assert (page.evaluate("frame3D.count")>0) == (mode=="3d")
     page.reload()
     cast_check()
     click("続きから")
     view("walk")
+    assert page.locator("#game").get_attribute("data-graphics")==mode
     assert save()["lawUsed"]
 
     next_year(4)
@@ -453,6 +492,8 @@ with sync_playwright() as playwright:
     assert len(final["entries"]) == 6 and all(len(set(x))==2 for x in final["entries"])
     assert final["charred"] and final["lawUsed"] and final["festival"] == "caught" and "disk" in final["owned"]
     assert page.evaluate("cast.guests") == ["festival"]
+    # A new document resets the frame counters. The diploma itself is a still image.
+    assert (page.evaluate("frame3D.count")>0) == (mode=="3d")
     # A diploma opened from an existing record must retain the graduation month.
     page.reload()
     click("続きから")
@@ -462,5 +503,6 @@ with sync_playwright() as playwright:
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
     assert not errors, errors
     assert not outbound, outbound
-    print("PASS 1999-04-01 to 2004-03, six grades, 28 stages, five teacher practicals, 12 notes, six field tasks, desktop quest, reload, one lawyer and diploma")
+    print("PASS", engine, mode, "1999-04-01 to 2004-03, six grades, 28 stages, five teacher practicals, 12 notes, six field tasks, desktop quest, reload, one lawyer and diploma")
+    page.close()
     browser.close()

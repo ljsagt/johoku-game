@@ -34,10 +34,7 @@
     g.font='bold '+size+'px "Hiragino Mincho ProN","Yu Mincho",serif';g.fillStyle=c;g.fillText(text,x,y);
   }
   function pool(x,y,w,h,color){
-    g.save();g.translate(x,y);g.scale(w,h);
-    const a=g.createRadialGradient(0,0,0,0,0,1);
-    a.addColorStop(0,color);a.addColorStop(1,color.slice(0,7)+'00');
-    box(a,-1,-1,2,2);g.restore();
+    JohokuLandmarks.drawGlow(g,x,y,w,h,color);
   }
 
   // A repeating multi-scale dry grain, baked into the ground and masonry once.
@@ -749,36 +746,53 @@
     exteriors=flat?[]:JohokuBuildings.volumes(doc,site,project,grain);
   }
 
-  function camera(a,w,h){
-    const [x,y]=project(6*a.x,4*a.y),zoom=w<680 ? .97 : 1.18;
-    return {x:x-w*.5/zoom,y:y-h*.6/zoom,zoom};
-  }
-
-  // Keep the action on the dirt already under the player's feet. These are
-  // axes of the projected campus, not a second camera or a new background.
+  // Spectator routes are authored in pixels on the painted ground. They
+  // stay independent of the metric coordinates used by both combat views.
   const [pitchX,pitchY]=project(291*6,154*4);
-  const pitch={
+  const artwork={
     locate(a){
       const [x,y]=project(a.x*6,a.y*4);
-      return {x:x-pitchX+480,y:y-pitchY+332,dir:a.dir+angle,phase:a.phase,moving:a.moving};
+      return {x:x-pitchX+480,y:y-pitchY+332};
     },
-    camera(a,w,h,player=this.locate(a)){
-      const {zoom}=camera(a,w,h);
-      return {x:player.x-w*.5/zoom,y:player.y-h*.6/zoom,zoom};
-    },
-    plan(actor){
-      const [x,y]=inverse(actor.x+pitchX-480,actor.y+pitchY-332);
+    plan(a){
+      const [x,y]=inverse(a.x+pitchX-480,a.y+pitchY-332);
       return {x:x/6,y:y/4};
-    },
-    sync(a,actor){
-      const p=this.plan(actor);
-      if(!W.walkable(p.x,p.y))return false;
-      Object.assign(a,p,{dir:actor.dir-angle,moving:actor.moving,phase:actor.phase});
-      return true;
-    },
-    near(a){
-      const {x,y}=this.locate(a);
-      return Math.hypot((x-480)/425,(y-332)/202)<1;
+    }
+  };
+  const actions=new WeakMap();
+  // Ease in on the approach to the dirt, even with no opponents present.
+  // Foot positions, gates and attacks use this same camera from the first
+  // step through the last hit and back to free exploration.
+  function camera(a,w,h){
+    const [x,y]=project(6*a.x,4*a.y),base=w<680?.97:1.18;
+    const f=site.ground;
+    const distance=Math.hypot(Math.max(0,f.x-a.x,a.x-f.x-f.w),Math.max(0,f.y-a.y,a.y-f.y-f.h));
+    const t=Math.max(0,1-distance/54);
+    const zoom=base*(1+1.08*t*t*(3-2*t));
+    const left=x-w*.5/zoom,top=y-h*.6/zoom;
+    function foot(p,z=0){
+      const [u,v]=project(6*p.x,4*p.y);
+      return {x:(u-left)*zoom,y:(v-top)*zoom-z*base*42};
+    }
+    return {
+      x:left,y:top,zoom,base,scale:6*zoom/W.unit,foot,
+      project(actor,z){return foot(pitch.plan(actor),z);},
+      point(u,v){
+        const [px,py]=inverse(u/zoom+left,v/zoom+top);
+        return pitch.locate({x:px/6,y:py/4});
+      }
+    };
+  }
+  const pitch={
+    ...W.fieldView(direction),camera,
+    point(a,w,h,x,y,action){
+      let best,score=-Infinity;
+      for(const m of actions.get(action)||[]){
+        const u=Math.abs(x-m.x)/m.w,v=Math.abs(y-m.y)/m.h;
+        const value=m.priority-Math.hypot(u,v);
+        if(u<=1&&v<=1&&value>score){best=m.target;score=value;}
+      }
+      return best||camera(a,w,h).point(x,y);
     }
   };
 
@@ -789,7 +803,7 @@
     junior:-132,senior:-132,common:-132,budo:-131,kendo:-116,passage:-245};
   const entrance=W.spots.find(s=>s.id==='gate');
   let marked='';
-  function labels(trip,w,h,cam){
+  function labels(trip,w,h,cam,rivals){
     const all=[];
     const scale=w<690||h<460?1.14:1;
     for(const spot of trip.spots){
@@ -815,6 +829,14 @@
         if(!quest)continue;
         y=h*.6-137;
       }
+      if(spot.id==='field'&&rivals.length){
+        // Put the sign above the group instead of hiding a student's face.
+        for(const r of rivals){
+          const q=cam.project(r,.8);
+          if(Math.abs(x-q.x)<half+26&&Math.abs(y-q.y)<67*scale)y=q.y-70*scale;
+        }
+        if(y<53)continue;
+      }
       all.push({spot,x,y,quest,scale,half,arrow});
     }
     const quest=all.find(v=>v.quest);
@@ -822,16 +844,21 @@
   }
   function point(trip,w,h,x,y,rivals=[]){
     const cam=camera(trip.actor,w,h);
-    for(const m of labels(trip,w,h,cam)){
+    // As in the 3D view, a visible armband takes priority over a sign.
+    let nearest,score=Infinity;
+    for(const rival of rivals){
+      const q=cam.project(rival,.8);
+      const dx=(x-q.x)/(cam.base*22),dy=(y-q.y)/(cam.base*39);
+      const d=Math.hypot(dx,dy);
+      if(Math.abs(dx)<=1&&Math.abs(dy)<=1&&d<score){
+        nearest={...pitch.plan(rival),rival};score=d;
+      }
+    }
+    if(nearest)return nearest;
+    for(const m of labels(trip,w,h,cam,rivals)){
       if(Math.abs(x-m.x)<=m.half+(m.quest?22:8)&&Math.abs(y-m.y)<=(m.quest?33:23)*m.scale)return m.spot;
     }
     const u=x/cam.zoom+cam.x,v=y/cam.zoom+cam.y;
-    for(const rival of rivals){
-      const dx=u-pitchX+480-rival.x,dy=v-pitchY+332-rival.y;
-      if(Math.abs(dx)>34||dy < -76||dy>16)continue;
-      const to={};
-      if(pitch.sync(to,rival))return {x:to.x,y:to.y,rival};
-    }
     if(Math.abs(u-carX)<73&&Math.abs(v-carY+43+(u-carX)*.37)<34)return trip.spots.find(p=>p.id==='car');
     // Undo the apparent shortening of the flight before looking up the
     // target in the flat plan. Both the landing and the first step are usable.
@@ -960,7 +987,7 @@
     // Keep the rows on the outer track beside the fight. Extending the
     // far goal line should not move the crowd across the projected arena.
     const slot=i<9?i:i-18,field=site.ground,left=x<480;
-    const spot=pitch.locate({
+    const spot=artwork.locate({
       x:field.x+(left?3:field.w-11)+slot%2*7,
       y:field.y+field.h-(left?122-slot*7:115-slot*4.5)
     });
@@ -985,7 +1012,51 @@
     pupil.phase+=distance*travel/30;
   }
 
-  function draw(ctx,w,h,trip,profile,time,objective,albumScale=0,action=null,rivals=[]) {
+  // Use the shared fight frame for damage forecasts, loot, labels and hit
+  // areas. Keep the painted students upright while the dirt turns below them.
+  function playOnField(cam,w,h,trip,p,action,waypoint,time){
+    const marks=[],fight=action.player?{player:action.player,frame:action.frame}:null;
+    if(fight)fight.frame.people.sort((a,b)=>cam.project(a.actor).y-cam.project(b.actor).y);
+    actions.set(action,marks);
+    const hit=(q,w,h,target,priority=0)=>marks.push({x:q.x,y:q.y,w:w/2,h:h/2,target,priority});
+    const visible=(q,r=0)=>q.x>=-r&&q.x<=w+r&&q.y>=-r&&q.y<=h+r;
+    const ring=(q,color,r=.36)=>{
+      if(!visible(q,45))return;
+      g.beginPath();g.ellipse(q.x,q.y,cam.scale*r,cam.scale*r/1.5,0,0,2*Math.PI);
+      g.strokeStyle='#170e0dbb';g.lineWidth=4;g.stroke();
+      g.strokeStyle=color;g.lineWidth=1.8;g.stroke();
+    };
+    function person(key,plan,look,dir){
+      const q=cam.foot(plan);
+      if(!visible(q,160))return;
+      const a={...look,height:(look.height||70)*cam.base,dir:dir+angle,t:time};
+      if(key.startsWith('runner')){a.kind='student';a.hasBag=false;}
+      pupilShadow(q.x,q.y,JohokuPeople.apparentHeight?.(a)??a.height,a.moving,a.phase);
+      if(key==='hero')marker(q.x,q.y,time);
+      JohokuPeople.draw(g,q.x,q.y,a);
+    }
+    function tag(q,text,color,t){
+      const pos=cam.project(t);
+      if(!visible(pos,100))return;
+      g.textAlign='center';g.textBaseline='middle';
+      JohokuErrands.drawItem(g,{...t,...pos},time,false,cam.foot(trip.actor),0,w);
+      hit({x:pos.x,y:pos.y-23},120,118,t,4);
+    }
+    function pointer(q,color,target){
+      const x=w*.5,y=h*.52,u=q.x-x,v=q.y-y;
+      const t=Math.min(1,(x-38)/Math.abs(u),h*.28/Math.abs(v));
+      if(t>=1)return;
+      const tip={x:x+t*u,y:y+t*v};
+      g.save();g.translate(tip.x,tip.y);g.rotate(Math.atan2(v,u));
+      oval('#181311dc',0,0,17,17);
+      poly(color,11,0,-8,-10,-4,0,-8,10);
+      g.restore();hit(tip,55,55,target,2);
+    }
+    JohokuCombat3D.draw({g,w,h,area:{to:pitch.plan},scale:cam.scale,project:cam.project,
+      person,visible,pointer,ring,hit,tag},{p,trip,fight,errand:fight?null:action,waypoint});
+  }
+
+  function draw(ctx,w,h,trip,profile,time,objective,albumScale=0,action=null,rivals=[],waypoint=null) {
     const doc=ctx.canvas.ownerDocument;
     const badge=doc.getElementById('crest'),treeSheet=doc.getElementById('treesArt');
     const img=badge?.naturalWidth?badge:null;
@@ -1011,6 +1082,7 @@
     const place=album?(x,y)=>[x,y]:floorPoint;
     const [ax,ay]=place(a.x*6,a.y*4);
     const hero={...a,x:ax,y:ay};
+    const sprite=album?1:cam.base/cam.zoom;
     const actors=[],spectators=[],practiceTime=!album&&practice(trip,time,!!action?.player);
     function pupil(x,y,dir,variant,moving,phase,teacher=false,track=false){
       const [u,v]=place(x,y);
@@ -1018,10 +1090,8 @@
       const watching=track&&practiceTime.away>0;
       if(watching)makeWay(student,practiceTime);
       if(!teacher&&practiceTime&&(practiceTime.out&&(!track||practiceTime.away===1.8)||practiceTime.aside?.[variant])){
-        const foot=pitch.plan({x:student.x-pitchX+480,y:student.y-pitchY+332});
-        // A running player crosses the compact canvas pitch about three
-        // times faster than in the 3D view.
-        const side=W.sidestep(practiceTime,variant,a,foot.x,foot.y,time*3,!track);
+        const foot=artwork.plan({x:student.x-pitchX+480,y:student.y-pitchY+332});
+        const side=W.sidestep(practiceTime,variant,a,foot.x,foot.y,time,!track);
         if(side){
           [student.x,student.y]=project(side.x*6,side.y*4);
           student.dir=side.dir;student.moving=side.moving;student.phase+=side.offset/4;
@@ -1095,23 +1165,28 @@
       poly('#ffe3a0',x,y-5,x+8,y,x,y+5,x-8,y);
     }
     for(const {x,y,variant,sport} of rivals){
-      const u=x+pitchX-480,v=y+pitchY-332;
-      if(visible(u,v))actors.push({x:u,y:v,dir:Math.PI/2-angle,variant,sport,phase:0,rival:true});
+      const p=pitch.plan({x,y}),[u,v]=project(p.x*6,p.y*4);
+      if(visible(u,v))actors.push({x:u,y:v,dir:1.7,variant,sport,phase:0,rival:true});
     }
     if(!action?.player)actors.push(hero);
     function shadows(group){
       for(const u of group){
         u.kind=u.rival?'enemy':u===hero?'hero':u.teacher?'teacher':'student';
         u.year=u===hero||u.rival?profile.year:u.teacher?undefined:1+u.variant%6;
-        u.height=album?48:u===hero?70:u.rival?69:u.teacher?75:69+u.variant%3;
+        u.height=album?48:sprite*(u===hero?70:u.rival?69:u.teacher?75:69+u.variant%3);
         const height=JohokuPeople.apparentHeight?.(u)??u.height;
         pupilShadow(u.x,u.y,height,u.moving,u.phase);
       }
     }
     shadows(actors);
     if(!album){
-      for(const a of trip.fallen||[])JohokuPeople.draw(g,...place(a.x*6,a.y*4),a);
-      if(!action?.player)marker(ax,ay,time);
+      for(const a of trip.fallen||[]){
+        const dir=Math.atan2(Math.sin(a.dir)/58,Math.cos(a.dir)/72)+angle;
+        JohokuPeople.draw(g,...place(a.x*6,a.y*4),{...a,height:a.height*sprite,dir});
+      }
+      if(!action?.player){
+        g.save();g.translate(ax,ay);g.scale(sprite,sprite);marker(0,0,time);g.restore();
+      }
       if(visible(carX,carY))actors.push({x:carX,y:carY,car:true});
     }
     actors.sort((a,b)=>a.y-b.y);
@@ -1126,26 +1201,19 @@
     function person(u){
       const here=u===hero;
       if(u.rival){
-        oval('#b72b193b',u.x,u.y,17.5,6.5);
+        oval('#b72b193b',u.x,u.y,17.5*sprite,6.5*sprite);
         g.strokeStyle='#fa704f';g.lineWidth=1.6;g.stroke();
       }
       const training=u.kind==='student'&&(u.variant<9||u.variant>=27&&u.variant<=29);
       JohokuPeople.draw(g,u.x,u.y,{kind:u.kind,year:u.year,
         sport:u.rival?u.sport:training&&u.variant>=4&&u.variant<8?'rugby':'',
-        coach:u.teacher?'turf':'',pose:u.teacher?'whistle':'idle',
+        coach:u.teacher?'turf':'',pose:u.teacher?'whistle':u.rival?'guard':'idle',
         height:u.height,dir:u.dir+(album?0:angle),
         moving:u.moving,phase:u.phase,t:time,variant:u.variant||0,outfit:here?profile.outfit:'standard',
         face:here?profile.face:undefined,bald:here&&profile.bald,hasBag:here?!profile.bag:!training&&!u.rival});
       if(u.teacher&&!album){
         g.save();g.translate(u.x,u.y-u.height-24);nameplate({name:'肉'});g.restore();
       }
-    }
-    if(action){
-      g.save();
-      const f=pitch.camera(a,w,h,action.player?.x==null?undefined:action.player);
-      g.translate(cam.x-f.x,cam.y-f.y);
-      action.draw(g,f.x,w/cam.zoom,f.y,h/cam.zoom);
-      g.restore();
     }
     if(album){
       for(const [spot,x,y] of albumSigns){
@@ -1155,6 +1223,7 @@
       g.restore();return;
     }
     g.restore();
+    if(action)playOnField(cam,w,h,trip,profile,action,waypoint,time);
     // Amber light catches the dust moving through a cooler edge vignette.
     g.save();g.translate(w*.49,h*.48);g.scale(w,h);
     const shade=g.createRadialGradient(0,0,.12,0,0,.72);
@@ -1164,7 +1233,7 @@
     wind(time,cam,w,h);
     if(action)return;
     marked=objective;
-    for(const m of labels(trip,w,h,cam)){
+    for(const m of labels(trip,w,h,cam,rivals)){
       g.save();g.translate(m.x,m.y);g.scale(m.scale,m.scale);
       nameplate(m.spot,trip.near===m.spot||trip.goal?.id===m.spot.id,m.quest,m.arrow);
       g.restore();
@@ -1194,5 +1263,5 @@
       return trip.pick(u,v);
     }
   };
-  globalThis.JohokuWalkArt={draw,point,overview,direction,pitch};
+  globalThis.JohokuWalkArt={draw,point,overview,direction,pitch,artwork};
 })();

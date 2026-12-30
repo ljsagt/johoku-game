@@ -97,7 +97,7 @@ test('the cardboard gates are on visible dirt, never on a wing roof beyond the p
   require('../walk.js');
   require('../walk-art.js');
   require('../buildings.js');
-  const pitch=JohokuWalkArt.pitch;
+  const {pitch,artwork}=JohokuWalkArt;
   for(const target of lesson(4).task.targets){
     const point={};
     assert.ok(pitch.sync(point,{...target,dir:0}));
@@ -105,12 +105,12 @@ test('the cardboard gates are on visible dirt, never on a wing roof beyond the p
     assert.ok(point.x>=field.x&&point.x<=field.x+field.w&&point.y>=field.y&&point.y<=field.y+field.h);
     for(const wing of ['common','arts','senior']){
       const wall=JohokuCampus.site.buildings[wing];
-      const a=pitch.locate(wall),b=pitch.locate({...wall,x:wall.x+wall.w});
+      const dot=artwork.locate(point),a=artwork.locate(wall),b=artwork.locate({...wall,x:wall.x+wall.w});
       // The roof edge slopes up toward the right, so check the rightmost box.
-      if(target.x+66<a.x || target.x-54>b.x)continue;
-      const t=Math.min(1,(target.x+66-a.x)/(b.x-a.x));
+      if(dot.x+66<a.x || dot.x-54>b.x)continue;
+      const t=Math.min(1,(dot.x+66-a.x)/(b.x-a.x));
       const roof=a.y+(b.y-a.y)*t-JohokuBuildings.heights[wing];
-      assert.ok(target.y+14<roof,target.label+' would overlap '+wing);
+      assert.ok(dot.y+14<roof,target.label+' would overlap '+wing);
     }
   }
 });

@@ -452,5 +452,5 @@
     };
   }
 
-  globalThis.JohokuErrands={create};
+  globalThis.JohokuErrands={create,drawItem};
 })();

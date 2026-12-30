@@ -43,6 +43,32 @@ test('lightweight desks put the book on the right and turn readers toward the bl
   }
 });
 
+test('the four walkable services keep the 3D threshold, furnishings and seated pupils in the lightweight view',()=>{
+  for(const f of ['route','walk','locations-3d','rooms-3d'])require('../'+f+'.js');
+  const g=canvas().getContext('2d');
+  for(const [id,num,sign] of [['library',5,'新着図書'],['hall',9,'J北学園　講堂'],['junior',0,'中学棟の中庭'],['senior',0,'高校棟の中庭']]){
+    const room=JohokuRooms3D.visit(id);
+    calls.length=0;
+    JohokuHallArt.study(g,room,{year:4},1);
+    const text=calls.filter(c=>c[0]==='fillText');
+    assert.ok(text.some(c=>c[1]===sign),id+' has its own background');
+    assert.ok(text.some(c=>c[1]===(id==='hall'?'前庭へ':'廊下へ')&&c[2]===room.entry.door.x&&c[3]<room.entry.door.y),'sign over the actual exit');
+    const seated=calls.filter(c=>c[0]==='person'&&c[3].pose==='sit');
+    assert.equal(seated.length,num);
+    for(const [i,a] of room.seated.entries()){
+      const person=seated.find(c=>c[3].variant===i+2);
+      assert.ok(person&&person[3].year===i%6+1&&person[3].dir===a.dir&&!person[3].hasBag);
+      assert.ok(!room.walkable(a.x,a.y),'a chair must not obstruct the aisle');
+    }
+    for(const f of room.furniture)assert.ok(!room.walkable(f.x,f.y),'the painted furniture is the collision furniture');
+    Object.assign(room.actor,{x:480,y:500});
+    calls.length=0;
+    JohokuHallArt.study(g,room,{year:4},2);
+    assert.ok(calls.some(c=>c[0]==='translate'&&c[1]===480&&c[2]===500),'the player walks independently of static scenery');
+    assert.ok(!calls.some(c=>c[0]==='person'&&c[3].pose==='sit'),'do not rebuild seats at every step');
+  }
+});
+
 test('exploration and battle share a side board and near exit, while dialogue keeps its old framing',()=>{
   const g=canvas().getContext('2d'),label='中1C組';
   const room=JohokuHall.study(label);

@@ -137,10 +137,12 @@ def run(engine, browser, url):
     a.reload()
     a.get_by_role("button",name="続きから",exact=True).wait_for()
     layout(a)
+    tap(a,"2D 軽量")
     tap(a,"新規ゲーム")
     check_form(a)
     signin(a,user,password,"登録して始める")
     enroll(a,"太郎")
+    assert a.locator("#game").get_attribute("data-graphics")=="2d"
     tap(a,"メニュー")
     tap(a,"今すぐ同期")
     a.locator(".pause").get_by_text("クラウドに保存済み",exact=False).wait_for()
@@ -168,10 +170,14 @@ def run(engine, browser, url):
     b.get_by_text("ユーザー名かパスワードが違います。",exact=False).wait_for()
     signin(b,user,password)
     b.get_by_text(user,exact=True).wait_for()
+    # A single account may use the light display on a phone and 3D on another device.
+    assert b.get_by_role("button",name="3D 立体",exact=True).get_attribute("aria-pressed")=="true"
+    assert a.get_by_role("button",name="2D 軽量",exact=True).get_attribute("aria-pressed")=="true"
     tap(b,"セーブ一覧")
     assert b.locator(".saveSlot").count()==3
     b.locator(".saveSlot").filter(has_text="昔の記録").tap()
     assert b.locator("#pupilName").text_content()=="昔の記録"
+    assert b.locator("#game").get_attribute("data-graphics")=="3d"
     assert "789" in b.locator("#money").text_content()
     assert b.evaluate("localStorage.getItem('johoku.rokunen.v1')")==None
     print(engine, "cross-device login, duplicate names, manual sync and import OK",flush=True)

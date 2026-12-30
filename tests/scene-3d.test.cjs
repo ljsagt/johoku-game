@@ -78,6 +78,31 @@ test('no WebGL 2 keeps the original renderer available, without retrying the los
   assert.equal(count,1);
 });
 
+test('choosing 2D releases the old 3D room and its drawing buffer, without disabling 3D for the next visit',()=>{
+  const canvas={width:1280,height:800,addEventListener(){},getContext:()=>({})};
+  const previous=JohokuWorld3D.display;
+  let allocated=0,freed=0;
+  JohokuWorld3D.display=()=>{allocated++;return {dispose:()=>freed++};};
+  try{
+    const scene=V.create(canvas,true);
+    assert.equal(scene.uses('road'),false);
+    assert.equal(allocated,0);
+    for(let round=1;round<=2;round++){
+      scene.select('auto');
+      assert.ok(scene.uses('study'));
+      scene.uses('title');
+      assert.equal(allocated,round);
+      assert.equal(freed,round-1,'a quick visit to the title may reuse the same 3D scene');
+      scene.select('classic');
+      assert.equal(freed,round);
+      assert.ok(canvas.width*canvas.height<=1);
+      assert.equal(scene.uses('study'),false);
+      scene.select('classic');
+      assert.equal(freed,round);
+    }
+  }finally{JohokuWorld3D.display=previous;}
+});
+
 test('losing WebGL reports a fallback once and restoring it lets the shell resize in place',()=>{
   const events={},changes=[];
   const canvas={addEventListener:(name,fn)=>events[name]=fn,getContext:()=>({})};

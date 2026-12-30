@@ -388,7 +388,16 @@
     }
     return {uses,draw,point,project,displayMode:()=>classic?'classic':'auto',
       get active(){return active;},get failed(){return failed;},
-      select(value){classic=value==='classic';},
+      select(value){
+        classic=value==='classic';
+        if(classic&&display){
+          // The paper view needs no meshes or shadow maps. Keep the context
+          // reusable for a later switch without holding the old frame in memory.
+          display.dispose();display=null;
+          active=false;canvas.hidden=true;canvas.width=canvas.height=1;
+          cam=area=state=marks=prior=motion=focus=null;
+        }
+      },
       get scale(){return cam?.scale;},
       get turn(){return turn;}};
   }

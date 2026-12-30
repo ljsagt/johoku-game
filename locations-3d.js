@@ -52,28 +52,7 @@
     }
     return {origin,yaw,to,from};
   }
-  // The small approach zone starts the match. The same scale then applies
-  // to tackles and punches across the whole field.
-  const pitchToWorld=({x,y})=>({x:296.5*unit+(x-480)/72,y:151*unit+(y-332)/58});
-  const worldToPitch=({x,y})=>({x:480+(x-296.5*unit)*72,y:332+(y-151*unit)*58});
-  const pitch={
-    direction(x,y){
-      const step=JohokuWorld3D.direction(x,y);
-      const dx=step.x*72,dy=step.y*58,d=Math.hypot(dx,dy)||1;
-      return {x:dx/d,y:dy/d};
-    },
-    locate(a){return {...worldToPitch(ground(a)),dir:a.dir,moving:a.moving,phase:a.phase};},
-    plan(actor){return plan(pitchToWorld(actor));},
-    sync(a,actor){
-      const p=this.plan(actor);
-      if(!W.walkable(p.x,p.y))return false;
-      Object.assign(a,p,{dir:actor.dir,moving:actor.moving,phase:actor.phase});
-      return true;
-    },
-    near(a){
-      const {x,y}=this.locate(a);
-      return Math.hypot((x-480)/425,(y-332)/202)<1;
-    }
-  };
+  const {pitchToWorld,worldToPitch}=W;
+  const pitch=W.fieldView((x,y)=>JohokuWorld3D.direction(x,y));
   globalThis.JohokuLocations3D={unit,roomDepth,roomScale,gateX,gateY,street,road:street,ground,plan,lift,hall,onFloor,roof,classroom,auditorium,pitch,pitchToWorld,worldToPitch};
 })();

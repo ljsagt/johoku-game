@@ -418,6 +418,10 @@
     g.drawImage(cell,u.x-73,u.y-84,150,122);
   }
   function study(g,inside,p,time,errand){
+    if(inside.service){
+      JohokuRooms.service(g,inside,()=>figure(g,p,time,inside.actor,true,89),time);
+      return;
+    }
     const room=H.room(inside.label);
     JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,armed:inside.armed,seating:!!inside.seating});
     for(const a of inside.fallen||[])JohokuPeople.draw(g,a.x,a.y,a);
@@ -463,7 +467,9 @@
     const pic=document.getElementById('stairsArt');
     const u=stairPose(flight);
     const scale=Math.min(w/315,h/354);
-    const dx=w*.5-scale*(u.x+Math.min(57,w/scale*.1)),dy=h*.69-scale*u.y;
+    // On a tall phone the upper landing can fit without a camera pan. Keep
+    // the lit window above the pupil and the lower steps clear of the dock.
+    const dx=w*.5-scale*(u.x+Math.min(57,w/scale*.1)),dy=Math.min(h*.08,h*.69-scale*u.y);
     g.save();
     g.translate(dx,dy);g.scale(scale,scale);
     rect(g,'#373733',-1000,-1000,2400,2400);
@@ -492,6 +498,19 @@
     shade.addColorStop(0,'#05030100');shade.addColorStop(.6,'#100b0422');shade.addColorStop(1,'#0b0806ec');
     rect(g,shade,0,0,w,h);
     dust(g,w,h,time);
+    // As in 3D, keep each landing marker on its own side of the tap split.
+    g.save();
+    g.font='bold 20px '+serif;g.textAlign='center';g.textBaseline='middle';
+    for(const d of [-1,1])if(d>0?flight.up:flight.down){
+      const x=w/2+Math.min(w*.24,133),y=h*(d>0?.315:.67);
+      rect(g,iron,x-59,y-22,118,44);
+      rect(g,'#c49b60',x-57,y-20,114,40);
+      rect(g,'#1a2b28',x-55,y-18,110,36);
+      g.fillStyle=sand;
+      g.fillText(d>0?'↑':'↓',x-36,y);
+      g.fillText((flight.door.floor+d)+'階へ',x+11,y);
+    }
+    g.restore();
   }
   globalThis.JohokuHallArt={project,point,draw,chase,study,desk,stairs,stairPose};
 })();

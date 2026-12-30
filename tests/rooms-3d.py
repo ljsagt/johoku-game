@@ -150,9 +150,18 @@ with sync_playwright() as pw:
                   return [x,y,document.elementFromPoint(x,y)?.id];
                 }""")
                 assert hit=="field",(name,width,overview,x,y,hit)
-                page.touchscreen.tap(x,y)
+                if name=="ＭＤ再生" and width==1280 and not overview:
+                    # The door camera is still turning. Hold across the turn,
+                    # then release on the screen pixel where we first saw the MD.
+                    page.mouse.move(x,y)
+                    page.mouse.down()
+                    page.wait_for_timeout(390)
+                    page.mouse.up()
+                else:
+                    page.touchscreen.tap(x,y)
             page.locator("#game:not([data-errand])").wait_for()
             assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage===3")
             assert not errors,errors
         print("PASS",engine,"four physical approaches, right-facing seats, pool, nurse, MiniDisc replay and four desk targets",flush=True)
+        page.close()
         browser.close()

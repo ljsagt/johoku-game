@@ -37,13 +37,13 @@
   try{classic=storage?.getItem(key+'.graphics')==='classic';}catch{}
   const terrain=JohokuScene3D.create(world,classic,lost=>{
     const local=view==='walk'&&errand&&pitch.locate(trip.actor);
-    if(lost&&inside?.service)leaveRoom();
     resize();
     // Preserve encounter coordinates, including in-flight skills and loot.
     if(encounter?.outdoor)encounter.reproject(pitch);
     if(local)pitch.sync(trip.actor,local);
     hud();paint();
-    if(lost)tell('立体表示が中断したため、軽量表示に切り替えました。');
+    if(view==='title')displayChoice();
+    if(lost&&!classic)tell('立体表示が中断したため、軽量表示に切り替えました。');
   });
   let pitch=JohokuWalkArt.pitch,encounter=null;
   let errand=null,waiting=0,chapterNote=null,speechUntil=0,blastPlayed=false;
@@ -99,6 +99,7 @@
   }
   const lens=byId('lens');
   let sceneLeft=0,fullScene=false;
+  const ambience=byId('ambience');
   let beforeLoss=null,trip=null,fight=null,practice='',stage=null,arcade=null,sceneStep=0;
   let auto=0,waypoint=null,fireFinger=null,rightFinger=null,finger=null,aim=null,axis=null,fireTap=false,secondaryFire=false;
   let menuItems=[],back=null,subtitle='',dockState='',faceState='',lastHud=-1,shownChalk=-1,shownWeapon=-1;
@@ -173,7 +174,9 @@
     hero.moving=false;auto=0;hero.goal=null;pan=null;
   }
   function resize(){
+    const wasAvailable=!terrain.failed;
     const three=terrain.uses(view);
+    if(wasAvailable&&terrain.failed)tell('この端末では3Dを開始できません。2Dで続けられます。',6);
     game.dataset.graphics=three?'3d':'2d';
     pitch=three?JohokuLocations3D.pitch:JohokuWalkArt.pitch;
     const {width:w,height:h}=frame.getBoundingClientRect();
@@ -198,8 +201,8 @@
       wide=view==='arcade'?480:960;
       high=view==='arcade'?400:600;
       if(view==='study'){
-        // Fill the phone vertically, but keep the entire room one tap away.
-        const crop=Math.max(520,(w-14)*600/Math.max(60,h-6));
+        // Keep the entrance and the teacher's name on screen together on phones.
+        const crop=Math.max(600,(w-14)*600/Math.max(60,h-6));
         lens.hidden=crop>=884;
         lens.textContent=fullScene?'追従':'全景';
         if(!lens.hidden&&!fullScene)wide=crop;
@@ -223,6 +226,19 @@
     field.style.width=cw+'px';field.style.height=ch+'px';
     world.style.width=field.style.width;world.style.height=field.style.height;
     ctx.setTransform(field.width/wide,0,0,field.height/high,0,0);
+    if(view==='study'&&!three){
+      // Align the cutaway with the playable floor, even when switching in place.
+      const bounds=field.getBoundingClientRect();
+      const extra=(960-wide)*scale;
+      const w=game.clientWidth+extra,h=game.clientHeight;
+      const ratio=Math.min(1,Math.sqrt(2000000/(w*h)));
+      ambience.width=Math.round(w*ratio);ambience.height=Math.round(h*ratio);
+      ambience.style.width=w+'px';
+      ambience.style.transform='';
+      const g=ambience.getContext('2d');
+      g.setTransform(scale*ratio,0,0,scale*ratio,bounds.left*ratio,bounds.top*ratio);
+      JohokuRooms.surround(g,inside,hall,w/scale,h/scale);
+    }else if(ambience.width)ambience.width=0;
   }
   function enter(name,persistent=false) {
     if(view!==name&&(view==='walk'||view==='corridor'))save();
@@ -239,10 +255,6 @@
     hero.plazaX=0;hero.plazaY=78;hero.dir=name==='road'?(p.direction===1?1.24:-1.58):-1.67;
     hero.message='';dockState='';byId('toast').textContent='';
     resize();hud();paint();
-    if(view==='study'&&!terrain.active){
-      // A small static colour wash under the arena, refreshed only on entry.
-      byId('ambience').getContext('2d').drawImage(field,0,0,240,150);
-    }
   }
   const faces=byId('facesArt');
   const pupilSheets=[faces,byId('pupils1Art'),byId('pupils2Art')];
@@ -429,6 +441,18 @@
     }else if(view==='ending')html=b('record','school','卒業記録','E','primary');
     dock.innerHTML=html;
   }
+  const hallArrow=(x,y)=>Math.abs(x)>Math.abs(y)?(x>0?'→':'←'):(y>0?'↓':'↑');
+  function nearestStair(){
+    // The next walkable leg can point away from the staircase across a courtyard.
+    let closest,shortest=Infinity;
+    for(const door of hall.doors)if(door.link==='stairs'){
+      const length=hall.distanceTo(H.inset(door));
+      if(length<shortest){closest=door;shortest=length;}
+    }
+    if(!closest)return '';
+    const a=hall.actor,q=hall.corner(a,H.inset(closest));
+    return '最寄り　'+closest.label+'　'+hallArrow(q.x-a.x,q.y-a.y);
+  }
   function hud(){
     if(view==='title')return;
     // A lost fight saves tomorrow immediately. Keep today's uniform and status through the apology.
@@ -494,16 +518,16 @@
       tag=H.wingName(wing)+'　'+floor+'階';
       const dir=Math.sign(flight.offset)||flight.goal||0;
       title=label+(dir?'　'+floor+'階 → '+(floor+dir)+'階':'　踊り場');
-      line=itinerary?'案内中　'+itinerary.name:'↑ 上がる　↓ 下りる';
-      hint='階段の上か下をタップ　・　矢印で一歩ずつ進む　・　Q で引き返す';
+      line=itinerary?'案内中　'+itinerary.name:[flight.up&&'↑ 上がる',flight.down&&'↓ 下りる'].filter(Boolean).join('　');
+      hint='行き先の階をタップ　・　矢印で一歩ずつ進む　・　Q で引き返す';
     } else if(view==='corridor'){
       const near=hall.near,door=H.room(next?.room),danger=H.senior(near,p.year);
       tag=H.wingName(hall.anchor.wing)+'　'+hall.anchor.floor+'階';
       title=itinerary?itinerary.name+'へ移動中':near?near.label+' 前':'廊下';
       line=danger?'入るたび上級生と戦闘':near?.link==='stairs'?'階段で別の階に移動できます。':near?.link==='computer'?'放送部のフロッピーを探そう。':
-        near&&near.label===door?.label?'ここが次の教室です。':near?.year?near.tag+'　日直 '+H.duty(near.label):'← Ａ階段　　　Ｂ階段 →';
+        near&&near.label===door?.label?'ここが次の教室です。':near?.year?near.tag+'　日直 '+H.duty(near.label):nearestStair();
       hint=itinerary?'地面を押すか矢印で案内を中断':danger?'日直の'+H.duty(near.label)+'先輩が待ち構えている　・　廊下は安全':
-        near?.link==='stairs'?'階段をタップ　・　↑ または E で踊り場へ':
+        near?.link==='stairs'?'階段をタップ　・　'+hallArrow(near.dx,near.dy)+' または E で踊り場へ':
         '扉をタップして入室　・　E で最寄りの扉へ　・　角を曲がると別の棟や階段へ';
     } else if(view==='study'){
       const room=H.room(inside.label);
@@ -517,10 +541,10 @@
       }
     } else if(view==='north'){
       title='上板橋駅 北口';line='マジック上板橋　自己ベスト '+p.arcadeBest+'点';
-      hint='１回100円・ワル度＋５。校則を15枚割ると「早弁の達人の弁当箱」獲得。';
+      hint='１回100円・ワル度＋５。校則15枚で「早弁の達人の弁当箱」。手前の矢印で南口へ。';
     } else if(view==='sweets'){
       title='川島商店 と ローソン';line='川越街道　J北側　｜　寄り道 '+p.treats+'回';
-      hint='店をタップして買い物。好きな駄菓子を選んで、みんなとここで食べよう。';
+      hint='店をタップして買い物。手前の矢印まで歩くと通学路に戻る。';
     } else if(view==='arcade'){
       title='放課後ブレイカー';line='北口　MAGIC　｜　自己ベスト '+p.arcadeBest+'点';
       hint=['won','lost'].includes(arcade.status)?'もう１回で100円・ワル度＋５。今のワル度 '+p.bad+' / 100':
@@ -593,7 +617,24 @@
   function info(title,line,after=leave,who='student',btn='続ける'){
     scene(title,line,[[btn,after,'primary']],who);
   }
+  function displayChoice(){
+    const flat=classic||terrain.failed;
+    const [two,three]=byId('displayChoice').querySelectorAll('button');
+    two.setAttribute('aria-pressed',flat);
+    three.setAttribute('aria-pressed',!flat);
+    three.disabled=terrain.failed;
+  }
+  function setDisplay(flat){
+    if(!flat&&terrain.failed)return;
+    classic=flat;
+    const mode=classic?'classic':'auto';
+    try{storage?.setItem(key+'.graphics',mode);}catch{}
+    terrain.select(mode);
+    if(view==='title'){displayChoice();return;}
+    resize();hud();paint();
+  }
   function renderTitle(){
+    displayChoice();
     const start=byId('start'),note=byId('storageNote'),files=byId('files'),account=byId('account');
     const slots=book.slots(),latest=slots[0]?.profile;
     start.hidden=checking||!latest;
@@ -807,14 +848,7 @@
     const opts=[['遊び方',howto],['これまでの話',journal],['制作メモ',credits]];
     if(!fight&&!errand&&!flight&&['road','walk','study','corridor','north','sweets','ending'].includes(view))
       opts.push(['思い出',memories]);
-    if(!active&&!errand&&!terrain.failed)opts.push([classic?'立体表示にする':'軽量表示にする',()=>{
-      classic=!classic;
-      const mode=classic?'classic':'auto';
-      try{storage?.setItem(key+'.graphics',mode);}catch{}
-      terrain.select(mode);
-      if(inside?.service&&classic)leaveRoom();
-      resize();hud();paint();
-    }]);
+    if(!terrain.failed)opts.push([classic?'<span aria-hidden="true">3D</span>立体表示にする':'<span aria-hidden="true">2D</span>軽量表示にする',()=>setDisplay(!classic),'displayMode']);
     if(window.AudioContext)opts.push([muted?'効果音を入れる':'効果音を切る',toggleSound]);
     if(book.user)opts.push(['今すぐ同期',async()=>{
       save();loading('同期中…');await book.flush();menu();
@@ -836,7 +870,7 @@
     show('生徒手帳　／　操作','帰宅部のしおり',
       '<h3>上板橋から学校へ</h3><p>道をタップ、または矢印キー・WASD で走る。Shift を押している間だけ歩く。G で道なりに自動移動。F で早送り。M は地図、B はカバン。校門前に U で身支度。南口で N を押すと北口へ。<br>道をふさがれたら、突進を横にかわそう。８m以上走って引き離してもいい。不良に負けると所持金が半分に。逃げるか負けると、次に勝つまで絡まれやすくなる。</p>'+
       '<h3>校門から教室へ</h3><p>正門を通ったら自由時間。地面を押して歩き、建物の看板か「行き先」（G）から校舎へ。中庭に沿って廊下の角を曲がると、別の教室や階段がある。教室の扉をタップするか、近くで E を押すと入室。廊下に戻るときは Q。</p>'+
-      '<p>机は右の黒板に向かって４列。中央で通路が交わる。チョークが切れたら黒板へ。左手前の引き戸が出口だ。「全景」で教室を見渡し、「追従」で主人公に戻れる。表示が重いときは散策中にメニューから「軽量表示にする」を選ぼう。</p>'+
+      '<p>机は右の黒板に向かって４列。中央で通路が交わる。チョークが切れたら黒板へ。左手前の引き戸が出口だ。「全景」で教室を見渡し、「追従」で主人公に戻れる。タイトルとメニューから2D・3Dを選べます。戦闘中も同じ場所で切り替えられ、物語と記録は共通です。</p>'+
       '<p>F は次の目的地の入口までの案内。途中で矢印キーを押せば寄り道できます。最初の事件は中学棟３階、中1A組。小川と一緒に、ラグビー部の見学者名簿を取り返そう。本編の教室に入るか、校庭で腕章の生徒に近づくと対決が始まる。画面下の台詞を押すと事情を読めます。</p>'+
       '<h3>先輩の教室は要注意</h3><p>教室一覧に赤字で「先輩と対決」と出たら、入るたびに戦闘。学年差が大きいほど苦戦します。廊下を通るだけなら安全。上級生でも選抜クラスの中3F組、高1F組、高2I組、高3I組には自由に入れます。</p>'+
       '<h3>校内図の寄り道</h3><p>M で校内図を開閉。地図の上では移動しない。歩いて扉に近づき、E で入る。道案内は「行き先」か「教室一覧」で頼める。柔道場（J）、剣道場（I）、体育館（Y）、図書館（K）、講堂（H）、吹き抜け（P）。「寄り道」（O）で弓道場、売店、食堂、少林寺拳法部、ＰＣルーム（X）も選べる。飲み物は中庭の自販機で。「背景を見る」で会話を隠して絵を眺められる。J北祭の準備は共通棟と高校棟の吹き抜けで。</p>'+
@@ -1515,7 +1549,7 @@
       foyer(door.wing==='common'?'junior':'common','bridge',target);return;
     }
     Object.assign(hall.actor,H.inset(door,103));save();
-    if(terrain.active&&['library','junior','senior'].includes(door.link)){
+    if(['library','junior','senior'].includes(door.link)){
       inside=JohokuRooms3D.visit(door.link);inside.door=door;enter('study');return;
     }
     if(door.link==='nurse'){
@@ -1635,7 +1669,7 @@
     if(investigate(id))return;
     if(id===walkObjective()&&next&&!next.room&&atVenue()&&next.kind!=='rounds'){stageIntro();return;}
     if(['junior','senior','common'].includes(id)){foyer(id);return;}
-    if(id==='hall'&&terrain.active){inside=JohokuRooms3D.visit('hall');enter('study');return;}
+    if(id==='hall'){inside=JohokuRooms3D.visit('hall');enter('study');return;}
     if(id==='field'){
       speak('小川「クラブ対抗リレー、何メートル？」　「帰宅部は約'+Math.round(R.length/10)*10+'メートル。上板橋の改札がゴールだ」');
       return;
@@ -2509,6 +2543,7 @@
   function act(cmd){
     if(sheet.open||view==='sugar'&&sceneStep===1)return;
     if(view==='title'){
+      if(cmd==='2d'||cmd==='3d')return setDisplay(cmd==='2d');
       if(cmd==='album')openPhoto(0);
       if(checking)return;
       if(cmd==='start')byId('start').hidden?newGame():playSlot();
@@ -2746,8 +2781,7 @@
     if(encounter?.street)return encounter.fromStreet(R.position(JohokuTown.goal(x,y)));
     if(encounter?.outside)return encounter.fromHall(JohokuHallArt.point(hall,wide,high,x,y));
     if(view==='walk'&&(fight||errand)){
-      const cam=pitch.camera(trip.actor,wide,high,fight?.player);
-      return {x:x/cam.zoom+cam.x,y:y/cam.zoom+cam.y};
+      return pitch.point(trip.actor,wide,high,x,y,fight||errand);
     }
     const local={x:sceneLeft+x,y};
     if(view==='study'&&inside.seating&&!errand){
@@ -2757,7 +2791,15 @@
     return local;
   }
   field.addEventListener('contextmenu',e=>e.preventDefault());
-  let fieldPress='';
+  let fieldPress=null;
+  function rememberPress(e,loc){
+    fieldPress={scene:fight?'combat':errand||view,loc,x:e.clientX,y:e.clientY};
+  }
+  // A mouse on a touch-enabled Firefox page can send only mouse events.
+  // Keep the original touch point when it synthesizes a mousedown on release.
+  field.addEventListener('mousedown',e=>{
+    if(!fieldPress&&e.button===0&&!sheet.open)rememberPress(e,fieldPoint(e));
+  });
   function fieldAttack(e,loc){
     const right=e.button===2;
     if(finger===null)waypoint=null;
@@ -2770,12 +2812,12 @@
   }
   field.addEventListener('pointerdown',e=>{
     if(sheet.open||e.button===1)return;
-    if(e.isPrimary)fieldPress=fight?'combat':errand?'errand':view;
     // The canvas already has touch-action:none. Cancelling touch here suppresses
     // WebKit's click on release, which is how doors and map labels open.
     if(e.pointerType!=='touch')e.preventDefault();
     field.focus({preventScroll:true});
     const loc=fieldPoint(e),{x,y}=loc;
+    if(e.isPrimary&&e.button===0)rememberPress(e,loc);
     field.setPointerCapture(e.pointerId);
     if(fight){
       waiting=0;
@@ -2797,10 +2839,14 @@
   // Open dialogs only after the original tap has ended. Otherwise a touch may
   // select a newly mounted item under that same finger (notably in the shop).
   field.addEventListener('click',e=>{
+    const press=fieldPress;fieldPress=null;
     if(sheet.open||e.button!==0||fight)return;
     // Releasing the winning attack must not also send the pupil to a door.
-    if(e.detail&&fieldPress!==(errand?'errand':view))return;
-    const destination=fieldPoint(e),{x,y}=destination;
+    if(e.detail&&press&&press.scene!==(errand||view))return;
+    // A tap belongs to the target under the finger at press time, even as the
+    // doorway camera turns. A drag still uses the final point on the floor.
+    const tap=e.detail&&press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<10;
+    const destination=tap?press.loc:fieldPoint(e),{x,y}=destination;
     if(errand){
       const target=errand.targets.find(t=>!t.lit&&Math.abs(x-t.x)<=Math.max(40,Math.min(94,t.label.length*9))&&
         y>=t.y-(t.kind==='gate'?84:70)&&y<=t.y+30)||{x,y};
@@ -2843,16 +2889,10 @@
       if(!trip.go(pin))tell('校内の道か、建物の看板を選ぼう。');
     }
     else if(view==='sweets'||view==='north'){
-      if(terrain.active){
-        if(destination.action==='chat')chatShop();
-        else if(destination.action)act(destination.action);
-        else hero.goal={x:clamp(x,-8.5,8.5),y:clamp(y,14/24,126/24)};
-        return;
-      }
-      const z=Math.min(1.38,wide/(view==='north'?550:676),high/445);
-      const u=(x-wide/2)/z,v=(y-high*.52)/z;
-      if(v<20&&v>-205&&Math.abs(u)<252)act(view==='north'?'play':u<0?'snack':'lawson');
-      else if(view==='sweets'&&v>10&&v<100)chatShop();
+      const target=terrain.active?destination:JohokuTown.plazaPoint(wide,high,view,x,y);
+      if(target.action==='chat')chatShop();
+      else if(target.action)act(target.action);
+      else hero.goal={x:target.x,y:clamp(target.y,14/24,126/24)};
     }else if(view==='ending')record();
   });
   field.addEventListener('pointermove',e=>{
@@ -2879,6 +2919,7 @@
     }else if(view==='road'&&!auto)hero.goal=terrain.active?R.goal(loc.x,loc.y):JohokuTown.goal(loc.x,loc.y);
   });
   function release(e){
+    if(e.type==='pointercancel'&&e.isPrimary)fieldPress=null;
     if(e.pointerId===rightFinger)rightFinger=null;
     if(e.pointerId===fireFinger){
       fireFinger=null;
@@ -2909,7 +2950,7 @@
     let {x,y}=input();
     if(x||y)itinerary=null;
     if(terrain.active&&(view==='road'||view==='north'||view==='sweets'))({x,y}=JohokuWorld3D.direction(x,y));
-    if(terrain.active&&view==='walk'&&fight)({x,y}=pitch.direction(x,y));
+    if(view==='walk'&&fight)({x,y}=pitch.direction(x,y));
     if(encounter?.outside)({x,y}=encounter.direction(x,y));
     if(view==='study'&&hall)hall.movePupils(dt,!!fight);
     if(fight){
@@ -2957,7 +2998,7 @@
       const onStairs=a.x>=steps.x-3&&a.x<=steps.x+steps.w+3&&a.y>=steps.y-3&&a.y<=steps.y+steps.h+3;
       const along=(JohokuWalk.onLanding(a)||onStairs)&&!x;
       const motion=along?{x,y}:terrain.active?JohokuWorld3D.direction(x,y):JohokuWalkArt.direction(x,y);
-      const pace=terrain.active&&!(dest?.guide||dest?.clue||itinerary) ? .29 : 1;
+      const pace=dest?.guide||dest?.clue||itinerary?1:JohokuWalk.unit;
       const reached=trip.step(dt*pace,{...motion,run:running()});
       const next=S.nextStage(p);
       if(!pitch.near(trip.actor))trip.disengaged=false;
@@ -3026,8 +3067,13 @@
     }else if(view==='arcade')arcadeRound(dt,x);
     else if(view==='north'||view==='sweets'){
       const run=running(),step=(run?300:160)*dt;
+      // The oblique camera is fixed outside these shops. Leave space for
+      // the slant of the kerb and the pupil's shoulders on narrow phones.
+      const edge=terrain.active?clamp(wide/(2*terrain.scale)-1.25,1,8.5):8.5;
       if(x||y)hero.goal=null;
+      const leaving=hero.goal?hero.goal.y>=5&&Math.abs(hero.goal.x)<=2:y>.5;
       if(hero.goal){
+        hero.goal.x=clamp(hero.goal.x,-edge,edge);
         x=hero.goal.x*24-hero.plazaX;y=hero.goal.y*24-hero.plazaY;
         const d=Math.hypot(x,y);
         if(d<=step){hero.plazaX+=x;hero.plazaY+=y;hero.goal=null;x=y=0;}
@@ -3036,8 +3082,10 @@
       hero.moving=!!(x||y);
       if(hero.moving){
         hero.phase+=dt*(run?13:8.5);hero.dir=Math.atan2(y,x);
-        hero.plazaX=clamp(hero.plazaX+x*step,-204,204);hero.plazaY=clamp(hero.plazaY+y*step,14,126);
+        hero.plazaX+=x*step;hero.plazaY=clamp(hero.plazaY+y*step,14,126);
       }
+      hero.plazaX=clamp(hero.plazaX,-edge*24,edge*24);
+      if(leaving&&hero.plazaY>=120&&Math.abs(hero.plazaX)<=48)act('road');
     }
   }
   function actor(x,y,kind,dir,variant=0,pose='idle'){
@@ -3110,15 +3158,23 @@
     if(terrain.active){
       terrain.draw(ctx,wide,high,{view,p,run:running(),hero,hall,inside,flight,trip,crowd,now,encounter,fight,errand,
         itinerary,waypoint,fullScene:fullScene&&view==='study',objective:walkObjective(),rivals:fieldRivals()});
+      if(view==='north'||view==='sweets'){
+        const {x,y}=terrain.project({x:0,y:126/24});
+        JohokuTown.plazaExit(ctx,x,y);
+      }
     }else if(view==='title')JohokuTitle.draw(ctx,wide,high,now);
     else if(['road','north','sweets'].includes(view))JohokuTown.draw(ctx,wide,high,p,view,{...hero,crowd,fight,encounter});
-    else if(view==='walk')JohokuWalkArt.draw(ctx,wide,high,trip,p,now,walkObjective(),0,fight||errand,fieldRivals());
+    else if(view==='walk')JohokuWalkArt.draw(ctx,wide,high,trip,p,now,walkObjective(),0,fight||errand,fieldRivals(),waypoint);
     else if(flight)JohokuHallArt.stairs(ctx,wide,high,flight,p,now);
     else if(view==='corridor')JohokuHallArt.draw(ctx,wide,high,hall,p,now,itinerary?.label||S.nextStage(p)?.room);
     else if(encounter?.outside)JohokuHallArt.chase(ctx,wide,high,hall,p,now,encounter,fight);
     else if(view==='study'){
       const actor=inside.actor;
-      sceneLeft=clamp(actor.x-wide/2,0,960-wide);
+      const edge=clamp(actor.x-wide/2,0,960-wide);
+      if(sceneLeft!==edge){
+        sceneLeft=edge;
+        ambience.style.transform=edge?'translateX('+(-edge*parseFloat(field.style.width)/wide)+'px)':'';
+      }
       ctx.translate(-sceneLeft,0);
       if(fight)fight.draw(ctx,sceneLeft,wide);
       else{

@@ -5,37 +5,37 @@
   const H=JohokuHall,{roomDepth:depth,roomScale}=JohokuLocations3D;
   const wood='#865632',iron='#625f56',plaster='#d1c5ad',trim='#665341';
   const bookColors=['#c89847','#916c56','#445f6a','#914330','#32624b','#b8b4a1','#415077','#dbc899'];
-  const shelves={
-    library:[[185,305,185,42],[480,305,188,42],[765,305,166,42],[220,438,245,61],[662,438,230,61]],
-    hall:Array.from({length:4},(_,i)=>[[252,272+i*66,270,40],[650,272+i*66,270,40]]).flat(),
-    junior:[[212,306,130,66],[580,407,120,42]],
-    senior:[[258,315,128,46],[624,384,104,76]]
+  // One floor plan in walking coordinates, also used for the painted view.
+  const layout={
+    library:[[185,305,185,42,'books'],[480,305,188,42,'books'],[765,305,166,42,'racks'],
+      [220,438,245,61,'table'],[662,438,230,61,'table']],
+    hall:Array.from({length:4},(_,i)=>[252,650].map(x=>[x,272+i*66,270,40,'seats'])).flat(),
+    junior:[[212,306,130,66,'tree'],[580,407,120,42,'bench']],
+    senior:[[258,315,128,46,'bench'],[624,384,104,76,'tree']]
   };
   const tablePitch=.305,tableSide=.443,seatPitch=.557,seatInset=.096;
   function visit(id){
-    const blocks=shelves[id].map(([x,y,w,d])=>({l:x-w/2-24,r:x+w/2+24,t:y-d/2-11,b:y+d/2+11}));
-    if(id==='hall')blocks.push({
-      l:480+platform.left*96-24,r:480+platform.right*96+24,t:137,b:148+platform.depth*roomScale+11
+    const furniture=layout[id].map(([x,y,w,d,kind])=>{
+      const chairs=[];
+      if(kind==='table')for(const side of [-1,1])for(let j=-1;j<=1;j++)
+        chairs.push({x:x+j*w*tablePitch,y:y+side*tableSide*roomScale,dir:-side*Math.PI/2});
+      if(kind==='seats')for(let j=-2;j<=2;j++)
+        chairs.push({x:x+j*seatPitch*96,y:y+seatInset*roomScale,dir:-Math.PI/2});
+      return {x,y,w,d,kind,chairs};
     });
+    const blocks=furniture.map(({x,y,w,d})=>({l:x-w/2-24,r:x+w/2+24,t:y-d/2-11,b:y+d/2+11}));
+    const dais=id==='hall'?{l:480+platform.left*96,r:480+platform.right*96,b:148+platform.depth*roomScale}:null;
+    if(dais)blocks.push({l:dais.l-24,r:dais.r+24,t:137,b:dais.b+11});
     const space=H.floorSpace(50,910,169,544,blocks);
     // The room's existing blocked furniture includes the chairs. Seat
     // bystanders there, leaving every route to the doors and shelves clear.
-    const seated=[];
-    if(id==='library'){
-      for(const [i,j,side] of [[3,-1,1],[3,1,-1],[3,0,-1],[4,-1,1],[4,1,-1]]){
-        const [x,y,width]=shelves[id][i];
-        seated.push({x:x+j*width*tablePitch,y:y+side*tableSide*roomScale,dir:-side*Math.PI/2});
-      }
-    }else if(id==='hall'){
-      for(const [i,j] of [[0,-1],[0,0],[1,1],[2,1],[3,-2],[3,-1],[4,0],[6,-2],[7,2]]){
-        const [x,y]=shelves[id][i];
-        seated.push({x:x+j*seatPitch*96,y:y+seatInset*roomScale,dir:-Math.PI/2});
-      }
-    }
+    const occupied=id==='library'?[[3,3],[3,2],[3,1],[4,3],[4,2]]:
+      id==='hall'?[[0,1],[0,2],[1,3],[2,3],[3,0],[3,1],[4,2],[6,0],[7,4]]:[];
+    const seated=occupied.map(([i,j])=>furniture[i].chairs[j]);
     const actor={...H.serviceEntry.start,phase:0,moving:false};
     return Object.assign(H.walker(actor,space,245),{
       label:id==='hall'?'講堂':H.services[id].label,
-      floor:id,desks:[],seated,service:id,entry:H.serviceEntry
+      floor:id,desks:[],seated,furniture,dais,service:id,entry:H.serviceEntry
     });
   }
   function floor(w,open,id){
@@ -445,21 +445,18 @@
       w.sign(-3.92,1.064,.77,.94,.213,'自動販売機','#822d20','#ffffff');
     }
     if(id==='hall')stage(w);
-    for(const [i,[u,v,s,t]] of shelves[id].entries()){
+    for(const [i,[u,v,s,t,kind]] of layout[id].entries()){
       const x=(u-480)/96,y=(v-148)/roomScale,width=s/96,d=t/roomScale;
-      if(id==='library'){
-        if(i<2)bookcase(w,x,y,width,d,i);
-        else if(i===2)paperbacks(w,x,y,width);
-        else readingTable(w,x,y,width,d);
-      }else if(yard){
-        if((id==='junior')===!i){
-          w.box(x,y,0,width,d,.17,'#9f907e',0,'concrete');
-          w.box(x,y,.17,width-.16,d-.16,.04,'#6d5e3c',0,'soil');
-          w.tree(x,y,.21,5.77,i+5,true);
-        }else{
-          for(let j=0;j<5;j++)w.box(x,y-.25+j*.122,.49,width,.11,.045,wood,0,'wood');
-          for(const a of [-1,1])w.box(x+a*width*.399,y,0,.123,.524,.5,iron);
-        }
+      if(kind==='books')bookcase(w,x,y,width,d,i);
+      else if(kind==='racks')paperbacks(w,x,y,width);
+      else if(kind==='table')readingTable(w,x,y,width,d);
+      else if(kind==='tree'){
+        w.box(x,y,0,width,d,.17,'#9f907e',0,'concrete');
+        w.box(x,y,.17,width-.16,d-.16,.04,'#6d5e3c',0,'soil');
+        w.tree(x,y,.21,5.77,i+5,true);
+      }else if(kind==='bench'){
+        for(let j=0;j<5;j++)w.box(x,y-.25+j*.122,.49,width,.11,.045,wood,0,'wood');
+        for(const a of [-1,1])w.box(x+a*width*.399,y,0,.123,.524,.5,iron);
       }else auditoriumRow(w,x,y,width);
     }
   }
@@ -881,7 +878,7 @@
       if(id==='basketMatch')return basketballHall(w);
       if(id==='kendoMatch')return kendoHall(w);
       walls(w,open);
-      if(shelves[id]){
+      if(layout[id]){
         if(id==='library')readingRoom(w);
         furniture(w,id);
         if(id==='library')w.sign(-.9,.104,2.42,3,.43,'図 書 館　　静 粛 に','#314535','#fff6d7');

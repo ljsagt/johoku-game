@@ -33,6 +33,37 @@
     return x>=f.x&&x<=f.x+f.w&&y>=f.y&&y<=f.y+f.h&&
       !(y>steps.y&&x>=steps.x-3&&x<=steps.x+steps.w+3);
   }
+  // Combat coordinates describe a fixed patch of dirt. A different camera
+  // changes the direction of a key press, never the reach of a tackle.
+  const pitchToWorld=({x,y})=>({x:296.5*unit+(x-480)/72,y:151*unit+(y-332)/58});
+  const worldToPitch=({x,y})=>({x:480+(x-296.5*unit)*72,y:332+(y-151*unit)*58});
+  function fieldView(direction){
+    function locate(a){
+      return {...worldToPitch({x:a.x*unit,y:a.y*unit}),dir:a.dir,moving:a.moving,phase:a.phase};
+    }
+    function plan(actor){
+      const {x,y}=pitchToWorld(actor);
+      return {x:x/unit,y:y/unit};
+    }
+    return {
+      locate,plan,
+      direction(x,y){
+        const step=direction(x,y);
+        const dx=step.x*72,dy=step.y*58,d=Math.hypot(dx,dy)||1;
+        return {x:dx/d,y:dy/d};
+      },
+      sync(a,actor){
+        const p=plan(actor);
+        if(!walkable(p.x,p.y))return false;
+        Object.assign(a,p,{dir:actor.dir,moving:actor.moving,phase:actor.phase});
+        return true;
+      },
+      near(a){
+        const {x,y}=locate(a);
+        return Math.hypot((x-480)/425,(y-332)/202)<1;
+      }
+    };
+  }
   // A fight can follow the player all the way to the outside track. Step
   // across their path, then rejoin the moving drill, not its old position.
   function sidestep(group,id,actor,x,y,time,vertical=false){
@@ -323,5 +354,5 @@
     return {actor,spots:places,disengaged:!!saved&&start.disengaged===true,step,go,stop,pick,get path(){return path;},get goal(){return path.at(-1)||null;},
       get near(){return sideDoor(actor)||places.find(s=>distance(actor,s)<13);}};
   }
-  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding,onField,sidestep,unit,fixtures};
+  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding,onField,sidestep,unit,fixtures,fieldView,pitchToWorld,worldToPitch};
 })();

@@ -1,5 +1,6 @@
 """Native two-finger gestures and mouse chords. Chrome's touch protocol drives the actual DOM."""
 from pathlib import Path
+import sys
 from projection import observe
 from playwright.sync_api import sync_playwright
 
@@ -12,6 +13,9 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e:errors.append(str(e)))
     observe(page)
     page.goto(url)
+    flat='2d' in sys.argv
+    if flat:
+        page.get_by_role('button',name='2D 軽量',exact=True).tap()
     device=page.context.new_cdp_session(page)
 
     def touch(kind,*points):
@@ -25,16 +29,21 @@ with sync_playwright() as pw:
             localStorage.setItem(JohokuSaves.key,JSON.stringify(s));
         }""")
         page.reload()
+        page.evaluate("""()=>{
+            const make=JohokuCombat.create;
+            JohokuCombat.create=(...args)=>window.currentFight=make(...args);
+        }""")
         page.get_by_role('button',name='続きから').tap()
         page.locator('#game[data-view=corridor]').wait_for()
         if shift:
             page.keyboard.down('ShiftLeft')
         page.keyboard.press('e')
         page.locator('#dock [data-do=fire]').wait_for()
-        page.wait_for_function("()=>frame3D.state?.fight")
+        assert page.locator('#game').get_attribute('data-graphics')==('2d' if flat else '3d')
+        page.wait_for_function("()=>window.currentFight")
         page.evaluate("""()=>{
             window.inputs=[];
-            const f=frame3D.state.fight, step=f.step;
+            const f=currentFight, step=f.step;
             f.step=(dt,i)=>{
                 inputs.push({...i,target:i.target&&[i.target.x,i.target.y]});
                 return step(dt,i);
@@ -68,7 +77,7 @@ with sync_playwright() as pw:
     page.wait_for_function("()=>inputs.at(-1)?.fire")
     touch('Start',left,right)
     page.wait_for_timeout(150)
-    assert page.evaluate("frame3D.state.fight.specialWait>0&&inputs.at(-1).fire"),'second thumb must cast the skill'
+    assert page.evaluate("currentFight.specialWait>0&&inputs.at(-1).fire"),'second thumb must cast the skill'
     touch('End')
     start(shift=True)
     page.keyboard.down('ArrowRight')
@@ -76,7 +85,10 @@ with sync_playwright() as pw:
     assert not page.evaluate("inputs.find(i=>i.x||i.y).run"),'held Shift must survive a door transition'
     page.keyboard.up('ShiftLeft')
     page.wait_for_function("()=>inputs.at(-1).run")
-    page.wait_for_function("()=>frame3D.people.some(a=>a.kind==='hero'&&a.moving&&a.run)")
+    if flat:
+        page.wait_for_function("()=>currentFight.player.moving")
+    else:
+        page.wait_for_function("()=>frame3D.people.some(a=>a.kind==='hero'&&a.moving&&a.run)")
     page.keyboard.up('ArrowRight')
     page.keyboard.down('7')
     page.wait_for_function("()=>inputs.filter(i=>i.secondary).length>=3")
@@ -92,5 +104,5 @@ with sync_playwright() as pw:
     page.mouse.up(button='left')
     page.wait_for_function("()=>!inputs.at(-1).fire")
     assert not errors,errors
-    print("PASS Chrome two-finger drag + both attacks, door with held Shift, stride, held 7 and mouse chord")
+    print("PASS Chrome","2d" if flat else "3d","two-finger drag + both attacks, door with held Shift, stride, held 7 and mouse chord")
     browser.close()

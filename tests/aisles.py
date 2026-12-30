@@ -6,7 +6,8 @@ from projection import observe
 
 game=(Path(__file__).resolve().parents[1]/"johoku-game.html").as_uri()
 with sync_playwright() as pw:
-    for engine in sys.argv[1:] or ["webkit"]:
+    flat="2d" in sys.argv
+    for engine in [arg for arg in sys.argv[1:] if arg!="2d"] or ["webkit"]:
         browser=pw.chromium.launch(channel="chrome") if engine=="chrome" else getattr(pw,engine).launch()
         page=browser.new_page(has_touch=True,locale="ja-JP")
         errors=[]
@@ -17,6 +18,8 @@ with sync_playwright() as pw:
         def tap(text):
             page.get_by_role('button',name=text,exact=True).tap()
 
+        if flat:
+            tap("2D 軽量")
         for w,h in [(1280,800),(390,844)]:
             page.set_viewport_size({'width':w,'height':h})
             page.evaluate("""()=>{
@@ -55,6 +58,7 @@ with sync_playwright() as pw:
               }while(performance.now()<end);
               throw new Error('Classroom was never rendered');
             }""")
+            assert webgl!=flat,(engine,w,h,"wrong display")
             if webgl:
                 page.evaluate("""()=>{
                   window.floorPoint=([x,y,z])=>{
@@ -108,4 +112,5 @@ with sync_playwright() as pw:
             page.locator('#game[data-view=corridor]').wait_for()
             assert not errors,errors
             print(engine,w,h,"3D" if webgl else "Canvas","PASS all aisles, crossing, blackboard and exit",flush=True)
+        page.close()
         browser.close()

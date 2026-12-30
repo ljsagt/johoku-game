@@ -5,6 +5,25 @@
   const teal = '#217676', slate = '#375165', blue = '#265784';
   let g;
 
+  // Streets and school grounds stamp hundreds of the same soft shadows.
+  // WebKit can otherwise redo the color conversion for every rectangle.
+  const glows = new Map();
+  function drawGlow(ctx, x, y, rx, ry, color) {
+    let tile = glows.get(color);
+    if (!tile) {
+      tile = ctx.canvas.ownerDocument.createElement('canvas');
+      tile.width = tile.height = 128;
+      const brush = tile.getContext('2d');
+      const fade = brush.createRadialGradient(64, 64, 0, 64, 64, 64);
+      fade.addColorStop(0, color);
+      fade.addColorStop(1, color.slice(0, 7) + '00');
+      brush.fillStyle = fade;
+      brush.fillRect(0, 0, 128, 128);
+      glows.set(color, tile);
+    }
+    ctx.drawImage(tile, x - rx, y - ry, 2 * rx, 2 * ry);
+  }
+
   function box(x, y, w, h, color) {
     g.fillStyle = color;
     g.fillRect(x, y, w, h);
@@ -1240,5 +1259,5 @@
     g.restore();
   }
 
-  globalThis.JohokuLandmarks = { draw, stationMosaic, stationPrint, stationPanel, drawCar, drawGateScene, blastAt, blastEnd };
+  globalThis.JohokuLandmarks = { draw, drawGlow, stationMosaic, stationPrint, stationPanel, drawCar, drawGateScene, blastAt, blastEnd };
 })();
