@@ -39,23 +39,24 @@ test('gate, pitch and street encounter use the same metres and never recenter th
 });
 test('the same rugby teacher and name stay at the gate on approach, arrival and dismissal',t=>{
   require('../campus-3d.js');
-  const W=JohokuWorld3D,display=W.display,people=[],labels=[];
+  const W=JohokuWorld3D,display=W.display,people=[],labels=[],campuses=new Set();
   t.after(()=>{W.display=display;});
   W.display=()=>({
     start(w,h,p,turn,span){people.length=labels.length=0;return W.camera(w,h,p,span,turn);},
-    person(a){people.push(a);},layer(){},render(){}
+    person(a){people.push(a);},layer(id){if(id.startsWith('campus-'))campuses.add(id);},render(){}
   });
   const screen=V.create({getContext:()=>({}),addEventListener(){}});
   const ctx=new Proxy({canvas:{width:960},measureText:()=>({width:42}),fillText(s){labels.push(s);}},
     {get:(o,k)=>o[k]||(()=>{})});
-  const p={...JohokuSchool.fresh(),m:JohokuRoute.length-3,threat:null};
+  const p={...JohokuSchool.fresh(),face:3,m:JohokuRoute.length-3,threat:null};
   const trip=JohokuWalk.create(),gate=L.ground(trip.actor);
   let post;
   for(const [now,view,direction] of [[0,'road',1],[1,'walk',1],[3,'walk',1],[4,'road',-1],[6,'road',-1]]){
-    p.direction=direction;p.charred=now>2;
+    p.direction=direction;p.charred=now>2;p.year=now<6?5:6;
     assert.ok(screen.uses(view));
     screen.draw(ctx,960,640,{view,p,now,trip:view==='walk'?trip:null,hero:{dir:0},rivals:[],crowd:{people:[]}});
     const teachers=people.filter(a=>a.kind==='teacher');
+    assert.equal(people.find(a=>a.kind==='hero').face,p.face,'same face on the street and in the forecourt');
     assert.equal(teachers.length,1);
     const [{x,y,coach}]=teachers;
     assert.equal(coach,'turf');
@@ -64,6 +65,7 @@ test('the same rugby teacher and name stay at the gate on approach, arrival and 
     post??={x,y};
     assert.deepEqual({x,y},post,'the camera turns, the teacher does not teleport');
   }
+  assert.equal(campuses.size,3,'a cached wreck must not hide the new bonnet on the next school year’s approach');
 });
 
 test('no WebGL 2 keeps the original renderer available, without retrying the lost context every frame',()=>{

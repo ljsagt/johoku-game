@@ -43,6 +43,17 @@ with sync_playwright() as pw:
         assert not page.locator("dialog[open]").count(), "a reload should stop outside the classroom"
         tap("高3I組に入る")
         page.locator("#game[data-view=physics]").wait_for()
+        dialogue=page.locator("dialog[open]")
+        opening=dialogue.inner_text()
+        assert "今日は特別に大学物理を教える" in opening and "数学Ⅲ" not in opening
+        assert "ENSTEIN" in opening and "L君「先生、Iが抜けています」" in opening
+        assert "λ" not in opening and "アキ〇" not in opening
+        tap("先生の手元を見る")
+        pause=dialogue.inner_text()
+        assert "EINSTEIN" in pause and "えー、なんだっけ" in pause and "λ" not in pause
+        tap("前の席を見る")
+        answer=dialogue.inner_text()
+        assert "田村君「先生、そこはλです」" in answer and "−λT" in answer and "アキ〇" not in answer
         # The lecturer stands behind the front row. Both pupils in front of
         # the raised desk must keep their dark hair in all three lessons.
         assert page.evaluate("""async()=>{
@@ -64,18 +75,26 @@ with sync_playwright() as pw:
                 return xs.every((x,i)=>Math.abs(hair(x)-before[i])<9);
             });
         }"""), "the lecturer's desk covers a pupil in the new six-seat front row"
-        for w,h in [(390,844),(320,568),(844,390),(1280,800)]:
-            page.set_viewport_size({"width":w,"height":h})
-            page.wait_for_timeout(230)
-            # Measure before tapping. A test runner can scroll a clipped button into view.
-            assert page.evaluate("""() => {
-                const s = document.querySelector('dialog[open]');
-                const button = s.querySelector('.primary').getBoundingClientRect();
-                return button.bottom <= s.getBoundingClientRect().bottom && s.scrollWidth===s.clientWidth
-                    && [...s.querySelectorAll('[role=math]')].every(line=>line.scrollWidth===line.clientWidth);
-            }"""), (w,h)
-            tap("背景を見る")
-            tap("会話に戻る")
+        for final in (False,True):
+            if final:
+                tap("最後の板書を見る")
+                assert "ハッタリ dt ＝ アキ〇" in dialogue.inner_text()
+                assert page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1')).stage")==0
+            for w,h in [(390,844),(320,568),(480,320),(568,320),(844,390),(1024,581),(1280,800)]:
+                page.set_viewport_size({"width":w,"height":h})
+                page.wait_for_timeout(230)
+                # A runner can scroll a clipped button into view. Keep the actual chalkboard
+                # above the dialogue too, so the punchline is visible without preview mode.
+                assert page.evaluate("""() => {
+                    const s = document.querySelector('dialog[open]');
+                    const box=s.getBoundingClientRect(),field=document.querySelector('#field').getBoundingClientRect();
+                    const button = s.querySelector('.primary').getBoundingClientRect();
+                    return button.bottom <= box.bottom && s.scrollWidth===s.clientWidth
+                        && field.top+.38*field.height+5 < box.top
+                        && [...s.querySelectorAll('[role=math]')].every(line=>line.scrollWidth===line.clientWidth);
+                }"""), (w,h,final)
+                tap("背景を見る")
+                tap("会話に戻る")
         tap("授業を終える")
         page.locator("#game[data-view=study] #location").filter(has_text="高3I組").wait_for()
         assert not page.locator("dialog[open]").count()
@@ -86,9 +105,9 @@ with sync_playwright() as pw:
         assert page.evaluate("""() => {
             const p=JSON.parse(localStorage.getItem('johoku.rokunen.v1'));
             return p.won===9 && JohokuSchool.nextStage(p).kind==='rounds'
-                && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='rounds,errand,turf';
+                && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='rounds,errand,exam,turf';
         }""")
-        # The globe suit is an opt-in challenge, never a required first-year lesson.
+        # The first-year practice is optional. The required demonstration is in 高２.
         page.evaluate("""()=>{
           const p=Object.assign(JohokuSchool.fresh(),{name:'北野',place:'corridor',hall:{label:'中1C組'}});
           localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));

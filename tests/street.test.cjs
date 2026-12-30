@@ -8,6 +8,58 @@ const profile=extra=>({...S.fresh(),name:'田中',threat:null,rivalType:'bullies
 const checkpoint=p=>S.restore(JSON.parse(JSON.stringify(p)));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
+test('the shorter road takes about half the time both ways without shrinking a shoulder, building or crosswalk',()=>{
+  require('../street.js');
+  assert.ok(Math.abs(R.stops[5].m-R.stops[4].m-73)<.1);
+  assert.ok(Math.abs(R.shopTurn-R.stops[5].m-21.51)<.1);
+  assert.ok(Math.abs(distance(...R.shops)-16.93)<.1);
+  for(const direction of [-1,1]){
+    const crowd=JohokuStreet.crowd(),p=profile({m:direction>0?0:R.length,direction});
+    const goal={m:direction>0?R.length:0,side:0};
+    let event,frames=0,stops=0;
+    while(frames++<3300){
+      event=crowd.travel(1/60,p,{goal},8.5/60);
+      if(event==='sweets'){p.shopStop=p.trip;stops++;}
+      else if(event)break;
+    }
+    assert.equal(event,direction>0?'gate':'station');
+    assert.equal(stops,1);
+    assert.ok(frames/60>45&&frames/60<53,frames/60+' seconds at the original walking speed');
+    assert.ok(Math.abs(distance(R.position({m:p.m,side:-4}),R.position({m:p.m,side:4}))-8)<.001);
+  }
+});
+
+test('a pre-shortcut checkpoint follows its original bend and pending rival, exactly once',()=>{
+  const old=profile({direction:-1,side:1.7,threat:310});
+  delete old.roadVersion;
+  const stops=[0,134.32070947915187,258.55256260815486,275.86989496622897,454.53487702917255,527.531139580776,819.8147324919];
+  for(const [m,now] of [...stops.map((m,i)=>[m,R.stops[i].m]),[549.0406837912769,R.shopTurn]]){
+    const p=checkpoint({...old,m});
+    assert.ok(Math.abs(p.m-now)<1e-7,m+' must remain at its landmark');
+    assert.equal(p.side,1.7);
+    assert.equal(p.direction,-1);
+    assert.ok(p.threat>R.stops[3].m&&p.threat<R.stops[4].m);
+    assert.deepEqual(checkpoint(p),p);
+  }
+  const active=checkpoint({...old,m:310});
+  assert.equal(active.m,active.threat,'resuming actual combat must not skip it');
+  assert.ok(active.m<260);
+  const later=checkpoint({...old,m:650,threat:620});
+  assert.ok(R.shopTurn<later.threat&&later.threat<later.m&&later.m<R.length);
+  assert.equal(S.travel(later,{goal:{m:0,side:0}},500),'rival');
+});
+
+test('random encounters leave escape space before the station, shop and gate on both sides of the crossing',()=>{
+  const p=profile(),spots=[];
+  for(let i=0;i<=100;i++){
+    const rolls=[.1,i/100];
+    S.rollEvent(p,()=>rolls.shift());
+    assert.ok(p.threat>30&&p.threat<R.length-28&&Math.abs(p.threat-R.shopTurn)>=28);
+    spots.push(p.threat);
+  }
+  assert.ok(spots.some(m=>m<R.shopTurn)&&spots.some(m=>m>R.shopTurn),'the last residential street stays playable');
+});
+
 test('a lateral step follows both bends at the school without jumping across another walker',()=>{
   for(const side of [-4,-2.7,0,2.7,4]){
     for(const s of R.segments){
@@ -105,9 +157,9 @@ test('the four-percent adult chance is separate from reputation and the configur
 test('express trips in either direction keep shop, rival and arrival order without overlapping any pedestrian',()=>{
   require('../street.js');
   for(const sign of [-1,1]){
-    const p=profile({m:sign===1?0:R.length,direction:sign,threat:343});
+    const p=profile({m:sign===1?0:R.length,direction:sign,threat:R.stops[3].m+25});
     const crowd=JohokuStreet.crowd(),seen=[];
-    assert.equal(crowd.people.length,60);
+    assert.ok(Math.abs(R.length/crowd.people.length-13.66)<.5,'preserve the original density after shortening the road');
     for(let i=0;i<530;i++){
       const event=crowd.travel(1/60,p,{goal:{m:sign===1?R.length:0,side:0}},165/60);
       const here=R.position(p);
@@ -147,8 +199,9 @@ test('during a street fight passers-by keep clear without disappearing or becomi
   crowd.step(0,p);
   const actor=crowd.people.find(a=>a.m>185&&a.m<212);
   p.m=actor.m;
+  const count=crowd.people.length;
   for(let i=0;i<60;i++)crowd.step(1/60,p,true);
-  assert.equal(crowd.people.length,60);
+  assert.equal(crowd.people.length,count);
   assert.ok(crowd.people.every(a=>['passer','student'].includes(a.kind)));
   assert.ok(Math.abs(actor.side)>=3.55);
 });
@@ -156,7 +209,7 @@ test('during a street fight passers-by keep clear without disappearing or becomi
 function roadFrame(loaded=false){
   const {runInNewContext}=require('node:vm');
   const {readFileSync}=require('node:fs');
-  const actors=[],text=[],fills=new Set();
+  const actors=[],text=[],fills=new Set(),cars=[];
   const gradient=()=>({addColorStop(){}});
   function createElement(){
     const canvas={ownerDocument:{getElementById(id){if(loaded&&id==='streetsArt')return {naturalWidth:1536};}}},alpha=[];
@@ -171,12 +224,13 @@ function roadFrame(loaded=false){
     return canvas;
   }
   const world={
-    JohokuRoute:R,JohokuLandmarks:{...JohokuLandmarks,draw(g,k,x,y){if(k==='station')JohokuLandmarks.draw(g,k,x,y);},drawCar(){}},document:{createElement},DOMMatrix:class{scale(){}},
+    JohokuRoute:R,JohokuSchool:S,JohokuLandmarks:{...JohokuLandmarks,draw(g,k,x,y){if(k==='station')JohokuLandmarks.draw(g,k,x,y);},
+      drawCar(g,x,y,w,h,charred,repairing){cars.push({charred,repairing});}},document:{createElement},DOMMatrix:class{scale(){}},
     JohokuPeople:{apparentHeight:o=>o.height,draw(ctx,x,y,o){actors.push({...o,alpha:ctx.globalAlpha});}}
   };
   runInNewContext(readFileSync(require.resolve('../town.js'),'utf8'),world);
   const ctx=createElement().getContext('2d');
-  return {actors,text,fills,draw:(p,hero,mode='road')=>world.JohokuTown.draw(ctx,960,640,p,mode,hero)};
+  return {actors,text,fills,cars,draw:(p,hero,mode='road')=>world.JohokuTown.draw(ctx,960,640,p,mode,hero)};
 }
 
 for(const [mode,loaded] of [['road',false],['road',true],['north',true]]){
@@ -193,11 +247,26 @@ for(const [mode,loaded] of [['road',false],['road',true],['north',true]]){
   });
 }
 
+test('the elementary school keeps its number and a tiled place name on the classic route',()=>{
+  const {text,fills,draw}=roadFrame(true);
+  draw(profile({m:R.stops[3].m+20,direction:1}),{time:0,dir:1.2,crowd:{people:[]}});
+  assert.ok(!text.some(s=>s.includes('上板橋')));
+  assert.ok(text.includes('第四小学校'));
+  JohokuLandmarks.stationMosaic(1,(u,v,color)=>assert.ok(fills.has(color),'the place name remains pixelated'));
+});
+
+test('from the street, only the sixth year sees the partly repaired car',()=>{
+  const {cars,draw}=roadFrame();
+  for(const year of [5,6])draw(profile({m:R.length-2,year,charred:true}),{time:0,dir:1.2,crowd:{people:[]}});
+  assert.deepEqual(cars,[{charred:true,repairing:false},{charred:true,repairing:true}]);
+});
+
 test('the classic street shows 肉 at the gate on the way in and on the way home',()=>{
   const {actors,text,draw}=roadFrame();
   for(const direction of [1,-1]){
     actors.length=text.length=0;
-    draw(profile({m:R.length-2,direction}),{time:0,dir:1.2,crowd:{people:[]}});
+    draw(profile({m:R.length-2,direction,face:4}),{time:0,dir:1.2,crowd:{people:[]}});
+    assert.equal(actors.find(a=>a.kind==='hero')?.face,4);
     assert.equal(actors.find(a=>a.kind==='teacher')?.coach,'turf');
     assert.ok(text.some(s=>s.includes('肉')));
   }

@@ -124,8 +124,9 @@ with sync_playwright() as playwright:
     tap("中1A組へ")
     enter_fight()
     assert active.get_attribute("aria-label") == "通学カバン"
+    # Count the middle shortcuts independently from the two stacked attack/selector pairs.
     # A long weapon name, two-digit item counts and both PE commands must all fit.
-    for width, height, rows in ((320, 568, 2), (568, 320, 1), (755, 440, 1), (881, 620, 1), (1180, 820, 1)):
+    for width, height, rows in ((320, 568, 3), (568, 320, 2), (755, 440, 2), (881, 620, 1), (1180, 820, 1)):
         page.set_viewport_size({"width": width, "height": height})
         layout = page.evaluate("""async () => {
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -134,7 +135,7 @@ with sync_playwright() as playwright:
             const rendered=frame3D.state.fight.player;
             const [x,y]=frame3D.screen(rendered);
             const feetClear=rect('dock').top>y&&document.elementFromPoint(x,y)?.id==='field';
-            return [new Set(keys.map(b=>b.offsetTop)).size,feetClear,
+            return [new Set(keys.filter(b=>!b.closest('.attackSlot')).map(b=>b.offsetTop)).size,feetClear,
                     keys.every(b => {
                         const r=b.getBoundingClientRect();
                         return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));

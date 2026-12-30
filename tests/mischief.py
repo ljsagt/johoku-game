@@ -57,7 +57,9 @@ with sync_playwright() as playwright:
         assert portrait.bounding_box()["width"] >= 120
         tap("面談を終える")
 
-    load(m=810)
+    page.goto(game)
+    approach=page.evaluate("JohokuRoute.length-10")
+    load(m=approach)
     tap("身支度")
     assert "ワル度" in dialog.inner_text()
     assert "発見率 19％" in page.locator(".outfits button").filter(has_text="指定外のシャツ").inner_text()
@@ -69,7 +71,7 @@ with sync_playwright() as playwright:
     page.locator("#game[data-view=walk]").wait_for()
     assert not dialog.count() and saved()["scolded"] == 0
 
-    load(year=2, m=810, bad=100, summons=1, summonYear=1)
+    load(year=2, m=approach, bad=100, summons=1, summonYear=1)
     tap("身支度")
     tap("指定外のシャツ", False)
     assert "正装" in dialog.inner_text() and saved()["summons"] == 2
@@ -125,8 +127,8 @@ with sync_playwright() as playwright:
     tap("店を出る")
     assert saved()["summons"] == 1 and not dialog.count()
 
-    for outcome, action in [("friends", None), ("caught", "今すぐ行く"), ("stars", "ゾノと当番を交代する")]:
-        load(place="walk", year=4, stage=3, outside={"x":330,"y":452})
+    for outcome, action in [("friends", None), ("caught", "今すぐ行く"), ("stars", "カノと当番を交代する")]:
+        load(place="walk", year=4, stage=4, outside={"x":330,"y":452})
         # The assembly hall stays accessible. Only the passage hosts the preparations.
         page.keyboard.press("h")
         page.locator("#game[data-view=study] #location").filter(has_text="講堂").wait_for()
@@ -156,7 +158,7 @@ with sync_playwright() as playwright:
         assert ("彼女" in dialog.inner_text()) == (outcome == "stars")
         tap("ＭＤをしまう")
         p=saved()
-        assert p["festival"] == outcome and p["stage"] == 4
+        assert p["festival"] == outcome and p["stage"] == 5
         assert p["bad"] == (12 if action else 0) and p["scolded"] == (1 if outcome == "caught" else 0)
     assert not errors, errors
     assert not outbound, outbound

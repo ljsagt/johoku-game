@@ -610,7 +610,7 @@
     box('#ffdf92',-50,-13,98,27);
     for(const x of [-50,48])oval('#143657',x,0,4,4);
     for(let i=0;i<5;i++)box('#674133',23,-11+i*5,1,3);
-    lettering('上板橋',-11,1,16,'#183a51');
+    JohokuLandmarks.stationPrint(g,-11,1,2.55);
     g.restore();
     lettering('J北祭',109,109,33,'#061831');
     lettering('J北祭',107,106,33,'#fff8dc');
@@ -734,10 +734,22 @@
     box('#263f4b',425,301,116,51);
     box('#af8757',428,308,110,42);
     box('#ece4cb',428,308,110,20);
-    lettering('上板橋　改札',483,319,14,'#213745');
+    JohokuLandmarks.stationPrint(g,462,318,2.1);
+    lettering('改札',511,319,14,'#213745');
     box('#27354a',445,336,77,6);
   }
-  function draw(ctx, kind, time=0) {
+  // The detailed plates already contain the destination and its reading.
+  // Cover both in source coordinates while caching the scene, before zooming.
+  function printedTicket(x,y,angle,w,h){
+    g.save();
+    g.translate(x,y);g.rotate(angle);g.scale(w/23,h/10);
+    box('#f3d9a2',-11.5,-5,23,10);
+    box('#203452',-11.5,-5,23,3.6);
+    JohokuLandmarks.stationMosaic('kana',(u,v,color)=>box(color,u-11.5,v-4.7,1.06,1.06));
+    JohokuLandmarks.stationPrint(g,0,1.8,1);
+    g.restore();
+  }
+  function draw(ctx, kind, time=0, pupil={}) {
     if (!['clock','passage','preparation','arch','plaza'].includes(kind)) return;
     const k=Math.max(1,Math.min(2,Math.ceil(Math.abs(ctx.getTransform().a))));
     const plate=document.getElementById(kind==='arch'?'clubsArt':
@@ -755,6 +767,15 @@
         const half=art.naturalHeight/2;
         const y=kind==='clock'||kind==='preparation'?half:0;
         g.drawImage(art,0,y+2,art.naturalWidth,half-4,0,0,960,600);
+        if(kind==='preparation'||kind==='arch'){
+          g.save();g.scale(960/art.naturalWidth,600/(half-4));g.translate(0,-y-2);
+          if(kind==='preparation')printedTicket(334,1232,-.765,196,71);
+          else{
+            printedTicket(505,215,-.56,80,40);
+            printedTicket(549,426,0,74,34);
+          }
+          g.restore();
+        }
       }
       else if (kind==='clock') winter();
       else if (kind==='plaza') plaza();
@@ -777,7 +798,9 @@
       for(const [x,y,kind,dir] of [[406,462,'hero',-.23],[538,464,'visitor',2.82]]){
         poly('#1a181778',x-10,y-3,x+8,y-2,x-35,y+31,x-64,y+30);
         oval('#180e0ba8',x,y,18,4);
-        JohokuPeople.draw(g,x,y,{kind,dir,height:99,t:time});
+        const lead=kind==='hero';
+        JohokuPeople.draw(g,x,y,{kind,dir,height:99,t:time,face:lead?pupil.face:undefined,
+          bald:lead&&pupil.bald,outfit:lead?pupil.outfit:undefined});
       }
     }else if(kind==='passage'){
       const f=1-Math.exp(-time*1.1);

@@ -1223,7 +1223,7 @@
     box(326, 223, 8, 3, '#fee486');
   }
 
-  function lessonBoard(kind) {
+  function lessonBoard(kind,step) {
     const white = '#f5f8e5', yellow = '#fee486';
     if (kind === 'science') {
       writing('光の反射', 298, 140, 38, 188, yellow, true);
@@ -1245,27 +1245,42 @@
         g.arc(491,204,33,-Math.PI/2+side*.06,-Math.PI/2+side*Math.PI/4,side<0);
         g.stroke();
       }
+    } else if (kind === 'physics' && step===3) {
+      // A clean board for the last line. Keep the pointer to the right of the answer.
+      writing('∫',211,168,72,38,white,true);
+      writing('T',236,136,26,24,white,true);
+      writing('0',232,198,24,22,white,true);
+      writing('ハッタリ',307,169,34,114,white,true);
+      writing('dt',387,169,37,37,white,true);
+      writing('=',423,169,33,25,white,true);
+      writing('アキ〇',490,169,36,101,yellow,true);
+      line(yellow,2.3,442,194,496,193,541,195);
     } else if (kind === 'physics') {
-      writing('ENSTEIN', 392, 133, 39, 314, yellow, true);
+      writing(step?'EINSTEIN':'ENSTEIN', 392, 133, 39, 314, yellow, true);
       line(yellow, 2.5, 298, 152, 379, 151, 482, 152);
       // A small light clock in the corner of the board.
       for (const y of [115,149]) line(white, 2, 203, y, 258, y);
       line(yellow, 2, 210, 147, 230, 116, 251, 147);
       line(white, 1.7, 230, 124, 230, 142);
-      // Set the limits and powers independently to avoid tiny fallback glyphs.
-      writing('λ > 0', 550, 122, 18, 69, white, true);
-      writing('T は一定', 550, 142, 16, 74, white, true);
-      writing('∫', 216, 184, 50, 34, white, true);
-      writing('T', 234, 166, 20, 22, white, true);
-      writing('0', 229, 206, 20, 21, white, true);
-      writing('e', 262, 191, 34, 22, white, true);
-      writing('−λt', 294, 177, 20, 55, white, true);
-      writing('dt', 338, 191, 30, 39, white, true);
-      writing('=', 376, 191, 31, 28, white, true);
-      writing('1−e', 426, 176, 28, 64, white, true);
-      writing('−λT', 477, 167, 18, 59, white, true);
-      line(white, 2.1, 396, 191, 505, 191);
-      writing('λ', 451, 207, 28, 28, white, true);
+      if(!step)writing('大学物理',392,186,29,170,white,true);
+      else {
+        // Leave the exponent blank until Tamura supplies the missing letter.
+        writing('T は一定', 550, 142, 16, 74, white, true);
+        writing('∫', 216, 184, 50, 34, white, true);
+        writing('T', 234, 166, 20, 22, white, true);
+        writing('0', 229, 206, 20, 21, white, true);
+        writing('e', 262, 191, 34, 22, white, true);
+        writing(step===1?'−□t':'−λt', 294, 177, 20, 55, white, true);
+        writing('dt', 338, 191, 30, 39, white, true);
+        if(step===2){
+          writing('λ > 0', 550, 122, 18, 69, white, true);
+          writing('=', 376, 191, 31, 28, white, true);
+          writing('1−e', 426, 176, 28, 64, white, true);
+          writing('−λT', 477, 167, 18, 59, white, true);
+          line(white, 2.1, 396, 191, 505, 191);
+          writing('λ', 451, 207, 28, 28, white, true);
+        }
+      }
     } else {
       writing('I', 262, 144, 52, 66, yellow, true);
       writing('We', 263, 192, 47, 98, white, true);
@@ -1309,9 +1324,10 @@
     g.restore();
   }
 
-  function lecturer(kind) {
+  function lecturer(kind,step) {
     // The physics teacher also gives the first-year science lesson.
     const physics=kind!=='english', mirror=kind==='science';
+    const lastLine=kind==='physics'&&step===3;
     const jacket=physics?'#aba8a5':'#473429', shade=physics?'#444653':'#1d1613', sun=physics?'#fcf1d9':'#8c6d51';
     // Small checks on the shirt, finer flecks on the English teacher's tweed.
     function cloth(fill, d, slope) {
@@ -1330,10 +1346,11 @@
     g.scale(1.1,1.1);
     // Shadow of the pointer, coat and head on the board behind the teacher.
     shape('#100e1259','M1 92 L3 40 Q4 28 15 24 Q3 13 12 0 C27 -19 51 9 36 26 L48 32 L59 71 L39 97 Z');
-    if (mirror) line('#1c121252',4,-34,38,-93,44);
+    if (lastLine) line('#1c121252',4,-34,38,-75,46);
+    else if (mirror) line('#1c121252',4,-34,38,-93,44);
     else line('#1c121252',4,-34,38,-110,8);
     for(const x of [-13,11])line('#191a22',14,x,77,x*1.3,114);
-    const [tx,ty]=mirror?[-101,35.5]:physics?[-125.5,2.7]:[-112.7,12.7];
+    const [tx,ty]=lastLine?[-76,42]:mirror?[-101,35.5]:physics?[-125.5,2.7]:[-112.7,12.7];
     const skin=tint(-18,0,12,10,'#ffe3ac','#cf9061','#80533b');
     cloth(tint(-33,36,-18,41,sun,jacket,shade),'M-14 18 Q-25 20 -29 36 L-30 43 L-35 56 Q-32 63 -25 58 L-12 39Z',.34);
     cloth(tint(-36,38,-47,46,sun,jacket,shade),'M-44 32 L-41 35 L-36 37 L-32 42 Q-27 43 -26 51 L-26 57 Q-28 63 -36 59 L-40 53 L-44 50 L-46 44 L-51 40Z',-.68);
@@ -1499,22 +1516,22 @@
     g.restore();
   }
 
-  function lesson(kind,art) {
+  function lesson(kind,art,step) {
     if(art){
       g.drawImage(art,0,0,960,600);
-      lessonBoard(kind);
+      lessonBoard(kind,step);
       g.save();
       // The two front desks nearest the lecturer occlude the dais, including
       // the pupils' shoulders. Trace the six-seat plate in 960 × 600 units.
       g.clip(new Path2D('M450 85 H720 V270 L690 265 L687 261 C693 252 691 240 678 240 C666 240 663 251 670 263 L657 268 L638 269 L637 279 L637 289 H579 L576 269 L553 266 L551 263 C560 252 554 240 543 240 C530 240 528 251 534 264 L521 268 L505 269 L505 287 H450 Z'));
-      lecturer(kind);
+      lecturer(kind,step);
       g.restore();
       return;
     }
     classroom();
     blankBoard();
-    lessonBoard(kind);
-    lecturer(kind);
+    lessonBoard(kind,step);
+    lecturer(kind,step);
     // The brief fallback before the plate decodes keeps the same five aisles.
     for (let row = 0; row < 6; row++) {
       const spacing = 133 + 6 * row + row * row;
@@ -1533,7 +1550,7 @@
     g.restore();
   }
 
-  function paint(ctx, kind, art) {
+  function paint(ctx, kind, art, step) {
     g = ctx;
     g.save();
     g.lineCap = 'round';
@@ -1542,7 +1559,7 @@
     if (kind === 'hall') hall(art);
     else if (kind === 'library') library();
     else if (kind === 'gym') gym();
-    else lesson(kind,art);
+    else lesson(kind,art,step);
     // Keep the focus on the lectern, reading table or basket.
     const v=g.createRadialGradient(486,245,170,482,292,559);
     v.addColorStop(0,'#14131a00');
@@ -1552,7 +1569,7 @@
     g.restore();
   }
 
-  function draw(ctx, kind, time = 0, anniversary = false) {
+  function draw(ctx, kind, time = 0, anniversary = false, step = 2) {
     if (!['hall', 'library', 'gym', 'science', 'physics', 'english'].includes(kind)) return;
     const doc = ctx.canvas?.ownerDocument;
     const science = kind === 'science' || kind === 'physics';
@@ -1570,14 +1587,17 @@
         backdrop.height=1200;
         backdrop.getContext('2d').scale(2,2);
       }
-      if (lastKind!==kind || lastArt!==art || lastTeacher!==teacher) {
-        paint(backdrop.getContext('2d'),kind,art);
-        lastKind = kind;
+      // The album shows the completed physics example, even just after the joke.
+      const key=kind==='physics'?kind+step:kind;
+      if (lastKind!==key || lastArt!==art || lastTeacher!==teacher) {
+        paint(backdrop.getContext('2d'),kind,art,step);
+        lastKind = key;
         lastArt = art;
         lastTeacher = teacher;
       }
-      ctx.drawImage(backdrop, 0, 0, 960, 600);
-    } else paint(ctx, kind, art);
+      if(kind==='physics'&&step===3)ctx.drawImage(backdrop,240,166,1248,780,0,0,960,600);
+      else ctx.drawImage(backdrop, 0, 0, 960, 600);
+    } else paint(ctx, kind, art,step);
     g = ctx;
     g.save();
     if (kind === 'hall' && anniversary) {

@@ -26,7 +26,7 @@ test('the shakedown starts on the pavement with exactly two opponents, or one ad
   }
 });
 test('street encounters can be won bare-handed on both legs without loading a combat room',()=>{
-  for(const [m,side] of [[212,-2],[270,.25],[415,1.3],[580,-.5]])for(const direction of [-1,1])for(const adult of [true,false]){
+  for(const [m,side] of [[R.stops[2].m-15,-2],[R.stops[3].m+18,.25],[R.stops[4].m-17,1.3],[R.shopTurn+31,-.5]])for(const direction of [-1,1])for(const adult of [true,false]){
     const {fight,p}=shake(adult,m,side,direction);
     for(let i=0;i<2400&&fight.status==='playing';i++)fight.step(1/60,{fire:true});
     assert.equal(fight.status,'won',[m,side,direction,adult,p.hp].join('/'));
@@ -188,6 +188,17 @@ test('returning chalk continues down the street past the old classroom bounds',(
   assert.equal(fight.act('technique'),true);
   fight.step(.25);
   assert.ok(foe.resolve<begin,'a target a few paces ahead is in throwing range');
+});
+
+test('a defeated field opponent stays in club colours when exploration resumes',()=>{
+  const profile={...JohokuSchool.fresh(),year:3,hp:5000,maxHp:5000,ability:[60,60,60]};
+  const space=E.field(JohokuLocations3D.pitch,{x:291,y:154,dir:0,phase:0});
+  const fight=JohokuCombat.create({kind:'soccer',profile,year:3,space});
+  for(let i=0;i<2400&&fight.status==='playing';i++)fight.step(1/60,{fire:true});
+  assert.equal(fight.status,'won');
+  const players=E.fallen(fight,space).filter(a=>a.kind==='enemy');
+  assert.ok(players.length);
+  assert.ok(players.every(a=>a.pose==='down'&&a.sport==='soccer'&&!a.hasBag));
 });
 
 test('a win leaves both bullies on the pavement, with no dependency on the former combat origin',()=>{

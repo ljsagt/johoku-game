@@ -327,15 +327,21 @@
       line('#e8a574',1.3,elbow[0]-3,elbow[1]-2,wrist[0]-2,wrist[1]-4);
       line(tint(shoulder[0]-8,0,shoulder[0]+5,0,'#354561','#16253b','#0c1423'),17,...shoulder,shoulder[0]*.36+elbow[0]*.64,shoulder[1]*.36+elbow[1]*.64);
       g.lineCap='butt';
-      line('#e3d9be',16,shoulder[0]*.52+elbow[0]*.48,shoulder[1]*.52+elbow[1]*.48,shoulder[0]*.29+elbow[0]*.71,shoulder[1]*.29+elbow[1]*.71);
+      line(tint(shoulder[0]-11,0,shoulder[0]+9,0,'#ffe976','#ffce1b','#b07908'),16,
+        shoulder[0]*.78+elbow[0]*.22,shoulder[1]*.78+elbow[1]*.22,
+        shoulder[0]*.42+elbow[0]*.58,shoulder[1]*.42+elbow[1]*.58);
       g.lineCap='round';
       oval(...wrist,6,5,'#b97d50');
       line('#e4ae77',2,wrist[0]-5,wrist[1],wrist[0]-3,wrist[1]-3,wrist[0]+1,wrist[1]-4);
     }
     arm(-1);
     g.save();g.translate(...hip);g.rotate(-lean);
-    shape(tint(-18,0,19,0,'#475c81','#223454','#0b1527'),'M-17 0 L-21 -39 L-14 -46 L14 -47 L20 -38 L16 2Z',ink,1.3);
-    for(const h of [-34,-17])box(-18,h,35,7,tint(-18,0,18,0,'#f2e2bf','#dfd2b9','#948479'));
+    const shirt='M-17 0 L-21 -39 L-14 -46 L14 -47 L20 -38 L16 2Z';
+    shape(tint(-18,0,19,0,'#475c81','#192e57','#0b1527'),shirt,ink,1.3);
+    g.save();g.clip(path(shirt));
+    const stripe=tint(-18,0,18,0,'#ffe976','#ffce1b','#b07908');
+    for(const h of [-35,-17])box(-21,h,42,9,stripe);
+    g.restore();
     line('#17141a7b',1.6,-15,-23,6,-20,-10,-18);
     line('#958668',1,-17,-11,-2,-12,8,-10);
     shape('#1014216e','M12 -42 L11 -27 L3 -19 L9 -15 L-3 -5 L15 -10 L16 -17 L13 -18 L18 -24Z');
@@ -399,7 +405,7 @@
       }
       g.restore();
     }
-    actor(827+16*stop,442,{kind:'hero',year:p.year,height:185,dir:-2.59,hasBag:!p.bag,bald:p.bald,outfit:p.outfit,t});
+    actor(827+16*stop,442,{kind:'hero',face:p.face,year:p.year,height:185,dir:-2.59,hasBag:!p.bag,bald:p.bald,outfit:p.outfit,t});
   }
 
   function shops(){
@@ -502,7 +508,7 @@
     const hit=move?ease(t,.45,.6)-ease(t,.72,1.1):0;
     const x=222+132*step+reach*(dodge?-42:punch?58:28)-hit*54;
     actor(x,473+(dodge?reach*38:0),{
-      kind:'hero',height:339,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:!move,t,
+      kind:'hero',face:p.face,height:339,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:!move,t,
       moving:step>0&&step<1||dodge&&reach>0,phase:step*tau+reach*Math.PI,
       melee:move?'fists':'',pose:punch?'attack':move==='block'?'guard':'idle',
       swing:punch?part(t,.08,.61):0,recoil:hit

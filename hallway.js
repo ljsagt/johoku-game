@@ -77,7 +77,9 @@
     const junior=wing==='junior',senior=wing==='senior';
     // The common wing is a single through-passage. The junior ground and
     // third floors are open to the left; only the second closes the loop.
-    const top=400,left=0,right=senior?4250:junior?3750:2250;
+    // Trim only the empty ends of the common passage. Room frontages keep
+    // their metre coordinates and both stair shafts line up on all floors.
+    const top=400,left=wing==='common'?115:0,right=senior?4250:junior?3750:1725;
     const bottom=top+(senior?5*stride+2*half:junior?2*stride:0);
     const loop=senior||junior&&floor===2;
     const layout={left,right,top,bottom,loop,half};
@@ -127,8 +129,8 @@
       leftSide.forEach((d,i)=>place(d,west,top+half+(i+1)*stride-jamb,-1,0));
       rightSide.forEach((d,i)=>place(d,east,top+half+(i+(floor===5?3:0))*stride+jamb,1,0));
     }else{
-      place(south,230,front,0,-1);
-      place(north,right-230,front,0,-1);
+      place(south,left+115,front,0,-1);
+      place(north,right-115,front,0,-1);
       if(floor===1){
         link('exit',west,top,-1,0);
         link('pool',870,front,0,-1);
@@ -351,6 +353,11 @@
         const saved=legacy[clamp(Math.round(position.x/332),0,legacy.length-1)];
         focus=doors.find(d=>d.label===saved.label)||focus;
         start=inset(focus,clamp(position.y,21,half*2-21));
+      }else if(anchor.wing==='common'&&(position.x<left-margin||position.x>right+margin)){
+        // Only the old ends fall outside today's floor. Their 230-unit
+        // stair-to-entrance spans are now 115, including the old B stair.
+        const x=position.x<left?left+position.x/2:right+(position.x-2250)/2;
+        start=space.project({x,y:position.y});
       }else start=space.project(position);
     }
     const actor={...(start||inset(focus)),phase:0,dir:Math.atan2(focus.dy,focus.dx),moving:false};

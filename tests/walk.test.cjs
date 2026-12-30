@@ -144,6 +144,9 @@ test('the two second-floor entrances face each other across the landing, with ro
     const entry=JohokuWalk.upper[wing];
     assert.ok(walkable(entry.x,entry.y));
     assert.ok((entry.x-atrium.x)*dx>19);
+    const posts=JohokuWalk.fixtures.columns.filter(([x,,,id,z])=>id==='passage'&&z&&(x-atrium.x)*dx>0);
+    assert.equal(posts.length,2);
+    assert.ok(posts.every(([x])=>Math.abs(x-entry.x)<.001),'enter between the canopy posts without walking past them');
     assert.equal(trip.pick(entry.x,entry.y).id,wing);
     let through;
     for(let i=0;i<32&&!through;i++)through=trip.step(1/60,JohokuWalkArt.direction(dx,0));
@@ -180,9 +183,9 @@ test('the physical school entrance, planters, signs and furniture keep clear pat
   assert.ok(trip.go(p));
 });
 
-test('the white and charred cars share a rotated body, leaving the empty parking corners walkable',()=>{
-  for(const charred of [false,true]){
-    const trip=create(null,charred);
+test('all three car finishes share a rotated body, leaving the empty parking corners walkable',()=>{
+  for(const [charred,repairing] of [[false,false],[true,false],[true,true]]){
+    const trip=create(null,charred,repairing);
     for(const [x,y] of [[284,513.5],[278,510],[290,517]]){
       assert.equal(walkable(x,y),false,'body '+[x,y]);
       assert.equal(trip.pick(x,y).id,'car');

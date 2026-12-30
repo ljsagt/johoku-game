@@ -52,8 +52,8 @@
     }
     return {origin,yaw,to,from};
   }
-  // A tackle and a fist keep the same reach as in a classroom. Only the
-  // practice corner of the pitch is used for an encounter, never the whole field.
+  // The small approach zone starts the match. The same scale then applies
+  // to tackles and punches across the whole field.
   const pitchToWorld=({x,y})=>({x:296.5*unit+(x-480)/72,y:151*unit+(y-332)/58});
   const worldToPitch=({x,y})=>({x:480+(x-296.5*unit)*72,y:332+(y-151*unit)*58});
   const pitch={
@@ -63,8 +63,9 @@
       return {x:dx/d,y:dy/d};
     },
     locate(a){return {...worldToPitch(ground(a)),dir:a.dir,moving:a.moving,phase:a.phase};},
+    plan(actor){return plan(pitchToWorld(actor));},
     sync(a,actor){
-      const p=plan(pitchToWorld(actor));
+      const p=this.plan(actor);
       if(!W.walkable(p.x,p.y))return false;
       Object.assign(a,p,{dir:actor.dir,moving:actor.moving,phase:actor.phase});
       return true;
@@ -72,8 +73,7 @@
     near(a){
       const {x,y}=this.locate(a);
       return Math.hypot((x-480)/425,(y-332)/202)<1;
-    },
-    far:({x,y})=>x< -45||x>1005||y<52||y>622
+    }
   };
   globalThis.JohokuLocations3D={unit,roomDepth,roomScale,gateX,gateY,street,road:street,ground,plan,lift,hall,onFloor,roof,classroom,auditorium,pitch,pitchToWorld,worldToPitch};
 })();

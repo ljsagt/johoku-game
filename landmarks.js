@@ -98,6 +98,22 @@
       if(color)paint(n%width,Math.floor(n/width),color);
     }
   }
+  // A single 20 × 6 imprint for tickets and signs, centred on the old label.
+  function stationName(paint){
+    for(let i=0;i<3;i++)stationMosaic(i,(u,v,color)=>paint(7*i+u-10,v-3,color));
+  }
+  function stationPrint(ctx,x,y,cell){
+    stationName((u,v,color)=>{
+      ctx.fillStyle=color;
+      ctx.fillRect(x+u*cell,y+v*cell,cell+.08,cell+.08);
+    });
+  }
+  function stationPanel(w,x,y,z,cell){
+    stationName((u,v,color)=>{
+      const a=x+u*cell,b=z-v*cell;
+      w.quad([a,y,b-cell],[a+cell,y,b-cell],[a+cell,y,b],[a,y,b],color);
+    });
+  }
   function station() {
     g.translate(-170, -180);
     building(340, 180, 22, wash(24, 180, '#f9ecce', '#d6c2a9'), '#887b78', '#658598');
@@ -523,7 +539,7 @@
     label('J-Poku Gakuen', framed ? 413 : 420, 71, 13, framed ? 92 : 108, '#433449', true);
   }
 
-  function suv({charred}) {
+  function suv({charred,repairing}) {
     g.translate(-60, -74);
     // Three-quarter view, turn-in at the gate.
     oval(16, 57, 9, 10.6, ink);
@@ -576,10 +592,16 @@
       }
       oval(x + 1, y, 1.7, 2.2, ink);
     }
+    if(charred&&repairing){
+      poly(paper,58,39,77,33,78,52,57,58);
+      poly(paper,17,32,56,38,50,14,12,8);
+      line(gold,1.8,95,15,104,24);
+      line(gold,1.8,96,27,103,13);
+    }
   }
 
   const blastAt = .7, blastEnd = 3.2;
-  let textures, wreck;
+  let textures, wreck, repairs;
   // The same seeded turbulence gives the fire, its cooling smoke and the
   // streaks of soot a ragged edge. Generate these three small sprites once.
   function plumes() {
@@ -637,13 +659,13 @@
     return textures = {fire:sprite('fire'),smoke:sprite('smoke'),soot:sprite('soot')};
   }
 
-  function drawCar(ctx,x,y,w,h,charred) {
+  function drawCar(ctx,x,y,w,h,charred,repairing=false) {
     const car = document.getElementById('suvArt');
     if (!car?.naturalWidth) {
       ctx.save();
       ctx.translate(x,y);
       ctx.scale(w/120,h/80);
-      draw(ctx,'suv',60,74,{charred});
+      draw(ctx,'suv',60,74,{charred,repairing});
       ctx.restore();
       return;
     }
@@ -679,7 +701,39 @@
         c.stroke();
       }
     }
-    ctx.drawImage(charred ? wreck : car,x,y,w,h);
+    if(charred&&repairing&&!repairs){
+      // Refit just the front door from the original artwork, keeping the soot behind it.
+      const previous=g;
+      repairs=document.createElement('canvas');
+      repairs.width=576;repairs.height=384;
+      g=repairs.getContext('2d');
+      g.drawImage(wreck,0,0,576,384);
+      g.save();
+      path([265,228,291,143,361,117,376,239,374,272,268,311]);
+      g.clip();g.drawImage(car,0,0,576,384);g.restore();
+      for(const tape of [[466,101,540,122],[477,149,525,68]]){
+        line('#573f22',14,...tape);
+        line('#edb744',11,...tape);
+      }
+      // Dark engine bay, silver ribs and a replacement bonnet held up on its stays.
+      poly('#19181a',40,223,140,171,260,224,156,279);
+      poly('#494949',79,228,130,198,207,227,155,263);
+      for(let i=0;i<5;i++)line('#969999',5,89+i*14,228+i*6,131+i*14,204+i*6);
+      for(const [a,b,c,d] of [[57,222,100,72],[171,261,222,121]]){
+        line('#222125',6,a,b,c,d);line('#cac4b7',3,a,b,c,d);
+      }
+      g.lineJoin='round';
+      const bonnet=[139,173,86,47,92,42,218,93,225,99,259,222,139,173];
+      line('#4d4947',7,...bonnet);
+      poly(wash(43,221,'#fdfbf5','#c6c2ba','#aca89e'),...bonnet);
+      poly('#8e8b84',145,164,105,67,211,110,245,207);
+      for(const brace of [[112,74,238,202],[149,161,209,115]]){
+        line('#68645e',12,...brace);line('#d8d3ca',8,...brace);
+      }
+      line('#fff9e8',5,91,45,218,96,224,101,257,218);
+      g=previous;
+    }
+    ctx.drawImage(!charred?car:repairing?repairs:wreck,x,y,w,h);
   }
 
   // Open shelves of boxes, bottles and singles for the two shops along Kawagoe-kaido.
@@ -893,7 +947,7 @@
   }
 
   // Clip reflected faces to the three side windows; the driver's seat stays empty.
-  function reflection(arrival, outfit, bald, time, burnt) {
+  function reflection(arrival, outfit, bald, time, burnt, face) {
     g.save();
     g.beginPath();
     for (const pane of [[60, 42, 63, 31, 75, 26, 77, 39],
@@ -909,7 +963,7 @@
       [[69, 56, 'student', 1], [86, 50, 'hero', 0], [104, 44, 'student', 3]];
     for (const [x, y, kind, variant] of faces) {
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height: 29, year:arrival?1:6, variant, outfit, bald: kind === 'hero' && bald, t: time
+        kind, height: 29, year:arrival?1:6, variant, outfit, face:kind==='hero'?face:undefined, bald: kind === 'hero' && bald, t: time
       });
     }
     g.globalAlpha = burnt ? .48 : 1;
@@ -1071,7 +1125,7 @@
     g.restore();
   }
 
-  function drawGateScene(ctx, { time = 0, sugar = false, charred = false, outfit = 'standard', bald = false, arrival = false } = {}) {
+  function drawGateScene(ctx, { time = 0, sugar = false, charred = false, repairing = false, outfit = 'standard', bald = false, face = 0, arrival = false } = {}) {
     g = ctx;
     g.save();
     g.lineJoin = 'round';
@@ -1091,7 +1145,7 @@
     function person(kind, x, y, height, dir, variant = 0, pose, friend) {
       oval(x + height * 0.09, y - 1, height * 0.32, height * 0.066, '#14243e42');
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height, dir, year:arrival?1:sugar?5:6, variant, outfit, bald: kind === 'hero' && bald, t: time,
+        kind, height, dir, year:arrival?1:sugar?5:6, variant, outfit, face:kind==='hero'?face:undefined, bald: kind === 'hero' && bald, t: time,
         pose, friend, coach:arrival&&kind==='teacher'?'turf':'', hasBag: pose !== 'graduate'
       });
       return {kind,x,y,height,variant,year:arrival?1:sugar?5:6};
@@ -1154,9 +1208,9 @@
       g.translate(0,-lift);
       g.rotate(lift*.008);
     }
-    drawCar(g,-60,-74,120,80,burnt);
+    drawCar(g,-60,-74,120,80,burnt,repairing&&!sugar);
     g.translate(-60, -74);
-    if (!sugar) reflection(arrival, outfit, bald, time, burnt);
+    if (!sugar) reflection(arrival, outfit, bald, time, burnt, face);
     g.restore();
 
     if (sugar) {
@@ -1186,5 +1240,5 @@
     g.restore();
   }
 
-  globalThis.JohokuLandmarks = { draw, stationMosaic, drawCar, drawGateScene, blastAt, blastEnd };
+  globalThis.JohokuLandmarks = { draw, stationMosaic, stationPrint, stationPanel, drawCar, drawGateScene, blastAt, blastEnd };
 })();

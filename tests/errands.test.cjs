@@ -4,6 +4,7 @@ require('../school.js');
 require('../campus.js');
 require('../hallway.js');
 require('../errands.js');
+require('../landmarks.js');
 
 function lesson(year,name='鈴木'){
   const notes=[],sounds=[];
@@ -78,6 +79,14 @@ test('a moving station attendant knocks the ticket loose but completed gates sta
   const [ticket]=active();
   assert.equal(ticket.kind,'ticket');
   assert.notEqual(ticket.label,second.label);
+  const labels=[],fills=new Set();
+  const g=new Proxy({fillRect(){fills.add(this.fillStyle);},fillText:s=>labels.push(s),
+    measureText:s=>({width:s.length*17}),createLinearGradient:()=>({addColorStop(){}})},
+    {get:(obj,k)=>obj[k]??(()=>{})});
+  globalThis.JohokuPeople={draw(){}};
+  task.draw(g);
+  assert.ok(labels.includes('落とした切符')&&!labels.some(s=>s.includes('上板橋')));
+  JohokuLandmarks.stationMosaic(1,(u,v,color)=>assert.ok(fills.has(color),'the ticket retains its pixelated destination'));
   step(ticket);
   assert.equal(active()[0].label,second.label);
   step(second);step(active()[0]);

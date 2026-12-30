@@ -71,7 +71,7 @@ test('both rugby uprights tip on the dirt once, then the coach stops beside the 
 
 test('the older boy closes the gap at the two stores while the hero keeps his school bag and outfit',()=>{
   const {show,art}=projection();
-  const p={year:2,outfit:'knit',bald:true};
+  const p={year:2,face:2,outfit:'knit',bald:true};
   const first=show('omura',.25,p),close=show('omura',1.9,p);
   assert.ok(close.images.some(([id])=>id==='streetsArt'));
   assert.ok(close.words.includes('川島商店') && close.shops.includes('lawson'));
@@ -84,6 +84,7 @@ test('the older boy closes the gap at the two stores while the hero keeps his sc
     assert.ok(y>0&&y+h<600&&h>w&&h>=330,'show his face and bag together');
     assert.ok(!frame.people.some(a=>a.kind==='student'&&a.height>=200),'no second senior or backpack');
     assert.ok(me.hasBag && me.bald && me.outfit==='knit' && me.year===2);
+    assert.equal(me.face,2);
     return Math.abs(me.x-x-w/2);
   }
   assert.ok(distance(first)-distance(close)>75);

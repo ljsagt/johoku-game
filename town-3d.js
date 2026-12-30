@@ -3,6 +3,8 @@
 (() => {
   'use strict';
   const R=JohokuRoute, city=JohokuPlateau;
+  const [,,turn,school,avenue,,gate]=R.stops;
+  const highwayShift=avenue.y-418.6;
   const chalk='#e7ddc5', iron='#3f4444', frame='#c6bdac', tar='#66676a', kerb='#aaa79a';
   const walls=['#c9bca5','#a3a099','#cfc9b6','#a49483','#828781','#c5bab0','#ae8067','#a9b2b0','#dfcab0'];
   const roofs=['#52626b','#57504f','#4c6769','#79534a','#6f7374','#59595c'];
@@ -139,21 +141,21 @@
       [[.2,-1.13],[.2,.81],[.03,1.03],[-.38,1.04],[-.56,.81],[-.5,.51],[-.21,.41],[.22,.52],[.74,.95]],
       [[-.36,1.59],[-.36,3.87]],[[-.81,2.36],[-.29,2.09],[-.81,3.38],[-.24,2.49],[.28,1.91],[.51,2.04],[.39,3.49],[.58,3.58],[.82,3.21]]
     ];
-    for(const m of [149,562,705]){
+    for(const m of [149,R.shopTurn+10,gate.m-18]){
       const a=R.at(m);
       w.local(a.x,a.y,.003,Math.atan2(-a.dx,a.dy),()=>{
         for(const stroke of strokes)eachEdge(stroke,(a,b)=>strip(w,a,b,.14,-.011,'#c9c4b5','paint'),false);
         strip(w,[-2.54,-5],[2.54,-5],.29,-.011,'#cec9b8','paint');
       });
     }
-    for(const m of [216,236,363,382,583,603,726,746]){
+    for(const m of [turn.m-14,school.m+25,school.m+44,R.shopTurn+23,gate.m-31]){
       const a=R.at(m);
       w.local(a.x,a.y,0,Math.atan2(a.dy,a.dx),()=>{
         eachEdge([[-2.31,0],[0,.78],[2.31,0],[0,-.78]],(u,v)=>strip(w,u,v,.17,-.009,'#cfcaba','paint'));
       });
     }
-    for(let i=0,m=90;m<808;m+=8+i++%9){
-      if(m>445&&m<557)continue;
+    for(let i=0,m=90;m<gate.m-11;m+=8+i++%9){
+      if(m>avenue.m-9&&m<R.shopTurn+8)continue;
       const a=R.at(m);
       w.local(a.x,a.y,0,Math.atan2(a.dy,a.dx),()=>{
         const side=i%2?1:-1;
@@ -169,17 +171,17 @@
   function pavement(w){
     // The shoulder is widened for two-way play. Preserve the actual PLATEAU
     // road polygons beyond the shoulder so neighbouring alleys remain visible.
-    w.box(229,333,-.48,500,800,.23,'#a69d8d',0,'concrete');
-    for(const road of city.roads)w.poly(road,-.17,'#6e7072','asphalt');
+    w.box(229,(gate.y-63)/2,-.48,500,gate.y+71,.23,'#a69d8d',0,'concrete');
+    for(const road of city.roads)w.poly(road.map(([x,y])=>[x,R.streetY(y)]),-.17,'#6e7072','asphalt');
     kerbs(w,[[96,73.6],...R.points.slice(0,4)],true);
     kerbs(w,R.points.slice(3,16),false);
     kerbs(w,R.points.slice(20),false);
     w.cutaway('prop',()=>highway(w));
     roadPaint(w);
-    w.box(330,729,-.119,96,7,.02,tar,0,'asphalt');
+    w.box(330,gate.y,-.119,96,7,.02,tar,0,'asphalt');
     // Repair seams, drain grates, cast-iron inspection covers.
     for(let m=5,i=0;m<R.length-4;m+=12.25,i++){
-      if(m>450&&m<550)continue;
+      if(m>avenue.m-4&&m<R.shopTurn+1)continue;
       const {x,y,dx,dy}=R.at(m);
       w.local(x,y,0,Math.atan2(dy,dx),()=>{
         const v=i%2?3.17:-3.17, u=i%3?1.1:-1.2;
@@ -278,8 +280,8 @@
   }
   // Preserve each surveyed footprint. Where the historical route is narrower
   // than two-way movement, shift the intact block toward its own property line.
-  function setback(ring,ray,margin=5.26){
-    let x=0,y=0;
+  function setback(ring,ray,margin=5.26,y=0){
+    let x=0;
     const samples=[];
     eachEdge(ring,(a,b,l)=>{
       const count=Math.ceil(l/2);
@@ -398,10 +400,22 @@
   function building(w,b,n,ray){
     if(b.lot==='shops'||b.outline.some(p=>p[1]>733))return;
     const {outline,holes,elementary}=b,south=b.lot==='south';
+    // Keep whole blocks at the junctions. Compressing each vertex would
+    // turn houses into thin walls and push the long school wing into the road.
+    const ys=outline.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys);
+    let shift;
+    if(hi<=145)shift=0;
+    else if(elementary)shift=turn.y-260;
+    else if(lo>=229&&hi<=277)shift=turn.y-245;
+    else if(lo>=383&&hi<=486)shift=highwayShift;
+    else if(lo>=702)shift=gate.y-729;
+    else return;
     // The shop block below the platforms spans an old and a new alignment.
     // Keep it on the north side and fill the forecourt with the old exit.
     const {x,y,distance,ceiling}=south?{x:1.72,y:-5.43,distance:5.2}:
-      setback(outline,b.roofs?null:ray,b.lot==='forecourt'?8.62:5.26);
+      setback(outline,b.roofs?null:ray,b.lot==='forecourt'?8.62:5.26,shift);
+    // Omit a house that would still block a shoulder or cross to another lot.
+    if(distance<5||Math.hypot(x,y-shift)>8)return;
     const h=b.h>ceiling?Math.max(2.84,ceiling-3.611):b.h;
     const col=elementary||south?'#cbc2ad':pick(walls,7*n+4);
     const surface=n%6===2?'brick':n%4===1?'tile':'stucco';
@@ -649,7 +663,7 @@
         w.sign(x,4.658,1.437,.819,.313,'踏切注意','#efc85d','#232328');
       }
     });
-    w.local(254.87,132.37,0,Math.PI/2+.067,()=>{
+    w.local(261.69,135.25,0,Math.PI/2-.029,()=>{
       shutters(w,6.93,3);
       w.box(0,.394,2.316,7.171,.899,.474,'#4284a0');
       w.box(0,.886,2.334,7.192,.178,.177,'#256982');
@@ -772,11 +786,10 @@
   }
   function streetlife(w){
     // The two school turns and the shabbier back streets.
-    for(const offsets of [[13,32,56,84,109],[151,177,205,229,251],[293,319,343,366,392,416,443],
-      [566,591,616,639,666,690,715,741,764,789,813]]){
+    for(const offsets of [[13,32,56,84,109],[151,205,251],[293,343,392,443],[566,666,741,813]]){
       let prev;
       for(const m of offsets){
-        const a=R.at(m),side=m<134?-1:1;
+        const a=R.at(R.fromSurvey(m)),side=m<134?-1:1;
         const x=a.x-side*a.dy*4.634,y=a.y+side*a.dx*4.634;
         utility(w,x,y,m,m%3);
         if(prev)for(const [offset,h] of [[-.665,6.596],[.586,6.596],[.07,5.037]]){
@@ -789,10 +802,10 @@
         prev=[x,y];
       }
     }
-    for(const m of [47,99,161,202,279,305,334,362,392,424,567,598,628,676,717,761,802]){
-      const a=R.at(m),angle=Math.atan2(a.dy,a.dx);
+    for(const m of [47,99,161,202,279,305,334,392,424,567,598,717,802]){
+      const a=R.at(R.fromSurvey(m)),angle=Math.atan2(a.dy,a.dx);
       w.local(a.x,a.y,0,angle,()=>{
-        if(m%2){
+        if(m%2&&m!==161&&m!==717){
           const y=m>275&&m<440?-5.46:-4.897;
           w.box(0,y,-.196,1.12,.96,.419,'#887d69',0,'concrete');
           w.tree(0,y,.1,3.692+m%3*.482,m,m>567||m===202);
@@ -801,7 +814,7 @@
         if(m===161||m===598||m===717)vending(w,.14,-4.431,0,m===598?'#d8d0bd':'#a13c37');
       });
     }
-    for(let m=282;m<401;m+=3.1){
+    for(let m=school.m+4;m<avenue.m-8;m+=3.1){
       const a=R.at(m);
       w.local(a.x+a.dy*5.35,a.y-a.dx*5.35,0,Math.atan2(a.dy,a.dx),()=>{
         w.box(0,0,-.243,3.17,.29,.86,'#958d7c',0,'concrete');
@@ -811,31 +824,35 @@
         w.oval(.736,-.681,1.47,.951,.615,.528,'#636b3c','leaf');
       });
     }
-    const a=R.position({m:308,side:-5.62});
+    const a=R.position({m:school.m+19,side:-5.62});
     w.local(a.x,a.y,0,.04,()=>{
       w.box(0,0,1.778,3.681,.176,.713,'#504032');
-      w.sign(0,.104,2.136,3.512,.551,'上板橋第四小学校','#5d4c37','#ebdfbb');
+      w.box(-1.106,.1,1.861,1.3,.012,.551,'#ebdfbb');
+      JohokuLandmarks.stationPanel(w,-1.106,.113,2.136,.056);
+      w.sign(.65,.104,2.136,2.212,.551,'第四小学校','#5d4c37','#ebdfbb');
       for(const u of [-1.54,1.54])w.rod([u,0,0],[u,0,2.49],.065,iron);
     });
-    const panel=R.position({m:551.8,side:4.46});
+    const panel=R.position({m:R.shopTurn+2.76,side:4.46});
     w.local(panel.x,panel.y,0,-.436,()=>{
       w.rod([0,0,0],[0,0,3.78],.091,'#67645b');
       w.box(0,.03,1.339,1.67,.211,2.422,'#766f5f');
       w.box(0,.153,1.399,1.563,.056,2.297,'#e6e0cc');
       w.sign(0,.19,3.157,1.53,.535,'J北学園','#eee8d6','#282836');
-      w.sign(0,.19,2.599,1.43,.295,'この先 270m','#eee8d6','#282836');
+      w.sign(0,.19,2.599,1.43,.295,'この先 '+Math.round((R.length-R.shopTurn)/10)*10+'m','#eee8d6','#282836');
       w.sign(0,.19,1.995,.864,.811,'↙','#eee8d6','#b02d22');
       w.box(0,.08,.564,1.681,.092,.669,'#605547');
       w.sign(0,.138,1.058,1.603,.283,'← 川島商店','#f0daa4','#713825');
       w.sign(0,.138,.743,1.603,.281,'← ローソン','#285881','#f3f1dd');
     });
-    w.local(323.19,469.16,-.07,.329,()=>storefront(w,'sweets'));
-    w.local(332.18,472.2,-.07,.329,()=>storefront(w,'lawson'));
-    // Seen from the highway, these signs face the other side.
-    w.sign(321.25,460.38,3.11,5.13,.946,'川島商店','#e2c492','#652f23',.329+Math.PI);
-    w.sign(330.34,463.48,3.11,5.18,.946,'ローソン','#265f95','#fbf6e2',.329+Math.PI);
-    w.box(344.36,460.734,-.094,.513,.47,4.213,'#bec0b8');
-    w.sign(344.49,461.16,3.72,2.84,1.109,'ローソン','#2e608b','#f5f4e8',.3);
+    w.local(0,highwayShift,0,0,()=>{
+      w.local(323.19,469.16,-.07,.329,()=>storefront(w,'sweets'));
+      w.local(332.18,472.2,-.07,.329,()=>storefront(w,'lawson'));
+      // Seen from the highway, these signs face the other side.
+      w.sign(321.25,460.38,3.11,5.13,.946,'川島商店','#e2c492','#652f23',.329+Math.PI);
+      w.sign(330.34,463.48,3.11,5.18,.946,'ローソン','#265f95','#fbf6e2',.329+Math.PI);
+      w.box(344.36,460.734,-.094,.513,.47,4.213,'#bec0b8');
+      w.sign(344.49,461.16,3.72,2.84,1.109,'ローソン','#2e608b','#f5f4e8',.3);
+    });
   }
   function plaza(w,mode){
     const north=mode==='north';

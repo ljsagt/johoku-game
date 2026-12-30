@@ -123,11 +123,11 @@ with sync_playwright() as playwright:
         view_before = page.locator("#game").get_attribute("data-view")
         page.locator("#dock [data-do=guide],#dock [data-do=venue]").click()
         room = stage.get("room")
-        if stage.get("spot")=="budo" and stage["kind"]=="errand":
+        if stage["kind"]=="dojo" or stage.get("spot")=="budo" and stage["kind"]=="errand":
             page.locator("#game[data-view=study]:not([data-errand]) #location").filter(has_text="柔道場").wait_for()
             assert not dialog.count(), "the dojo can be explored before accepting the tape assignment"
             page.locator("#dock [data-do=guide]").click()
-        if room and not (view_before == "study" and stage["kind"] == "sugar"):
+        if room and not (view_before == "study" and (stage["kind"] == "sugar" or stage.get("exam") in ("physics","geography"))):
             view("corridor")
             enter = page.get_by_role("button", name=room + "に入る", exact=True)
             enter.wait_for()
@@ -144,7 +144,7 @@ with sync_playwright() as playwright:
         if coach is not None:
             page.locator(f'#field[data-coach="{coach}"]').wait_for()
             page.locator(f'#field[data-model="{coach}"]').wait_for()
-        elif stage["kind"] not in ("soccer",):
+        elif stage["kind"] not in ("soccer","exam"):
             assert page.evaluate("cast.staff.field") is None
 
     def win():
@@ -257,6 +257,18 @@ with sync_playwright() as playwright:
         assert save()["stage"] == 3 and save()["year"] == year
         assert not dialog.count()
         print("Done",year,save()["entries"][year-1],flush=True)
+        if year != 3:
+            start(coach=3 if year==6 else None)
+            expected={1:"サザエさん",2:"ヒャックマン",4:"ザビエル",5:"ガンダム",6:"ハッタリ先生"}
+            page.wait_for_function("name=>frame3D.state.fight?.frame.leader===name",arg=expected[year])
+            assert not page.locator("#dock [data-do=object], #dock [data-do=law]").count()
+            page.keyboard.press("0")
+            page.keyboard.down("Space")
+            try:
+                win()
+            finally:
+                page.keyboard.up("Space")
+            assert save()["stage"]==4
 
     def open_floor():
         # The non-classroom back wall is walkable except at its actual exit (x=802).
@@ -340,9 +352,7 @@ with sync_playwright() as playwright:
     win()
     open_floor()
     rounds_and_errand(2)
-    page.locator('#game[data-view=study][data-combat]').wait_for()
-    page.locator('#field[data-coach="1"]').wait_for()
-    page.locator('#field[data-model="1"]').wait_for()
+    start(coach=1)
     page.keyboard.press("2")
     object_to("返事も声", "止めたら", "廊下はあちら")
     open_floor()
@@ -404,8 +414,14 @@ with sync_playwright() as playwright:
     view("physics")
     assert page.evaluate("cast.staff.actor") == 3
     blackboard = dialog.inner_text()
-    for symbol in ("高３","数学Ⅲ","アインシュタイン","ENSTEIN","EINSTEIN","微分","∫","−λt","−λT","チャイム"):
+    for symbol in ("高３","大学物理","アインシュタイン","ENSTEIN","L君「先生、Iが抜けています」"):
         assert symbol in blackboard, blackboard
+    click("先生の手元を見る")
+    assert "EINSTEIN" in dialog.inner_text() and "えー、なんだっけ" in dialog.inner_text()
+    click("前の席を見る")
+    assert all(s in dialog.inner_text() for s in ("田村君「先生、そこはλです」","∫","−λt","−λT"))
+    click("最後の板書を見る")
+    assert "ハッタリ dt ＝ アキ〇" in dialog.inner_text() and "チャイム" in dialog.inner_text()
     click("授業を終える")
     view("study")
     assert "高3I組" in page.locator("#location").inner_text() and not dialog.count()
@@ -446,5 +462,5 @@ with sync_playwright() as playwright:
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
     assert not errors, errors
     assert not outbound, outbound
-    print("PASS 1999-04-01 to 2004-03, six grades, 23 stages, 12 notes, six field tasks, desktop quest, reload, one lawyer and diploma")
+    print("PASS 1999-04-01 to 2004-03, six grades, 28 stages, five teacher practicals, 12 notes, six field tasks, desktop quest, reload, one lawyer and diploma")
     browser.close()

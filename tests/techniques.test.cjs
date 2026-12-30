@@ -205,3 +205,64 @@ test('chemistry leaves a stationary patch, and the broadcast interrupts a whole 
   assert.equal(radio.profile.hp,350);
   assert.ok(!radio.view().labels.includes('！'));
 });
+
+test('a right-hand throw spends chalk without replacing the selected left weapon, even on empty hold',()=>{
+  const {fight,stand,profile,notices}=duel('home','judoMatch',
+    {weapons:['chalk','bag'],weapon:3,melee:'bag',rightAction:'chalk',chalk:1});
+  stand(480,480);
+  const held={fire:true,secondary:true,aim:{x:480,y:193}};
+  fight.step(.04,held);
+  assert.equal(profile.chalk,0);
+  fight.step(.5,held);
+  assert.equal(fight.player.y,480,'an empty right slot never starts a melee pursuit');
+  assert.ok(notices.some(n=>n.includes('チョーク')));
+  fight.step(.1);
+  assert.equal(fight.frame.people[0].appearance.melee,'bag');
+  assert.deepEqual([profile.weapon,profile.melee,profile.rightAction],[3,'bag','chalk']);
+});
+
+test('a released right tap finishes just one swing with the chosen tool and shares the normal attack cooldown',()=>{
+  const {fight,stand,profile}=duel('home','judoMatch',
+    {weapons:['bag','broom','chalk'],weapon:1,melee:'bag',rightAction:'broom',chalk:7});
+  stand(480,520);
+  const opponent=fight.frame.people[1].actor;
+  const hp=opponent.resolve;
+  fight.step(.016,{fire:true,secondary:true,aim:{x:opponent.x,y:opponent.y-30}});
+  assert.equal(opponent.resolve,hp,'the broom is still out of reach');
+  for(let i=0;i<60&&opponent.resolve===hp;i++)fight.step(1/30);
+  assert.ok(opponent.resolve<hp);
+  assert.equal(fight.frame.people[0].appearance.melee,'broom');
+  assert.equal(fight.act('fire'),false,'alternating left and right cannot skip recovery');
+  fight.step(1);
+  assert.equal(profile.chalk,7);
+  assert.equal(fight.act('fire'),true);
+  assert.deepEqual([profile.weapon,profile.melee,profile.chalk,profile.rightAction],[1,'bag',6,'broom']);
+});
+
+test('right slot casts the chosen skill but keeps the keyboard technique and shares its cooldown',()=>{
+  const {fight,stand,profile}=duel('home','judoMatch',
+    {weapons:['chalk'],chalk:7,learned:['scatter','return','guard'],rightAction:'return',technique:'guard'});
+  stand(480,404);
+  assert.ok(fight.act('secondary',{x:480,y:190}));
+  assert.equal(profile.chalk,6);
+  assert.equal(fight.frame.mastery.id,'return');
+  assert.equal(profile.technique,'guard');
+  assert.equal(fight.act('technique'),false);
+  for(const id of ['special','area']){
+    profile.rightAction=id;
+    stand(480,310);
+    assert.ok(fight.act('secondary'));
+    assert.equal(fight.act(id),false);
+  }
+});
+
+test('holding a right-hand skill never repeats it as a free basic shot after the cast',()=>{
+  const {fight,stand,profile}=duel('home','judoMatch',{rightAction:'area',weapon:0,chalk:0});
+  stand(480,450);
+  const target=fight.frame.people[1].actor,hp=target.resolve;
+  assert.equal(fight.act('secondary'),false,'outside the radius');
+  fight.step(.15,{fire:true,secondary:true,aim:{x:target.x,y:target.y-30}});
+  assert.equal(target.resolve,hp);
+  assert.equal(profile.chalk,0);
+  assert.equal(fight.player.y,450);
+});

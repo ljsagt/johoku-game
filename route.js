@@ -3,7 +3,7 @@
  * Local metres east / south from 139.675 E, 35.764 N, simplified at the platforms.
  * The station passage recalls the pre-redevelopment route in the school's directions. */
 (() => {
-  const points = [
+  const surveyed = [
     [120.1,86.2],[133.9,93.4],[166,97],[200.7,102.7],[225.1,112.5],[248.3,121.8],
     [249.9,151.7],[252.1,162.8],[258.9,212.7],[263.4,245],[280.4,241.7],
     [281.4,245.8],[290.6,284.1],[296.5,320.2],[295.6,364.4],[292.9,418.6],
@@ -11,7 +11,7 @@
     [353.2,466.9],[347.3,491],[343.4,505.8],[333.5,542.7],[329.6,558.7],
     [327.6,572],[327.9,603.8],[334.1,671.9],[334.3,675.4],[330,725.1],[329,729]
   ];
-  const sideStreets = [
+  const alleys = [
     [[38,122],[91,68],[120,86],[102,132],[97,166],[95,182],[82,288]],
     [[97,166],[146,160],[194,155],[199,150],[198,109],[201,103]],
     [[248,122],[256,122],[260,121],[270,107],[280,90],[300,49]],
@@ -27,13 +27,36 @@
     [[148,634],[256,656],[334,672],[431,691]],[[385,600],[383,682],[380,735]],
     [[155,691],[246,709],[287,717],[330,725],[380,735],[426,758]]
   ];
+  // Shorten the three residential stretches only. Keep the station, school
+  // dogleg, highway and crosswalk at full size. All street widths stay in metres.
+  function streetY(y) {
+    const ramp=(a,b)=>Math.min(1,Math.max(0,(y-a)/(b-a)));
+    // Leave the short bend just before the gate long enough for both kerbs.
+    return y-84*ramp(122,241)-106*ramp(250,418)-173*ramp(470,671)-43*ramp(676,725);
+  }
+  const compact=([x,y])=>[x,streetY(y)];
+  const points=surveyed.map(compact),sideStreets=alleys.map(path=>path.map(compact));
   const segments = [];
-  let length = 0;
+  let length = 0,originalLength=0;
   for (let i=0;i<points.length-1;i++) {
     const [x,y]=points[i], [x1,y1]=points[i+1], size=Math.hypot(x1-x,y1-y);
-    segments.push({x,y,m:length,size,dx:(x1-x)/size,dy:(y1-y)/size});
-    length+=size;
+    const originalSize=Math.hypot(x1-x,surveyed[i+1][1]-surveyed[i][1]);
+    segments.push({x,y,m:length,size,dx:(x1-x)/size,dy:(y1-y)/size,original:originalLength,originalSize});
+    length+=size;originalLength+=originalSize;
   }
+  // Keep old checkpoints and the illustrated map on the same side of every turn.
+  function fromSurvey(m) {
+    if(m>=originalLength)return length;
+    const a=segments.find(s=>m<s.original+s.originalSize);
+    return a.m+(m-a.original)*a.size/a.originalSize;
+  }
+  function onMap(m) {
+    const i=segments.findIndex(s=>m<s.m+s.size);
+    if(i<0)return surveyed.at(-1);
+    const t=(m-segments[i].m)/segments[i].size;
+    return surveyed[i].map((v,j)=>v+t*(surveyed[i+1][j]-v));
+  }
+  const survey={points:surveyed,sideStreets:alleys,length:originalLength,onMap};
   const stops = [
     [0,'station','上板橋駅 南口','階段を降りて左へ','駅の連絡通路へ'],
     [5,'crossing','東武東上線の踏切','踏切の手前を右へ','踏切の前を左へ'],
@@ -44,7 +67,7 @@
     [points.length-1,'gate','J北学園 正門','服装を確認して校門へ','駅へ向かう']
   ].map(([idx,key,name,go,back])=>({key,name,go,back,x:points[idx][0],y:points[idx][1],m:segments[idx]?.m??length}));
   // Approximate storefronts from alumni memories. Enter via the school end of the crossing.
-  const shops=[{kind:'sweets',x:321,y:464},{kind:'lawson',x:337,y:469.55}];
+  const shops=[{kind:'sweets',x:321,y:streetY(464)},{kind:'lawson',x:337,y:streetY(469.55)}];
   const shopTurn=segments[20].m;
   const at = m => {
     m=Math.max(0,Math.min(length,m));
@@ -73,8 +96,8 @@
     if(m<stops[1].m+8) return '線路沿いの商店街';
     if(m<stops[2].m-5) return '踏切からの路地';
     if(m<stops[4].m-20) return '上板橋第四小学校沿い';
-    if(m<stops[5].m+38) return '川越街道';
-    if(m<length-40) return '東新町の住宅街';
+    if(m<shopTurn+12) return '川越街道';
+    if(m<length-18) return '東新町の住宅街';
     return 'J北学園 正門';
   }
   // Preserve the surveyed centre line, but turn shoulders gradually. A hard
@@ -128,5 +151,6 @@
     const slide=y*a.dx-x*a.dy;
     p.side=Math.max(-4,Math.min(4,p.side+dist*slide));
   }
-  globalThis.JohokuRoute={length,points,sideStreets,segments,at,near,stops,shops,shopTurn,next,district,position,goal,walk};
+  globalThis.JohokuRoute={length,points,sideStreets,segments,at,near,stops,shops,shopTurn,next,district,position,goal,walk,
+    streetY,fromSurvey,survey};
 })();

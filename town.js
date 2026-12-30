@@ -350,6 +350,8 @@
     for(const a of points)c.lineTo(a[0],a[1]);
     c.lineWidth=w;c.strokeStyle=col;c.setLineDash(dash);c.stroke();c.setLineDash([]);
   }
+  const [,crossing,turn,school,avenue,,gate]=R.stops;
+  const turnShift=turn.y-245,highwayShift=avenue.y-418.6,gateShift=gate.y-729;
   const highway=[[160,383.3],[445,481.96]];
   const road= [R.points.slice(0,16),R.points.slice(20)];
   // Small seamless mineral grain is built once, at several scales. Stamp it
@@ -440,7 +442,8 @@
       for(const [width,col] of [[15,'#473c31'],[14.6,stone],[11.4,'#bba688'],[10.9,'#403932'],[10.6,'#635e57'],[9.5,'#c8bca1'],[9.25,tar]])paintStreet(a,width,col);
       paintStreet(strip,.21,'#d0c5a881',[1.7,4]);
     }
-    if(py<490&&py+h>374){
+    if(py<490+highwayShift&&py+h>374+highwayShift){
+      c.save();c.translate(0,highwayShift);
       for(const [d,col] of [[28,'#52483b'],[27.5,stone],[23.3,'#c9ba9a'],[22.8,'#4a4031'],[22.3,'#625e58'],[19.5,'#cfbea2'],[19,tar]])paintStreet(highway,d,col);
       paintStreet(highway,.43,'#e8a54a');
       for(const s of [-1,1])paintStreet(highway.map(a=>[a[0],a[1]+5.1*s]),.24,'#c3b99f',[4,4.5]);
@@ -461,11 +464,12 @@
       c.save();c.translate(358.2,452.3);c.rotate(.333);
       for(let j=-10;j<10;j+=1.85)box(-4,j,8,1,'#e1d3ae');
       c.restore();
+      paintStreet([[351,462],[336,457],[316,450.1]],6.9,stone);
+      c.restore();
       const pavement=R.points.slice(15,18);
       paintStreet(pavement,7.4,'#5a4934');
       paintStreet(pavement,7.15,brick);
       tactile(pavement);
-      paintStreet([[351,462],[336,457],[316,450.1]],6.9,stone);
     }
     if(py<135) {
       const entry=[[64,53],[120,86],[134,93.4],[166,97]];
@@ -474,11 +478,13 @@
       tactile(entry);
       tactile([[117,80],[117,84.3]]);
     }
-    if(py+h>718) {
+    if(py+h>gate.y-11) {
+      c.save();c.translate(0,gateShift);
       box(245,730,192,87,brick);
       box(316,725,27,40,stone);
       paintStreet([[321,730],[337,730]],15,'#5f503b');
       paintStreet([[321,730],[337,730]],14.6,stone);
+      c.restore();
     }
     c.restore();
     c.fillStyle=c.createPattern(grain(),'repeat');
@@ -487,7 +493,7 @@
       const a=R.at(m);
       if(a.x>px+w+10||a.y>py+h+10||a.x<px-10||a.y<py-10)continue;
       const n=(m-6)/19;
-      if(m<134||m>554||m>150&&m<445) {
+      if(m<crossing.m||m>R.shopTurn+5||m>crossing.m+16&&m<avenue.m-9) {
         c.save();c.translate(a.x*X,a.y*Y);c.rotate(Math.atan2(a.dy*Y,a.dx*X));
         // Slim drain grates at the kerb stay clear of the walking lanes.
         const yy=(n%2?1:-1)*(m<43?64:5.2*Math.hypot(a.dy*X,a.dx*Y));
@@ -611,11 +617,15 @@
     }
     c.restore();
   }
-  function locSign(x,y,name,w=120) {
+  function locSign(x,y,name,w=120,withDistrict=false) {
     line([x,y,x+47,y+31],'#14151759',5);
     stand(y);
     box(x-3,y-67,6,67,'#423d34');box(x-2,y-67,2,67,'#9c9076');
-    enamel(x-w/2,y-78,w,26,name,'#ddd1b1','#2d3230',13);
+    enamel(x-w/2,y-78,w,26,withDistrict?'':name,'#ddd1b1','#2d3230',13);
+    if(withDistrict){
+      JohokuLandmarks.stationPrint(c,x-36,y-65,2.1);
+      label(name,x+23,y-65,13,'#2d3230');
+    }
     c.restore();
   }
   function bubble(x,foot,msg) {
@@ -729,16 +739,17 @@
   function residential(px,py,w,h) {
     const block=(x,y,n,shop=false)=>{
       const a=R.near(x,y-6);
-      const lane=a.m>151&&a.m<230||a.m>300&&a.m<425||a.m>576;
-      if(a.offset<(lane?27:a.m>133?20:15)||Math.abs(y-6-(x*.346+338.3))<32
+      const lane=a.m>crossing.m+15&&a.m<turn.m-15||a.m>school.m+16&&a.m<avenue.m-20||a.m>R.shopTurn+20;
+      if(a.offset<(lane?27:a.m>crossing.m?20:15)||Math.abs(y-6-(x*.346+338.3+highwayShift))<32
         ||y<155 && Math.abs(y-6-(x*.37+17))<14
-        ||x>258&&x<402&&y>720)return;
+        ||x>258&&x<402&&y>gate.y-9)return;
       if(y<157&&x>68&&x<220&&y>x*.37+8)return;
-      if(y>233&&y<270&&x>242&&x<289)return;
-      if(x>304&&x<337&&y>267&&y<395)return;
-      if(y>393&&y<453&&x>258&&x<417)return;
-      if(y<496&&y>444&&x>295&&x<349)return;
-      if(y>470&&y<504&&x>360&&x<383)return;
+      if(y>turn.y-12&&y<turn.y+25&&x>242&&x<289)return;
+      if(x>304&&x<337&&y>school.y+20&&y<avenue.y-10)return;
+      const v=y-highwayShift;
+      if(v>393&&v<453&&x>258&&x<417)return;
+      if(v<496&&v>444&&x>295&&x<349)return;
+      if(v>470&&v<504&&x>360&&x<383)return;
       house(x*X,y*Y,n,shop);
       bush((x-5)*X,y*Y+7,n);
       if(n%5===0)bush((x+6)*X,y*Y-24,n,n%3===0,true);
@@ -753,15 +764,18 @@
     }
     for(let m=153;m<R.length-27;m+=15.75) {
       const a=R.at(m);
-      if(a.y<py-18||a.y>py+h+20||m>225&&m<300||m>424&&m<574)continue;
+      if(a.y<py-18||a.y>py+h+20||m>turn.m-15&&m<school.m+15||m>avenue.m-19&&m<R.shopTurn+20)continue;
       for(const sign of [-1,1]) {
         const n=Math.floor(random(m+sign*1.7)*300);
         const x=a.x+sign*15.4,y=a.y+7;
-        if(sign===1&&(m<167||m>305&&m<415))continue;
-        if(sign===1&&y>475&&y<503) {
+        if(sign===1&&(m<turn.m||m>school.m&&m<avenue.m))continue;
+        if(sign===1&&y>475+highwayShift&&y<503+highwayShift) {
           // Leave room for the tiled clinic and its paved bicycle forecourt.
           bush((x+2)*X,y*Y,n);
-        }else if(n%4!==0)house(x*X,y*Y,n,n%7===2);
+          continue;
+        }
+        if(R.near(x,y-6).offset<13)continue;
+        if(n%4!==0)house(x*X,y*Y,n,n%7===2);
         else {
           bush(x*X,y*Y-50,n,n%2===0,true);
           bush((x+4*sign)*X,y*Y,n);
@@ -820,7 +834,7 @@
     c.drawImage(art,-30,-262,280,269);
     c.restore();
   }
-  function frontGate(x,y,charred) {
+  function frontGate(x,y,p) {
     // The two gateposts, pulled-aside iron leaves and clipped bushes continue
     // around the other side of the threshold on the campus map.
     for(const s of [-1,1]) {
@@ -864,7 +878,7 @@
     c.restore();
     stand(y+103);
     pool(x-93,y+80,94,33,'#0c0d10d9');
-    globalThis.JohokuLandmarks.drawCar(c,x-174,y+4,152,101,charred);
+    globalThis.JohokuLandmarks.drawCar(c,x-174,y+4,152,101,p.charred,JohokuSchool.repairing(p));
     c.restore();
   }
   function scene(p,y,h,group) {
@@ -912,7 +926,8 @@
       // The school's route guide marks the company west of the road, opposite the blue awning.
       locSign(237*X,135*Y,'古林商店',87);
     }
-    if(y<415&&y+h>225){
+    if(y<avenue.y&&y+h>turn.y-20){
+      c.save();c.translate(0,turnShift*Y);
       house(245*X,238*Y,0);
       house(261*X,272*Y,3);
       landmark('cornerFlats',280.3*X,234*Y);
@@ -920,23 +935,24 @@
       fence(246*X,255*Y,28*X,-5*Y);
       pole(270*X,237*Y);
       hedgeCorner();
-      for(let j=0;j<10;j++)bush((287.5+j*.7)*X,(241+j*3.2)*Y,j,false,j%4===3);
-      for(let i=0;i<4;i++){
-        const yy=(282+i*31)*Y,xx=(312+2*Math.sin(i))*X;
+      c.restore();
+      for(let i=0;i<2;i++){
+        const yy=(school.y+24+i*24)*Y,xx=(312+2*Math.sin(i))*X;
         primaryBlock(xx,yy+114);
         bush(xx-42,yy+125,i,i%2===0,true);
       }
-      for(let i=0;i<31;i++){
-        const a=R.at(310+i*4);
+      for(let i=0;school.m+i*4<avenue.m-8;i++){
+        const a=R.at(school.m+i*4);
         bush((a.x+10.5)*X,a.y*Y,i,i%7===0,i%4===1);
         fence((a.x+7.7)*X,a.y*Y,0,47);
       }
-      locSign(305*X,294*Y,'上板橋第四小学校',132);
+      locSign(305*X,(school.y+25)*Y,'第四小学校',132,true);
     }
-    if(y<501&&y+h>362){
+    if(y<501+highwayShift&&y+h>362+highwayShift){
+      c.save();c.translate(0,highwayShift*Y);
       for(let i=0;i<10;i++){
         const x=272+i*14,yy=.346*x+307;
-        if(i!==1&&i!==6)house(x*X,yy*Y,i,true);
+        if(i!==1&&i!==6&&R.near(x,yy+highwayShift-6).offset>14)house(x*X,yy*Y,i,true);
         if(i<1||i>7)house(x*X,(yy+58)*Y,i+3);
       }
       for(let i=0;i<14;i++) {
@@ -954,24 +970,25 @@
       bicycle(376.4*X,489.2*Y,'#424f51');
       fence(365.8*X,490*Y,65);
       locSign(363*X,468*Y,'J北学園 ↓',98);
+      bush(309*X,468*Y,2,true,true);
+      bicycle(328*X,467*Y,'#a54a41');
+      c.restore();
       for(const s of R.shops){
         if(s.kind==='sweets')sweets(s.x*X,s.y*Y);
         else landmark(s.kind,s.x*X,s.y*Y);
       }
       for(let i=0;i<7;i++) {
-        person(group,(316+4.45*i)*X,(467+i*1.22+Math.sin(i)*1.5)*Y,
+        person(group,(316+4.45*i)*X,(467+highwayShift+i*1.22+Math.sin(i)*1.5)*Y,
           {kind:'student',variant:i,dir:i%2?.13:Math.PI});
       }
-      bush(309*X,468*Y,2,true,true);
-      bicycle(328*X,467*Y,'#a54a41');
     }
-    if(y+h>696) {
+    if(y+h>gate.y-33) {
       for(let i=-4;i<=4;i++)if(Math.abs(i)>1) {
-        bush((329+i*9)*X,733*Y,i+5,true,true);
-        bush((329+i*9)*X,723*Y,i+5);
+        bush((329+i*9)*X,(gate.y+4)*Y,i+5,true,true);
+        bush((329+i*9)*X,(gate.y-6)*Y,i+5);
       }
-      frontGate(329*X,739*Y,p.charred);
-      person(group,332.7*X,730*Y,{kind:'teacher',coach:'turf',pose:'whistle',dir:-2.2,variant:2});
+      frontGate(329*X,(gate.y+10)*Y,p);
+      person(group,332.7*X,(gate.y+1)*Y,{kind:'teacher',coach:'turf',pose:'whistle',dir:-2.2,variant:2});
     }
   }
   // Keep combat in the walking camera. Project the actual locked charge
@@ -1046,7 +1063,7 @@
           variant:3+i,dir:Math.atan2(-p.direction*a.dy,-p.direction*a.dx)});
       }
     }
-    person(group,x,y,{kind:'hero',year:p.year,dir:hero.dir,phase:hero.phase,bald:p.bald,untidy:!p.tidy,
+    person(group,x,y,{kind:'hero',face:p.face,year:p.year,dir:hero.dir,phase:hero.phase,bald:p.bald,untidy:!p.tidy,
       moving:hero.moving,outfit:p.outfit,hasBag:!p.bag});
     drawPeople(group);
     if(greeting)bubble(ax,ay,p.direction===1?'おい、新入生！ こっち！':'北口、寄ってく？');
@@ -1107,7 +1124,7 @@
       if(Math.abs(x-u)<29&&Math.abs(y-v)<63)continue;
       person(group,u,v,{dir:0,kind:'passer',variant:i,moving:true,phase:time*6+i});
     }
-    person(group,x,y,{kind:'hero',year:p.year,dir:hero.dir,phase:hero.phase,moving:hero.moving,
+    person(group,x,y,{kind:'hero',face:p.face,year:p.year,dir:hero.dir,phase:hero.phase,moving:hero.moving,
       bald:p.bald,untidy:!p.tidy,outfit:p.outfit,hasBag:!p.bag});
     drawPeople(group);
     if(north)bubble(98,39,'１ゲーム 100円！');

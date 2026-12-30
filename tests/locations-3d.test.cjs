@@ -5,7 +5,7 @@ const L=JohokuLocations3D;
 const close=(a,b)=>assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<1e-7,JSON.stringify([a,b]));
 test('an arriving pupil finishes the measured commute at the same gate where the outdoor walk begins',()=>{
   close(L.street(JohokuRoute.at(JohokuRoute.length)),L.ground(JohokuWalk.spots.find(p=>p.id==='gate')));
-  for(const m of [0,330,717,819])close(L.road(L.street(JohokuRoute.at(m))),JohokuRoute.at(m));
+  for(const {m} of JohokuRoute.stops)close(L.road(L.street(JohokuRoute.at(m))),JohokuRoute.at(m));
   const left=L.ground(JohokuCampus.site.courts.soccer);
   assert.ok(left.x<L.ground(JohokuCampus.site.courts.rugby).x);
   const steps=JohokuCampus.site.steps;

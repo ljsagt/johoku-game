@@ -21,7 +21,18 @@ with sync_playwright() as pw:
         def move(key,button):
             page.keyboard.down(key)
             try:
-                page.get_by_role("button",name=button,exact=True).wait_for()
+                # At running speed an entire doorway can pass between two
+                # locator polls. Its button must match on the first near frame.
+                shown=page.evaluate("""async name=>{
+                    const end=performance.now()+14000;
+                    while(performance.now()<end){
+                        const label=walkingHall.near?.label;
+                        if(label&&name.startsWith(label))
+                            return document.querySelector('#dock [data-do="use"]')?.getAttribute('aria-label');
+                        await new Promise(requestAnimationFrame);
+                    }
+                }""",button)
+                assert shown==button,(engine,key,button,shown,state()['hall'])
             finally:
                 page.keyboard.up(key)
 
@@ -112,6 +123,7 @@ with sync_playwright() as pw:
             localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
         }""")
         page.reload()
+        observe()
         tap("続きから")
         walking.wait_for()
         assert not page.locator("dialog[open]").count()
@@ -136,13 +148,20 @@ with sync_playwright() as pw:
                 const end=performance.now()+5000;
                 while(performance.now()<end) {
                     const p=JSON.parse(localStorage.getItem('johoku.rokunen.v1'));
-                    if(p.hall?.stair>.1 && p.hall.stair<.8)return true;
+                    // Release between autosaves, not on the very frame of one.
+                    const offset=frame3D.state?.flight?.offset;
+                    if(p.hall?.stair>.1 && p.hall.stair<.8 &&
+                       (offset===undefined||offset>p.hall.stair+.04))return true;
                     await new Promise(requestAnimationFrame);
                 }
                 return false;
-            }""")
+            }"""), (engine,'missing mid-flight checkpoint',state()['hall'])
         finally:
             page.keyboard.up("ArrowUp")
+        if stairs.get_attribute("data-graphics")=="3d":
+            page.wait_for_function("() => frame3D.state.flight?.velocity===0")
+            stopped=page.evaluate("frame3D.state.flight.offset")
+            assert state()["hall"]["stair"]==stopped,(engine,'stopped step',stopped,state()["hall"])
         page.reload()
         observe()
         tap("続きから")

@@ -73,7 +73,8 @@
     g.restore();
     oval(-16,5,10,1.75,'#0c0906bf');oval(41,-12,10,1.75,'#0c0906bf');
     g.restore();
-    globalThis.JohokuLandmarks.drawCar(g,x-60*s,y-74*s,120*s,80*s,charred);
+    // Even a replay from the diploma shows the car as it was before the second blast.
+    globalThis.JohokuLandmarks.drawCar(g,x-60*s,y-74*s,120*s,80*s,charred,true);
   }
   function pursuit(t,p){
     gate();
@@ -84,7 +85,7 @@
       dir:2.45+.37*follow,moving:follow>0,phase:t*15.8
     },-.12*ease(t,.1,.31));
     actor(367-474*run,369+204*run,221+73*run,t,{
-      kind:'hero',year:6,bald:p.bald,outfit:p.outfit,dir:.65+2.24*ease(t,0,.24),
+      kind:'hero',face:p.face,year:6,bald:p.bald,outfit:p.outfit,dir:.65+2.24*ease(t,0,.24),
       moving:run>0,phase:t*18.6
     },-.15*ease(t,0,.25));
   }
@@ -200,7 +201,7 @@
     if(stop===1)cuffs(coachX,dir,t);
     officer(left,443,.75,t,moving,t*10+2,0);
     actor(887-727*run,481,227,t,{
-      kind:'hero',year:6,outfit:p.outfit,bald:p.bald,dir:2.88-2.42*ease(t,3.14,3.49),
+      kind:'hero',face:p.face,year:6,outfit:p.outfit,bald:p.bald,dir:2.88-2.42*ease(t,3.14,3.49),
       moving:run<1,phase:t*18.6
     },-.14*(1-ease(t,2.99,3.23)));
   }

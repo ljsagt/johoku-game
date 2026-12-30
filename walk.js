@@ -20,12 +20,55 @@
   const car = {x:274,y:506,w:20,h:15,angle:-1.09};
   const corners = Object.entries(buildings).map(([key,b])=>[key==='arts'?'common':key,rectangle(b)]);
   corners.push(['office',office]);
-  // The two rails extend into the lips of the landing. Route around the
-  // foot of the stairs, never diagonally through the side of a step.
+  // Enter at the front of each canopy, between the same two posts we draw.
+  const postDepth=1.931;
   const upper={
-    common:{id:'common',name:'共通棟２階',x:atrium.x+5,y:byId.passage.y},
-    senior:{id:'senior',name:'高校棟２階',x:atrium.x+atrium.w-5,y:byId.passage.y}
+    common:{id:'common',name:'共通棟２階',x:atrium.x+postDepth/unit,y:byId.passage.y},
+    senior:{id:'senior',name:'高校棟２階',x:atrium.x+atrium.w-postDepth/unit,y:byId.passage.y}
   };
+  // Crossing a painted touchline is not leaving the school field. The
+  // steps, however, start before the edge of the dirt rectangle.
+  function onField({x,y}){
+    const f=JohokuCampus.site.ground;
+    return x>=f.x&&x<=f.x+f.w&&y>=f.y&&y<=f.y+f.h&&
+      !(y>steps.y&&x>=steps.x-3&&x<=steps.x+steps.w+3);
+  }
+  // A fight can follow the player all the way to the outside track. Step
+  // across their path, then rejoin the moving drill, not its old position.
+  function sidestep(group,id,actor,x,y,time,vertical=false){
+    let step=group.aside?.[id];
+    if(step?.time===time)return step.t?step:undefined;
+    const rx=x-actor.x,ry=y-actor.y,gap=Math.hypot(rx,ry);
+    const close=group.out&&gap<22&&onField(actor)&&onField({x,y});
+    if(!step){
+      if(!close)return;
+      const across=[rx<0?-1:1,0],along=[0,ry<0?-1:1];
+      const sideways=actor.moving?Math.abs(Math.sin(actor.dir))>.7:vertical;
+      const [a,b]=sideways?[across,along]:[along,across];
+      // Prefer a step perpendicular to the player. Try the opposite side
+      // by the stairs and touchlines, but never cut across a whole lane.
+      const side=[a,[-a[0],-a[1]],b,[-b[0],-b[1]]].find(([u,v])=>{
+        if(rx*u+ry*v < -5)return false;
+        const end={x:x+u*12,y:y+v*12};
+        // Horizontal drills continue to move while the player waits.
+        if(v&&end.y>steps.y&&x>steps.x-22&&x<steps.x+steps.w+22)return false;
+        return onField(end)&&walkable(end.x,end.y);
+      });
+      if(!side)return;
+      group.aside??={};
+      step=group.aside[id]={side,time,t:0,x,y};
+    }
+    const dt=Math.max(0,time-step.time),goal=close?Math.min(1,(22-gap)/12):0;
+    const t=Math.max(step.t-dt*.72,Math.min(step.t+dt,goal));
+    const offset=12*t*t*(3-2*t);
+    const next={x:x+step.side[0]*offset,y:y+step.side[1]*offset};
+    const dx=next.x-step.x,dy=next.y-step.y;
+    const moving=Math.hypot(dx,dy)>.0001,run=t>step.t;
+    if(!t&&!close)delete group.aside[id];
+    if(!t)return;
+    const dir=moving?Math.atan2(dy,dx):Math.atan2(actor.y-next.y,actor.x-next.x);
+    return Object.assign(step,next,{time,t,moving,run,dir,offset});
+  }
   const onLanding=a=>a.x>=atrium.x&&a.x<=atrium.x+atrium.w&&a.y>=atrium.y&&a.y<=atrium.y+atrium.h;
   function sideDoor(a){
     if(onLanding(a)){
@@ -33,6 +76,8 @@
       if(a.x>=upper.senior.x-7)return upper.senior;
     }
   }
+  // The two rails extend into the lips of the landing. Route around the
+  // foot of the stairs, never diagonally through the side of a step.
   for(const edge of [steps.x-3,steps.x+steps.w+3]){
     corners.push(['passage',rectangle({x:edge-.5,y:steps.y+1,w:1,h:steps.h})]);
     const start=edge<steps.x?atrium.x:edge;
@@ -61,7 +106,7 @@
   function door(id,x,y,angle=0,width=5.2,level=0){
     fixtures.doors.push({id,x,y,angle,width,level,title:byId[id].name});
     for(const side of [-1,1]){
-      const dx=side*(width/2+.24),dy=1.931;
+      const dx=side*(width/2+.24),dy=postDepth;
       fixtures.columns.push([x+(dx*Math.cos(angle)-dy*Math.sin(angle))/unit,
         y+(dx*Math.sin(angle)+dy*Math.cos(angle))/unit,.15,level?'passage':id,level]);
     }
@@ -77,7 +122,7 @@
   const [[ox,oy],[px,py]]=office;
   door('office',(ox+px)/2,(oy+py)/2,Math.atan2(oy-py,ox-px));
   for(const s of [-1,1]){
-    door(s<0?'common':'senior',s<0?atrium.x:atrium.x+atrium.w,byId.passage.y,-s*Math.PI/2,3.41,3.41);
+    door(s<0?'common':'senior',s<0?atrium.x:atrium.x+atrium.w,byId.passage.y,s*Math.PI/2,3.41,3.41);
     fixtures.columns.push([steps.x+steps.w/2+s*(steps.w/2+.53/unit),steps.y+6.55/unit,.54,'passage']);
     fixtures.hedges.push([buildings.hall.x-.89/unit,byId.hall.y+s*6.6/unit,4.07,1.35,Math.PI/2]);
     fixtures.hedges.push([gate.x+s*8.18/unit,gate.y-1.4/unit,5.2,1.04,0]);
@@ -206,8 +251,9 @@
       }
     }
   }
-  function create(start,charred=false) {
-    const places=charred?spots.map(s=>s.id==='car'?{...s,name:'黒焦げのパジェロ'}:s):spots;
+  function create(start,charred=false,repairing=false) {
+    const name=repairing?'修理途中のパジェロ':'黒焦げのパジェロ';
+    const places=charred?spots.map(s=>s.id==='car'?{...s,name}:s):spots;
     let saved;
     if(Number.isFinite(start?.x)&&Number.isFinite(start?.y)&&inside(boundary,start.x,start.y)){
       const wall=blocking(start.x,start.y);
@@ -277,5 +323,5 @@
     return {actor,spots:places,disengaged:!!saved&&start.disengaged===true,step,go,stop,pick,get path(){return path;},get goal(){return path.at(-1)||null;},
       get near(){return sideDoor(actor)||places.find(s=>distance(actor,s)<13);}};
   }
-  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding,unit,fixtures};
+  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding,onField,sidestep,unit,fixtures};
 })();

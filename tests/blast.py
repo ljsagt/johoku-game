@@ -34,15 +34,18 @@ with sync_playwright() as pw:
         def saved():
             return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
 
-        # Read the painted roof, not just the dialogue or the flag in storage.
-        def roof(at_gate):
-            return field.evaluate("""(c,gate) => {
+        # Read the painted panels, not just the dialogue or the flag in storage.
+        def panel(x, y):
+            return field.evaluate("""(c,[x,y]) => {
                 const w=c.width/960,h=c.height/600;
-                const {data}=c.getContext('2d').getImageData((gate?285:503)*w,(gate?178:150)*h,36*w,12*h);
+                const {data}=c.getContext('2d').getImageData(x*w,y*h,36*w,12*h);
                 let light=0;
                 for(let i=0;i<data.length;i+=4)light+=data[i]+data[i+1]+data[i+2];
                 return Math.round(light/(data.length*.75));
-            }""", at_gate)
+            }""", [x,y])
+
+        def roof(at_gate):
+            return panel(285,178) if at_gate else panel(503,150)
 
         def inspect_car(burnt):
             view("gate")
@@ -51,6 +54,28 @@ with sync_playwright() as pw:
             assert (light < 85 if burnt else light > 160), (engine, burnt, light)
             tap("散策に戻る")
             view("walk")
+
+        # A sixth-year save from before the repair art has no extra flags.
+        page.evaluate("""() => {
+            const p=Object.assign(JohokuSchool.fresh(),{name:'六年目',year:6,place:'walk',outside:{x:299,y:509}});
+            delete p.charred;
+            localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
+        }""")
+        page.reload()
+        tap("校内アルバム")
+        assert "修理途中のパジェロ" in page.locator("#game").inner_text()
+        tap("タイトルへ")
+        tap("続きから")
+        view("walk")
+        tap("行き先")
+        tap("修理途中のパジェロ")
+        view("gate")
+        assert "ボンネット" in dialog.inner_text()
+        assert roof(True) < 85 and panel(266,280) > 125, "the replacement door contrasts with the scorched roof"
+        tap("散策に戻る")
+        view("walk")
+        page.keyboard.press("Escape")
+        tap("タイトルへ")
 
         page.evaluate("""() => {
             const stage=JohokuSchool.stages[4].findIndex(s=>s.kind==='errand');
@@ -87,7 +112,17 @@ with sync_playwright() as pw:
                 if not current.count():
                     break
             assert not current.count(), (engine, wave)
-        tap("角砂糖を使う", False)
+        page.locator("#dock [data-do=guide]").tap()
+        page.locator("#game[data-view=study][data-combat]").wait_for()
+        assert "地球儀" in page.locator("#words").text_content()
+        # The geography practical must finish before the sugar becomes usable.
+        assert "黒板の「糖」" not in page.locator("#dock").inner_text()
+        page.keyboard.down("Space")
+        try:
+            page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=30000)
+        finally:
+            page.keyboard.up("Space")
+        page.locator("#dock [data-do=guide]").filter(has_text="黒板の「糖」").tap()
         view("sugar")
         tap("凍に直す")
         assert not saved().get("charred"), "correcting the typo must leave the Pajero alone"
@@ -164,4 +199,4 @@ with sync_playwright() as pw:
         assert not errors and not outbound, (engine, errors, outbound)
         page.close()
         browser.close()
-        print(engine, "PASS red pens, sugar choice, single blast, charred gate after reload and independent new game")
+        print(engine, "PASS sugar blast, 高２ wreck, 高３ repair, reload and independent new game")

@@ -365,10 +365,10 @@
     for(let i=0;i<9;i++)litter(1475+rand()*810,1590+rand()*580,103,51,18);
   }
 
-  function vehicle(x,y,charred){
+  function vehicle(x,y,profile){
     g.save();g.translate(x,y);
     g.imageSmoothingQuality='high';
-    JohokuLandmarks.drawCar(g,-78,-93,152,101,charred);
+    JohokuLandmarks.drawCar(g,-78,-93,152,101,profile.charred,JohokuSchool.repairing(profile));
     g.restore();
   }
 
@@ -599,7 +599,7 @@
     g.save();g.translate(30,43);g.rotate(-.75);
     box('#e0b16e',-28,-8,56,16);
     for(const a of [-28,28])oval('#0c2342',a,0,3,3);
-    letters('#1b2634','上板橋',0,0,11);
+    JohokuLandmarks.stationPrint(g,0,0,1.8);
     g.restore();
     for(let i=0;i<3;i++){
       const u=-20-i%2*14,v=17+i*16;
@@ -762,21 +762,24 @@
       const [x,y]=project(a.x*6,a.y*4);
       return {x:x-pitchX+480,y:y-pitchY+332,dir:a.dir+angle,phase:a.phase,moving:a.moving};
     },
-    camera(a,w,h){
-      const cam=camera(a,w,h);
-      return {x:cam.x-pitchX+480,y:cam.y-pitchY+332,zoom:cam.zoom};
+    camera(a,w,h,player=this.locate(a)){
+      const {zoom}=camera(a,w,h);
+      return {x:player.x-w*.5/zoom,y:player.y-h*.6/zoom,zoom};
+    },
+    plan(actor){
+      const [x,y]=inverse(actor.x+pitchX-480,actor.y+pitchY-332);
+      return {x:x/6,y:y/4};
     },
     sync(a,actor){
-      const [x,y]=inverse(actor.x+pitchX-480,actor.y+pitchY-332);
-      if(!W.walkable(x/6,y/4))return false;
-      Object.assign(a,{x:x/6,y:y/4,dir:actor.dir-angle,moving:actor.moving,phase:actor.phase});
+      const p=this.plan(actor);
+      if(!W.walkable(p.x,p.y))return false;
+      Object.assign(a,p,{dir:actor.dir-angle,moving:actor.moving,phase:actor.phase});
       return true;
     },
     near(a){
       const {x,y}=this.locate(a);
       return Math.hypot((x-480)/425,(y-332)/202)<1;
-    },
-    far({x,y}){return x < -45||x > 1005||y < 52||y > 622;}
+    }
   };
 
   // Presentation and hit testing share this one list. An off-screen destination
@@ -1001,7 +1004,7 @@
     // even in the album so it always reflects the selected student's year.
     if(album){
       upright(...carBase,.83);
-      vehicle(0,0,profile.charred);
+      vehicle(0,0,profile);
       g.restore();
     }
     const visible=(x,y)=>x>=cam.x-98&&x<cam.x+w/cam.zoom+98&&y>=cam.y-86&&y<cam.y+h/cam.zoom+98;
@@ -1012,13 +1015,24 @@
     function pupil(x,y,dir,variant,moving,phase,teacher=false,track=false){
       const [u,v]=place(x,y);
       const student={x:u,y:v,dir,variant,moving,phase,teacher};
-      if(track&&practiceTime.away>0){
-        makeWay(student,practiceTime);
+      const watching=track&&practiceTime.away>0;
+      if(watching)makeWay(student,practiceTime);
+      if(!teacher&&practiceTime&&(practiceTime.out&&(!track||practiceTime.away===1.8)||practiceTime.aside?.[variant])){
+        const foot=pitch.plan({x:student.x-pitchX+480,y:student.y-pitchY+332});
+        // A running player crosses the compact canvas pitch about three
+        // times faster than in the 3D view.
+        const side=W.sidestep(practiceTime,variant,a,foot.x,foot.y,time*3,!track);
+        if(side){
+          [student.x,student.y]=project(side.x*6,side.y*4);
+          student.dir=side.dir;student.moving=side.moving;student.phase+=side.offset/4;
+        }
+      }
+      if(watching){
         if(visible(student.x,student.y))spectators.push(student);
         return;
       }
-      if(!visible(u,v))return;
-      if(exteriors.some(w=>w.covers(u,v)&&w.opacity(ax,ay)>.65))return;
+      if(!visible(student.x,student.y))return;
+      if(exteriors.some(w=>w.covers(student.x,student.y)&&w.opacity(ax,ay)>.65))return;
       actors.push(student);
     }
     // Football and rugby drills on the far side, handball below the steps.
@@ -1080,9 +1094,9 @@
       pool(x,y,22,13,'#ffb8329a');
       poly('#ffe3a0',x,y-5,x+8,y,x,y+5,x-8,y);
     }
-    for(const {x,y,variant} of rivals){
+    for(const {x,y,variant,sport} of rivals){
       const u=x+pitchX-480,v=y+pitchY-332;
-      if(visible(u,v))actors.push({x:u,y:v,dir:Math.PI/2-angle,variant,phase:0,rival:true});
+      if(visible(u,v))actors.push({x:u,y:v,dir:Math.PI/2-angle,variant,sport,phase:0,rival:true});
     }
     if(!action?.player)actors.push(hero);
     function shadows(group){
@@ -1096,8 +1110,7 @@
     }
     shadows(actors);
     if(!album){
-      for(const a of trip.fallen||[])
-        JohokuPeople.draw(g,a.x+pitchX-480,a.y+pitchY-332,a);
+      for(const a of trip.fallen||[])JohokuPeople.draw(g,...place(a.x*6,a.y*4),a);
       if(!action?.player)marker(ax,ay,time);
       if(visible(carX,carY))actors.push({x:carX,y:carY,car:true});
     }
@@ -1106,7 +1119,7 @@
       if(u.car){
         // When peeking past the bonnet, keep the student's feet in sight.
         if(ay>u.y-92&&Math.abs(ax-u.x)<61)g.globalAlpha=.49;
-        vehicle(u.x,u.y,profile.charred);g.globalAlpha=1;continue;
+        vehicle(u.x,u.y,profile);g.globalAlpha=1;continue;
       }
       person(u);
     }
@@ -1118,18 +1131,19 @@
       }
       const training=u.kind==='student'&&(u.variant<9||u.variant>=27&&u.variant<=29);
       JohokuPeople.draw(g,u.x,u.y,{kind:u.kind,year:u.year,
+        sport:u.rival?u.sport:training&&u.variant>=4&&u.variant<8?'rugby':'',
         coach:u.teacher?'turf':'',pose:u.teacher?'whistle':'idle',
         height:u.height,dir:u.dir+(album?0:angle),
         moving:u.moving,phase:u.phase,t:time,variant:u.variant||0,outfit:here?profile.outfit:'standard',
-        bald:here&&profile.bald,hasBag:here?!profile.bag:!training});
+        face:here?profile.face:undefined,bald:here&&profile.bald,hasBag:here?!profile.bag:!training&&!u.rival});
       if(u.teacher&&!album){
         g.save();g.translate(u.x,u.y-u.height-24);nameplate({name:'肉'});g.restore();
       }
     }
     if(action){
       g.save();
-      g.translate(pitchX-480,pitchY-332);
-      const f=pitch.camera(a,w,h);
+      const f=pitch.camera(a,w,h,action.player?.x==null?undefined:action.player);
+      g.translate(cam.x-f.x,cam.y-f.y);
       action.draw(g,f.x,w/cam.zoom,f.y,h/cam.zoom);
       g.restore();
     }
@@ -1168,7 +1182,7 @@
     width,height:2181,
     draw(ctx,trip,time,scale,charred=false,profile={}){
       ctx.save();ctx.translate(-74,-206);
-      draw(ctx,width+148,height+267,trip,{outfit:'standard',charred,year:profile.year},time,null,scale);
+      draw(ctx,width+148,height+267,trip,{outfit:'standard',charred,year:profile.year,place:profile.place},time,null,scale);
       ctx.restore();
     },
     point(trip,x,y,scale){

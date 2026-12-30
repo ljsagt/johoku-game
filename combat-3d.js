@@ -86,6 +86,13 @@
       bar(project(a,2.09),frame.alert,80,gold);
       if(!cards.length)tag(project({x:480,y:168},1.32),'掲示板',mint,{x:480,y:168});
     }
+    function halo(a,progress){
+      const outside=arc(a,a.radius),inside=arc(a,a.inner,tau,0);
+      shape([...outside,...inside],null,'#ffa6274a');
+      shape(outside,gold,null,2.5);
+      shape(inside,gold,null,2.5);
+      shape(arc(a,a.inner+(a.radius-a.inner)*progress),'#fff1d0',null,3);
+    }
     function forecast(a,chief){
       const {radius,type,dir,start,end,length}=a;
       const progress=Math.min(1,(time-start)/(end-start));
@@ -94,6 +101,13 @@
         const tint=type==='rifle'?'#8effff':type==='arrow'?gold:'#ffaf56';
         shape(a.path,edge,'#e22c1c45',2.4);
         shape(a.path.map(p=>({x:a.x+progress*(p.x-a.x),y:a.y+progress*(p.y-a.y)})),tint,'#da342137',1.8);
+      }else if(a.rays){
+        for(const {dir,range} of a.rays){
+          shape([a,offset(a,dir,range)],'#9b1c1aa8',null,5);
+          shape([a,offset(a,dir,range*progress)],edge,null,2.5);
+        }
+      }else if(type==='halo'){
+        halo(a,progress);
       }else if(radius){
         shape(arc(a,radius),edge,'#cb22192f',2.6);
         shape(arc(a,radius*progress),red,'#d6312125');
@@ -148,7 +162,11 @@
       const q=project(a,.94);
       const tail=project({x:a.x-a.vx*.057,y:a.y-a.vy*.057},.94);
       g.beginPath();g.moveTo(tail.x,tail.y);g.lineTo(q.x,q.y);g.lineWidth=4;g.strokeStyle='#e64220bf';g.stroke();
-      dot(q,6,'#8b2115');dot(q,3.3,gold);
+      if(a.glyph){
+        dot(q,14,a.type==='lambda'?mint:gold);
+        dot(q,12,'#161719');
+        words(q,a.glyph,'#fff1d0',16);
+      }else{dot(q,6,'#8b2115');dot(q,3.3,gold);}
     }
     for(const a of mastery?.rays||[])if(!a.spent){
       dot(project(a,.87),5,a.color||mint);
@@ -177,6 +195,7 @@
         shape(stroke,'#fffbe6',null,2.4*size,z);
         dot(project(stroke[stroke.length-1],z),6*(1-t),color);
       }
+      if(fx.type==='halo')halo(fx,1-t);
       if(fx.type==='ring')shape(arc(fx,fx.range*Math.sqrt(t)),gold,'#e8b6541c',3);
       if(fx.type==='sweep')shape(arc({...fx,y:fx.y+32},fx.range||94,fx.dir-1.4,fx.dir-1.4+2.8*Math.sqrt(t)),gold,null,4,.83);
       if(fx.type==='trail'||fx.type==='skill'){

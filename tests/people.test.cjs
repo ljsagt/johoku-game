@@ -50,7 +50,7 @@ function staffScene() {
   },{get:(target,key)=>target[key]??(()=>{})});
   return {images,photos,board,
     actor:options=>scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',...options}),
-    lesson:kind=>scene.window.JohokuScenery.draw(g,kind)
+    lesson:(kind,step)=>scene.window.JohokuScenery.draw(g,kind,0,false,step)
   };
 }
 
@@ -78,13 +78,34 @@ test('all three lessons put their own writing on the same classroom background, 
   lesson('science');
   assert.equal(board.some(item=>item.text==='room'),false);
   images.lessonArt.complete=true;
-  for(const [kind,required] of [['science',['光の反射','入射角＝反射角']],['physics',['ENSTEIN','T は一定','−λT']],['english',['I','We','Dover']]]) {
+  for(const [kind,required] of [['science',['光の反射','入射角＝反射角']],['physics',['EINSTEIN','T は一定','−λT']],['english',['I','We','Dover']]]) {
     board.length=0;
     lesson(kind);
     assert.deepEqual(board.shift(),{text:'room',x:0,y:0,w:960,h:600});
     for(const label of required)assert.ok(board.some(item=>item.text===label),label);
     assert.ok(board.every(({x,y})=>x>184&&x<674&&y>104&&y<227),'text belongs on the blackboard');
   }
+});
+
+test('the senior blackboard changes with the class, keeping the last joke out of the album',()=>{
+  const {lesson,board,photos}=staffScene();
+  function chalk(step){
+    board.length=0;
+    lesson('physics',step);
+    assert.deepEqual(photos.pop(),['staffRightArt',1],'keep the same physics teacher as the dialogue');
+    return board.slice(1).map(p=>p.text);
+  }
+  const intro=chalk(0);
+  assert.ok(intro.includes('ENSTEIN')&&!intro.join('').includes('λ'));
+  const pause=chalk(1);
+  assert.ok(pause.includes('EINSTEIN')&&pause.includes('−□t')&&!pause.join('').includes('λ'));
+  const restored=chalk(2);
+  assert.ok(restored.includes('−λt')&&restored.includes('−λT')&&restored.includes('λ'));
+  assert.deepEqual(chalk(3),['∫','T','0','ハッタリ','dt','=','アキ〇']);
+  const [sign,top,bottom,...terms]=board.slice(1);
+  assert.ok(top.y<sign.y&&bottom.y>sign.y,'T and zero belong above and below the integral');
+  assert.ok(terms.every((t,i)=>t.x>(i?terms[i-1]:top).x&&t.x<550),'leave room for the pointer');
+  assert.deepEqual(chalk(),restored,'the album shows the completed physics example');
 });
 
 test('both boards use the exact physics dialogue portrait even if it loads after the combat model', () => {
@@ -181,6 +202,94 @@ test('only hostile school uniforms carry the broad chevron, including a visible 
     }
   }
   for(const variant of [0,5]) assert.equal(badges('enemy',-Math.PI/2,{variant}),3,'a backpack or satchel can hide an arm');
+  for(const sport of ['soccer','rugby','track','handball']){
+    assert.equal(badges('enemy',-Math.PI/2,{sport}),2,'two marked sleeves, no school bag during '+sport);
+    assert.equal(badges('student',-Math.PI/2,{sport}),0,'spectators never wear enemy colours');
+  }
+});
+
+test('the lightweight subject teachers retain their classroom or dojo details as they turn',()=>{
+  const {actor,photos}=staffScene();
+  actor({coach:'physics',dir:Math.PI/2,pose:'attack'});
+  assert.deepEqual(photos.pop(),['headsArt',224],'fourth sculpted head, lowered for a charge');
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function clothes(coach,dir){
+    const colors=new Set(),rings=[];
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(i,color){colors.add(color);}}),
+      ellipse(x,y,w,h){if(w>9&&y<-12&&h<6)rings.push([x,y,w,h]);},
+      stroke(){colors.add(this.strokeStyle);}},
+      {get:(target,k)=>target[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach,dir,pose:'guard'});
+    return {colors,rings};
+  }
+  for(const dir of [Math.PI/2,-Math.PI/2,0]){
+    const artist=clothes('artist',dir),english=clothes('english',dir),master=clothes('kendo',dir);
+    assert.ok(artist.rings.length>english.rings.length,'only the art teacher has a halo');
+    assert.ok(artist.colors.has('#14243d'),'navy quarter zip');
+    assert.ok(english.colors.has('#745043'),'tweed jacket');
+    assert.ok(master.colors.has('#d9994f'),'shinai');
+  }
+});
+
+test('the lightweight soccer coach keeps a maroon tracksuit as he turns and falls',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function suit(options){
+    let pieces=0;
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(i,color){if(color==='#7c173c')pieces++;}})},
+      {get:(target,k)=>target[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',variant:1,...options});
+    return pieces;
+  }
+  for(const dir of [Math.PI/2,-Math.PI/2])for(const pose of ['guard','attack','down'])
+    assert.ok(suit({coach:'soccer',dir,pose})>=5,'the jacket, sleeves and trousers share a colour');
+  assert.equal(suit({coach:''}),0,'patrol');
+  assert.equal(suit({kind:'enemy',sport:'soccer'}),0,'club member');
+});
+
+test('the lightweight field teams play in four different shirts',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function fabric(sport){
+    const shades=new Set();
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(i,color){shades.add(color);}})},
+      {get:(target,k)=>target[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'enemy',sport,pose:'attack',hasBag:false});
+    return [...shades].join('/');
+  }
+  const colors=['soccer','rugby','track','handball'].map(fabric);
+  assert.equal(new Set(colors).size,4);
+  assert.ok(!colors.includes(fabric('')),'never a normal school uniform');
+});
+
+test('the lightweight team and Ogawa’s recollection share broad yellow hoops, even while turning or falling',()=>{
+  const scene={Path2D:class {}};
+  scene.window=scene;
+  for(const file of ['people','memories'])
+    runInNewContext(readFileSync(join(__dirname,'../'+file+'.js'),'utf8'),scene);
+  const bands=[];
+  const gradient=()=>({addColorStop(_,color){
+    const rgb=parseInt(color.slice(1,7),16);
+    if((rgb>>16)>220&&((rgb>>8)&255)>165&&(rgb&255)<70)this.yellow=true;
+  }});
+  const g=new Proxy({
+    canvas:{ownerDocument:{getElementById:()=>null}},
+    createLinearGradient:gradient,createRadialGradient:gradient,
+    fillRect(x,y,w,h){if(this.fillStyle.yellow&&h>=6)bands.push(w>18?'torso':'sleeve');},
+    stroke(){if(this.strokeStyle.yellow&&this.lineWidth>=10)bands.push('sleeve');}
+  },{get:(target,key)=>target[key]??(()=>{})});
+  for(const dir of [0,Math.PI/2,-Math.PI/2]){
+    bands.length=0;
+    scene.JohokuPeople.draw(g,0,0,{sport:'rugby',dir,moving:true,phase:.76});
+    assert.deepEqual(bands.sort(),['sleeve','sleeve','torso','torso']);
+  }
+  for(const t of [.5,4.3]){
+    bands.length=0;
+    scene.JohokuMemories.draw(g,'rugby',t,{year:1});
+    assert.equal(bands.filter(b=>b==='torso').length,12,'two hoops on each of the six boys');
+    assert.equal(bands.filter(b=>b==='sleeve').length,12,'each player has two matching sleeves');
+  }
 });
 
 test('the hero carries a nylon backpack with the school uniform and a long-handled bag with unofficial clothes', () => {
@@ -270,6 +379,27 @@ test('the same boy grows through six grades, with small, stable differences betw
       assert.equal(height(y,'hero',i),height(y,'hero'),'a new outfit does not change the player’s height');
     });
   }
+});
+
+test('the five lightweight hero designs keep their own glasses and lose only their hair when shaved',()=>{
+  const scene={window:{},Path2D:class {constructor(d){this.d=d;}}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  const draw=(face,bald=false,kind='hero')=>{
+    const shapes=[],fills=[];
+    const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),
+      fill(path){if(path)shapes.push(path.d);fills.push(this.fillStyle);}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(ctx,100,220,{kind,year:3,height:195,face,bald,dir:Math.PI/2});
+    return {outline:shapes.join('/'),lenses:fills.filter(c=>c==='#75969f74').length};
+  };
+  const choices=[0,1,2,3,4];
+  assert.equal(new Set(choices.map(face=>draw(face).outline)).size,5);
+  for(const face of choices){
+    for(const bald of [false,true])assert.equal(draw(face,bald).lenses,[0,3].includes(face)?2:0);
+    assert.notEqual(draw(face).outline,draw(face,true).outline);
+  }
+  assert.deepEqual(draw(),draw(0),'a legacy pupil keeps his original hair and glasses');
+  assert.deepEqual(draw(4,false,'student'),draw(0,false,'student'));
 });
 
 test('the lightweight models show growth and individual teacher builds, anchored at the same shoes', () => {

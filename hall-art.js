@@ -85,7 +85,7 @@
       for(let i=0;i<4;i++)ellipse(g,'#ffe1a3',Math.sin(i*Math.PI/2)*27,1+Math.cos(i*Math.PI/2)*12,2,2);
     }
     JohokuPeople.draw(g,0,0,{kind:lead?'hero':u.kind||'student',height:size,year:lead?p.year:u.year,dir:u.dir,phase:u.phase,t:time,
-      variant:u.variant||0,honors:!lead&&honors,moving:u.moving,bald:lead&&p.bald,hasBag:!lead||!p.bag,outfit:lead?p.outfit:'standard'});
+      variant:u.variant||0,honors:!lead&&honors,moving:u.moving,face:lead?p.face:undefined,bald:lead&&p.bald,hasBag:!lead||!p.bag,outfit:lead?p.outfit:'standard'});
     g.restore();
   }
   function dust(g,w,h,time){
@@ -486,7 +486,7 @@
     ellipse(g,'#1c1913a3',u.x,u.y,17*shadow,4*shadow);
     JohokuPeople.draw(g,u.x,u.y,{kind:'hero',year:p.year,dir:u.down?1.49:-1.49,
       height:147*shadow,phase:u.phase*Math.PI*(u.down?-1:1),moving:!!flight.velocity,
-      t:time,outfit:p.outfit,bald:p.bald,hasBag:!p.bag,climbing:true});
+      t:time,face:p.face,outfit:p.outfit,bald:p.bald,hasBag:!p.bag,climbing:true});
     g.restore();
     const shade=g.createRadialGradient(w*.44,h*.5,Math.min(w,h)*.14,w*.46,h*.51,Math.hypot(w,h)*.59);
     shade.addColorStop(0,'#05030100');shade.addColorStop(.6,'#100b0422');shade.addColorStop(1,'#0b0806ec');

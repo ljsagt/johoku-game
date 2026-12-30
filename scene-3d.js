@@ -17,6 +17,7 @@
     }
     if(view==='walk'){
       const base=L.ground(trip.actor);
+      if(encounter?.outdoor)return {to:a=>L.ground(encounter.toCampus(a)),from:a=>encounter.fromCampus(L.plan(a)),turn:0,base};
       return fight||errand?{to:L.pitchToWorld,from:L.worldToPitch,turn:0,base}:
         {to:L.ground,from:L.plan,turn:0,base};
     }
@@ -84,6 +85,7 @@
     }
     function person(key,q,look,dir=look.dir||0){
       display.person({kind:'student',year:state.p.year,t:state.now,variant:0,phase:0,
+        run:key==='hero'&&look.moving&&!look.climbing&&state.run,
         ...look,key,x:q.x,y:q.y,lift:q.lift||0,dir});
     }
     function tag(q,text,color=ivory,value,emphasis=false){
@@ -119,7 +121,9 @@
       const {p,now}=state;
       const festival=p.year===4&&JohokuSchool.nextStage(p)?.kind==='festival';
       const open=state.view==='study'&&state.inside.service==='hall';
-      display.layer('campus-'+p.charred+'-'+festival,w=>JohokuCampus3D.build(w,{charred:p.charred,festival}),open?'hall':'');
+      const repairing=JohokuSchool.repairing(p);
+      display.layer('campus-'+(repairing?'repair':p.charred)+'-'+festival,
+        w=>JohokuCampus3D.build(w,{charred:p.charred,repairing,festival}),open?'hall':'');
       JohokuCampus3D.practice(state.trip,now,state.view==='walk'&&!!(state.fight||state.errand),person);
       for(let i=0;i<14;i++){
         const row=i<9,phase=i*2.5+now*.32;
@@ -173,7 +177,7 @@
     }
     function student(actor){
       const {p}=state;
-      return {...actor,kind:'hero',year:p.year,bald:p.bald,outfit:p.outfit,untidy:p.tidy===false,hasBag:true};
+      return {...actor,kind:'hero',face:p.face,year:p.year,bald:p.bald,outfit:p.outfit,untidy:p.tidy===false,hasBag:true};
     }
     function campusPins(){
       const {trip,objective,rivals,now,p,errand,fight}=state;
@@ -194,7 +198,7 @@
       if(target)pointer(project(target),gold,target);
       for(const r of rivals){
         const q=L.pitchToWorld(r),at=metres(q);
-        person('squad'+r.variant,q,{variant:r.variant,kind:'enemy',pose:'guard',year:p.year,phase:now},1.7);
+        person('squad'+r.variant,q,{variant:r.variant,kind:'enemy',sport:r.sport,hasBag:false,pose:'guard',year:p.year,phase:now},1.7);
         ring(at,red,.44);
         hit(metres(q,.8),.89*cam.scale,1.58*cam.scale,{...L.plan(q),rival:r},6);
       }
@@ -318,7 +322,8 @@
       const heading=area.turn+(key==='corridor'||key==='study'&&inside.floor==='classroom'?W.hallTurn:0);
       if(key==='study'){
         const center=area.to({x:480,y:354});
-        const t=fullScene?1:clamp((width/height-.48)*.96,.18,inside.floor==='classroom'?.55:.83);
+        // Keep the player's feet above the two attack buttons and opening line on short screens.
+        const t=fullScene?1:target.short&&state.fight ? .1 : clamp((width/height-.48)*.96,.18,inside.floor==='classroom'?.55:.83);
         target.x+=t*(center.x-target.x);target.y+=t*(center.y-target.y);
       }
       if(prior!==key){
@@ -371,7 +376,7 @@
       }else plaza();
       if(!fight&&!flight){
         const place=view==='road'?hero:view==='walk'?trip:view==='corridor'?hall:view==='study'?inside:null;
-        const to=view==='walk'?L.pitchToWorld:area.to;
+        const to=view==='walk'?L.ground:area.to;
         place?.fallen?.forEach((a,i)=>{
           const look=view==='road'&&a.kind==='enemy'?{...a,kind:'rival'}:a;
           JohokuCombat3D.fighter(person,'fallen'+i,to,a,look);

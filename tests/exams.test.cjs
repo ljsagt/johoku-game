@@ -1,0 +1,201 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+for(const file of ['school','campus','walk','hallway','combat','combat-3d'])require('../'+file+'.js');
+const subjects={
+  english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],
+  artist:[4,'ザビエル'],geography:[5,'ガンダム'],physics:[6,'ハッタリ先生']
+};
+
+function duel(exam,options={}){
+  const [year]=subjects[exam],kind=exam==='kendo'?'kendoMatch':'classroom';
+  const {label}=JohokuSchool.stages[year-1].find(s=>s.exam===exam);
+  const inside=JohokuHall.study(label,kind);
+  const space=inside.partner?{actor:inside.actor,partner:inside.partner}:inside;
+  const profile={...JohokuSchool.fresh(),year,...options};
+  const fight=JohokuCombat.create({exam,year,label,kind,space,profile});
+  const boss=fight.frame.people.find(p=>p.chief)?.actor;
+  function tell(){
+    for(let n=0;n<420&&!boss?.cast;n++)fight.step(1/60);
+    assert.ok(boss?.cast,exam+' must announce its attack');
+    assert.ok(boss.cast.end-boss.cast.start>=.65,'time to read the floor');
+    return boss.cast;
+  }
+  return {fight,space,profile,boss,tell};
+}
+
+test('each scheduled practical starts with its instructor, never pupils or PE reinforcements',()=>{
+  for(const [exam,[year,name]] of Object.entries(subjects)){
+    const {fight,space,profile}=duel(exam,{hp:500,maxHp:500,bad:100});
+    for(const seconds of [0,7,13]){
+      fight.step(seconds);
+      const {people,leader,entrance}=fight.frame;
+      assert.equal(leader,name);
+      assert.equal(people.length,2);
+      assert.equal(people[0].actor,space.actor);
+      assert.equal(people[0].appearance.year,year);
+      assert.equal(entrance,undefined);
+      const chief=people.find(p=>p.chief);
+      assert.equal(chief.actor.kind,exam==='geography'?'cartographer':'teacher');
+      if(exam!=='geography')assert.equal(chief.appearance.coach,exam);
+      if(exam==='kendo')assert.equal(chief.appearance.martial,'kendo');
+      assert.ok(!fight.isTeacher&&!fight.teacherPresent&&!fight.canObject&&!fight.canLawyer);
+      assert.ok(!fight.act('object')&&!fight.act('lawyer'));
+      assert.equal(profile.bad,100);
+    }
+  }
+});
+
+test('on entering a classroom the examiner starts in the open centre aisle, within sight on phones',()=>{
+  for(const exam of ['english','artist','geography','physics']){
+    const {fight,boss}=duel(exam);
+    assert.ok(boss.x>468&&boss.x<554,exam+' must start clear of desk groups');
+    assert.ok(Math.abs(boss.y-fight.player.y)<20,exam+' should not appear behind the top bar');
+    assert.ok(Math.abs(boss.x-fight.player.x)>210,'leave room to sidestep');
+  }
+});
+
+test('a pupil with no gear, chalk or club can finish each practical with his fists',()=>{
+  for(const exam of Object.keys(subjects)){
+    const {fight,profile}=duel(exam,{weapons:[],weapon:0,chalk:0,bento:0,bad:100});
+    fight.step(35,{fire:true,run:true});
+    assert.equal(fight.status,'won',exam);
+    assert.ok(profile.hp>0);
+    assert.equal(profile.chalk,0);
+    assert.equal(fight.frame.people[1].appearance.pose,'bow');
+    assert.equal(fight.frame.shots.length,0);
+  }
+});
+
+test('a classroom eraser can interrupt an instructor without calling in a patrol',()=>{
+  const {fight,boss,space}=duel('english');
+  assert.ok(boss&&fight.act('door'));
+  Object.assign(boss,space.seating.threshold);
+  fight.step(.02);
+  assert.ok(!fight.armed&&boss.resolve<boss.max&&boss.silence>3);
+  fight.step(8);
+  assert.equal(fight.frame.people.length,2);
+});
+
+test('English switches from one straight I to a five-way We using each announced line',()=>{
+  const {fight,tell}=duel('english');
+  for(const [word,count] of [['I',1],['We',5]]){
+    const cast=tell();
+    assert.ok(cast.text.startsWith(word));
+    assert.equal(cast.rays.length,count);
+    assert.equal(cast.rays[(count-1)/2].dir,cast.dir);
+    for(const {dir,range} of cast.rays){
+      const x=cast.x+Math.cos(dir)*range,y=cast.y+Math.sin(dir)*range;
+      assert.ok(x>=64.99&&x<=895.01&&y>=160.99&&y<=544.01,'rays stop at the classroom wall');
+    }
+    fight.player.y=350;
+    fight.step(cast.end-fight.frame.time+.02);
+    const shots=fight.frame.shots;
+    assert.deepEqual(shots.map(a=>a.dir),cast.rays.map(a=>a.dir));
+    assert.ok(shots.every(a=>a.glyph===word));
+  }
+});
+
+test('the golden halo only hits the painted band, leaving the inside and outside safe',()=>{
+  for(const place of ['inside','band','outside']){
+    const {fight,tell,profile}=duel('artist');
+    Object.assign(fight.player,{x:290,y:353});
+    const cast=tell();
+    assert.equal(cast.type,'halo');
+    assert.ok(cast.inner>96&&cast.radius>cast.inner+40);
+    const range={inside:85,band:(cast.inner+cast.radius)/2,outside:cast.radius+23}[place];
+    Object.assign(fight.player,{x:cast.x-range,y:cast.y});
+    fight.step(cast.end-fight.frame.time+.05);
+    assert.equal(profile.hp<100,place==='band',place);
+    assert.ok(fight.frame.effects.some(e=>e.type==='halo'));
+  }
+});
+
+test('physics marks three rays, slows each wave exponentially and clears it at the announced range',()=>{
+  const {fight,tell}=duel('physics');
+  Object.assign(fight.player,{x:510,y:353});
+  const cast=tell();
+  assert.equal(cast.rays.length,3);
+  assert.match(cast.text,/λ/);
+  Object.assign(fight.player,{x:96,y:353});
+  fight.step(cast.end-fight.frame.time+.03);
+  const rays=fight.frame.shots;
+  assert.deepEqual(rays.map(a=>a.dir),cast.rays.map(a=>a.dir));
+  const middle=rays[1],speed=()=>Math.hypot(middle.vx,middle.vy);
+  const initial=speed();
+  fight.step(.5);
+  assert.ok(Math.abs(speed()/initial-Math.exp(-.5))<1e-6);
+  fight.step(1.7);
+  assert.equal(rays.length,0,'no permanent stationary hazards');
+  assert.ok(Math.abs(Math.hypot(middle.x-cast.x,middle.y-cast.y)-cast.rays[1].range)<.1);
+});
+
+test('the mandatory geography duel still switches between a fixed rifle lane and saber arc',()=>{
+  for(const [weapon,range] of [['rifle',405],['saber',110]]){
+    const {boss,fight,tell}=duel('geography');
+    assert.ok(boss);
+    Object.assign(fight.player,{x:boss.x-range,y:boss.y});
+    const cast=tell();
+    assert.equal(cast.type,weapon);
+    assert.ok(cast.path.length>2);
+  }
+  const {tell}=duel('kendo');
+  const cast=tell();
+  assert.equal(cast.text,'踏み込み面');
+  assert.ok(cast.length>0);
+});
+
+test('both renderers show the actual danger lines, safe centre and released letters',()=>{
+  globalThis.JohokuRooms={draw(){}};
+  globalThis.JohokuPeople={draw(){}};
+  globalThis.JohokuHallArt={desk(){}};
+  for(const exam of ['english','physics','artist']){
+    const {fight,space,tell}=duel(exam);
+    const cast=tell(),lines=[],labels=[];
+    const g=new Proxy({
+      measureText:s=>({width:s.length*12}),
+      createLinearGradient:()=>({addColorStop(){}}),
+      createRadialGradient:()=>({addColorStop(){}}),
+      fillText:s=>labels.push(s),
+      lineTo:(x,y)=>lines.push({x,y}),
+      ellipse:(x,y,r)=>lines.push({x:x+r,y})
+    },{get:(o,k)=>o[k]??(()=>{})});
+    function render(world){
+      lines.length=labels.length=0;
+      if(world)JohokuCombat3D.draw({
+        g,w:960,h:600,area:{to:p=>p},project:p=>p,scale:65,visible:()=>true,
+        person(){},ring(){},tag(){},hit(){}
+      },{fight,inside:space});
+      else fight.draw(g);
+    }
+    for(const world of [false,true]){
+      render(world);
+      assert.ok(labels.includes(cast.text));
+      const point=(theta,r)=>lines.some(({x,y})=>Math.hypot(
+        x-(world?cast.x:0)-r*Math.cos(theta),y-(world?cast.y:0)-r*Math.sin(theta))<.01);
+      if(exam==='artist')assert.ok(point(0,cast.inner)&&point(0,cast.radius),'the centre is safe');
+      else for(const {dir,range} of cast.rays)assert.ok(point(dir,range),exam+' forecast');
+    }
+    fight.step(cast.end-fight.frame.time+.04);
+    for(const world of [false,true]){
+      render(world);
+      if(cast.glyph)assert.ok(labels.includes(cast.glyph));
+    }
+  }
+});
+
+test('sidestepping after the tell avoids the first English and physics volleys, regardless of badness',()=>{
+  for(const exam of ['english','physics'])for(const centre of [true,false])for(const dodge of [false,true]){
+    const outcomes=[0,100].map(bad=>{
+      const {fight,profile,tell}=duel(exam,{bad});
+      // At the entrance the teacher fires across the desks. In the central aisle
+      // the same teacher faces down the room, so sidestepping is along the other axis.
+      if(centre)Object.assign(fight.player,{x:510,y:353});
+      const cast=tell();
+      if(dodge)fight.step(.52,centre?{x:1,run:true}:{y:-1,run:true});
+      fight.step(cast.end-fight.frame.time+1.5);
+      return profile.hp;
+    });
+    assert.equal(outcomes[0],outcomes[1]);
+    assert.equal(outcomes[0]===100,dodge,exam+' dodge');
+  }
+});

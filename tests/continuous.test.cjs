@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-for(const file of ['school','campus','walk','walk-art','hallway','combat'])require('../'+file+'.js');
+for(const file of ['school','campus','walk','walk-art','hallway','combat','landmarks'])require('../'+file+'.js');
 const S=JohokuSchool,H=JohokuHall,W=JohokuWalk,C=JohokuCombat,P=JohokuWalkArt.pitch;
 
 test('the outdoor encounter preserves position, facing and gait on the campus even at a phone aspect ratio',()=>{
@@ -30,8 +30,14 @@ test('an armband student tapped from outside the field stays at that spot until 
     const cam=P.camera(t.actor,w,h);
     const battle=C.create({kind,profile:S.fresh(),year:kind==='soccer'?3:kind==='relay'?4:6,
       space:{actor:P.locate(t.actor),outdoor:true}});
+    const clubs=team.map(a=>a.sport);
+    if(kind==='relay')assert.deepEqual([...clubs].sort(),['handball','rugby','soccer','track']);
+    else assert.ok(clubs.every(s=>s===(kind==='turf'?'rugby':'soccer')));
     for(const rival of team){
       const {x,y}=rival;
+      const player=battle.frame.people.find(({actor:a})=>a.x===x&&a.y===y);
+      assert.equal(player.appearance.sport,rival.sport,'keep the uniform seen before the first hit');
+      assert.equal(player.appearance.hasBag,false);
       assert.ok(battle.isEnemy(x,y-33));
       const a={};
       assert.ok(P.sync(a,rival));
@@ -53,7 +59,7 @@ test('the pupil can walk out instead of hitting an invisible pitch wall, without
   assert.equal(battle.player,space.actor);
   battle.step(1.6,{y:1,run:true});
   assert.ok(battle.player.y>544);
-  assert.equal(P.far(battle.player),true);
+  assert.equal(W.onField(P.plan(battle.player)),false);
   const g=canvas();
   let rooms=0;
   globalThis.JohokuRooms={draw(){rooms++;}};
@@ -71,7 +77,7 @@ function canvas(){
 // sidelines. Remove foreground walls so a missing pupil cannot pass as a runner.
 // Share the context, like the renderer's persistent campus canvas.
 const pitchCanvas=canvas();
-function observePitch({profile=S.fresh(),rivals=[],lettering=[]}={}){
+function observePitch({profile=S.fresh(),rivals=[],lettering=[],cars=[]}={}){
   const g=pitchCanvas,origin=P.locate({x:0,y:0});
   g.canvas={ownerDocument:{getElementById(){},createElement(){return {getContext:()=>g};}}};
   g.fillText=text=>lettering.push(text);
@@ -79,17 +85,17 @@ function observePitch({profile=S.fresh(),rivals=[],lettering=[]}={}){
   g.createRadialGradient=g.createLinearGradient;
   const roof={left:0,right:3300,top:0,bottom:2500,opacity:()=>1,covers:()=>false,surface:{}};
   globalThis.JohokuBuildings={heights:{},volumes:()=>[roof],draw(){}};
-  globalThis.JohokuLandmarks={drawCar(){}};
+  JohokuLandmarks.drawCar=(g,x,y,w,h,charred,repairing)=>cars.push({charred,repairing});
   return (trip,time,action=null,album=false,underRoof=false)=>{
     const people=new Map();
     roof.covers=()=>underRoof;
     g.drawImage=image=>{if(image===roof.surface)people.set('roof',true);};
-    globalThis.JohokuPeople={draw(ctx,x,y,{kind,variant,dir,phase,moving,year,coach}){
+    globalThis.JohokuPeople={draw(ctx,x,y,{kind,variant,dir,phase,moving,year,coach,sport}){
       const id=kind==='student'?variant:kind+variant;
       assert.ok(!people.has(id),'each pupil should be painted only once');
-      people.set(id,{x:x+origin.x,y:y+origin.y,dir,phase,moving,year,coach});
+      people.set(id,{x:x+origin.x,y:y+origin.y,dir,phase,moving,year,coach,sport});
     }};
-    if(album)JohokuWalkArt.overview.draw(g,trip,time,1,false,profile);
+    if(album)JohokuWalkArt.overview.draw(g,trip,time,1,profile.charred,profile);
     else JohokuWalkArt.draw(g,4900,5900,trip,profile,time,'field',0,action,rivals);
     return people;
   };
@@ -99,6 +105,24 @@ const tracks=[0,1,2,3,4,5,6,7,8,19,20,21,25,26,27,28,29];
 const match={player:{},draw(){}};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const atField=()=>W.create({x:291,y:154});
+
+test('the four rugby runners keep their own kit when the drills move aside',()=>{
+  const frame=observePitch(),trip=atField();
+  for(const athletes of [frame(trip,1),frame(trip,1.2,match),frame(trip,3.4,match)]){
+    const rugby=[...athletes].filter(([,u])=>u.sport==='rugby').map(([i])=>i);
+    assert.deepEqual(rugby.sort(),[4,5,6,7]);
+  }
+});
+
+test('the classic campus and album agree on the repairs, including after the final blast',()=>{
+  const cars=[],profile={...S.fresh(),year:6,place:'walk',charred:true};
+  const frame=observePitch({profile,cars});
+  frame(W.create(),0);
+  frame(W.create(),0,null,true);
+  profile.place='ending';
+  frame(W.create(),0,null,true);
+  assert.deepEqual(cars,[true,true,false].map(repairing=>({charred:true,repairing})));
+});
 
 test('the classic campus keeps 肉 visibly posted at the gate even after the car quest',()=>{
   const lettering=[],profile={...S.fresh(),direction:-1,charred:true};
@@ -116,7 +140,11 @@ test('outdoor hero and rivals keep their grade as they enter play and the specta
   profile.year=6;
   const last=frame(trip,3);
   assert.equal(last.get('hero0').year,6);
-  for(const rival of rivals)assert.equal(last.get('enemy'+rival.variant).year,6);
+  for(const rival of rivals){
+    const opponent=last.get('enemy'+rival.variant);
+    assert.equal(opponent.year,6);
+    assert.ok(opponent.sport&&opponent.sport===rival.sport,'visible kits before a lightweight encounter');
+  }
   const ages=new Set();
   for(let i=0;i<31;i++){
     assert.equal(first.get(i).year,last.get(i).year);
@@ -173,15 +201,59 @@ test('the three school doors are signed on the ground and each practice area has
 
 test('the moon and ticket painting appears on the landing in the festival year only, including in the album',()=>{
   const profile=S.fresh(),lettering=[],frame=observePitch({profile,lettering}),trip=atField();
+  const fills=new Set();
+  pitchCanvas.fillRect=function(){fills.add(this.fillStyle);};
   for(const album of [false,true]){
     for(const year of [3,4,5,4]){
       profile.year=year;
-      lettering.length=0;
+      lettering.length=0;fills.clear();
       frame(trip,1,null,album);
       assert.equal(lettering.includes('J北祭'),year===4,'avoid baking festival art into a shared ground');
-      assert.equal(lettering.includes('上板橋'),year===4);
+      assert.ok(!lettering.some(s=>s.includes('上板橋')));
+      if(year===4)JohokuLandmarks.stationMosaic(1,(u,v,color)=>assert.ok(fills.has(color)));
     }
   }
+  delete pitchCanvas.fillRect;
+});
+
+test('the painted ticket, banner and ticket counter hide both spellings even when the detailed artwork is loaded',()=>{
+  const {runInNewContext}=require('node:vm');
+  const {readFileSync}=require('node:fs');
+  const g=canvas(),labels=[],guests=[];
+  const art={naturalWidth:1122,naturalHeight:1402,complete:true};
+  const document={getElementById:()=>art,createElement:()=>({getContext:()=>g})};
+  const world={window:{},document,JohokuLandmarks,JohokuPeople:{draw(g,x,y,a){guests.push(a);}}};
+  runInNewContext(readFileSync(require.resolve('../courtyard.js'),'utf8'),world);
+  g.canvas={ownerDocument:document};
+  g.getTransform=()=>({a:1});
+  g.createRadialGradient=g.createLinearGradient;
+  const tileCount=label=>{
+    let n=0;
+    JohokuLandmarks.stationMosaic(label,()=>n++);
+    return n;
+  };
+  const colors=new Set();
+  const count=[0,1,2,'kana'].reduce((n,id)=>n+tileCount(id),0);
+  for(const id of [0,1,2,'kana'])JohokuLandmarks.stationMosaic(id,(u,v,color)=>colors.add(color));
+  g.fillText=s=>labels.push(s);
+  for(const complete of [true,false]){
+    art.complete=complete;
+    for(const kind of ['preparation','arch']){
+      let tiles=0;
+      g.fillRect=()=>{if(colors.has(g.fillStyle))tiles++;};
+      guests.length=0;
+      world.window.JohokuCourtyard.draw(g,kind,0,{face:2,bald:true});
+      if(kind==='arch'){
+        const hero=guests.find(a=>a.kind==='hero');
+        assert.ok(hero.bald&&hero.face===2,'the pupil on the first festival screen matches the following scene');
+        assert.ok(!guests.some(a=>a.kind==='visitor'&&a.face===2));
+      }
+      assert.ok(!labels.some(s=>/上板橋|カミイタバシ/.test(s)),kind);
+      const expected=(kind==='arch'?2:1)*(complete?count:count-tileCount('kana'));
+      assert.ok(tiles>=expected,kind+' must cover each occurrence on the poster and counter');
+    }
+  }
+  assert.ok(labels.includes('改札'),'keep the ticket counter label');
 });
 
 test('both ends of the enlarged passage sign remain tappable beyond the school roofs',()=>{
@@ -266,6 +338,53 @@ test('withdrawal, a quick rematch, the album, and a second save never jump or sh
   const after=frame(trip,11),running=frame(trip,11.5);
   assert.ok(after.get(0).moving&&distance(after.get(0),running.get(0))>2);
   assert.ok(!after.get(27).moving&&distance(after.get(27),side.get(27))>200);
+});
+
+test('a fight can reach either outside track without walking through a stationary spectator',()=>{
+  const frame=observePitch();
+  for(const i of [0,5]){
+    const trip=atField();
+    frame(trip,0,match);
+    const watching=frame(trip,2,match),home=watching.get(i);
+    Object.assign(trip.actor,P.plan(home));
+    let prev=home;
+    for(let n=1;n<=60;n++){
+      const now=frame(trip,2+n/20,match).get(i);
+      assert.ok(distance(now,prev)<18,'no jump in either direction');
+      const foot=P.plan(now);
+      assert.ok(W.onField(foot)&&W.walkable(foot.x,foot.y));
+      if(n===20){
+        assert.ok(distance(now,home)>40,'step away from the runner at the sideline');
+        Object.assign(trip.actor,{x:291,y:154});
+      }
+      prev=now;
+    }
+    assert.deepEqual(prev,home,'watch from the same spot after the runner leaves');
+  }
+});
+
+test('the lightweight view clears the sideline even at running speed',()=>{
+  const frame=observePitch();
+  for(const i of [0,5]){
+    const trip=atField();
+    frame(trip,0,match);
+    const home=P.plan(frame(trip,2,match).get(i));
+    for(let n=-15;n<=15;n++){
+      Object.assign(trip.actor,{x:home.x,y:home.y+n*110/60,dir:Math.PI/2,moving:true});
+      const time=3+n/60,person=frame(trip,time,match).get(i),foot=P.plan(person);
+      assert.ok(W.onField(foot)&&W.walkable(foot.x,foot.y));
+      assert.ok(distance(foot,trip.actor)>5,'leave room for the runner before he reaches the crowd');
+      assert.deepEqual(frame(trip,time,match).get(i),person,'rendering a paused frame preserves the stride');
+    }
+  }
+  const trip=atField();
+  frame(trip,0,match);
+  const home=P.plan(frame(trip,4,match).get(30));
+  Object.assign(trip.actor,{x:home.x,y:home.y+4});
+  for(let n=1;n<=180;n++){
+    const foot=P.plan(frame(trip,4+n/10,match).get(30));
+    if(n>5)assert.ok(distance(foot,trip.actor)>5,'the student pacing the back line stays clear on his next pass');
+  }
 });
 
 test('a roof crossing the running group clips only covered pixels, not the whole pupil at once',()=>{

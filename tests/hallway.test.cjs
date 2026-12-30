@@ -63,7 +63,7 @@ test('all 45 numbered doorways use the same floor, lettering and order as the ma
 
 test('the lesson needs the exact classroom, including collecting the magic chalk and revisiting the 高2C組 blackboard', () => {
   const actual=S.stages.flat().filter(s=>s.room).map(s=>s.room);
-  assert.deepEqual(actual,['中1A組','中1B組','中3F組','中3F組','高2C組','高2C組','高2C組','高3I組','高3I組']);
+  assert.deepEqual(actual,['中1A組','中1B組','中1D組','中3F組','中3F組','高1A組','高2C組','高2C組','高2C組','高2C組','高3I組','高3I組','高3I組']);
   for(const s of S.stages.flat()){
     if(s.room)assert.ok(C.classrooms.some(r=>r.label===s.room));
   }
@@ -204,6 +204,41 @@ test('a first year can walk to the second floor nurse, the atrium or any class w
   assert.equal(H.fromEntrance('senior','atrium').near.link,'atrium');
   assert.equal(H.room('共通棟2階'),undefined);
   assert.equal(H.floor('senior',6),undefined);
+});
+
+test('the common-wing through passage fits two full rooms and a short walk in either direction',()=>{
+  for(const [from,to,x] of [['atrium','bridge',-1],['bridge','atrium',1]]){
+    for(const input of [{x},{x,run:true},{},{run:true}]){
+      const h=H.fromEntrance('common',from);
+      const door=h.doors.find(d=>d.link===to);
+      const [library,nurse]=['library','nurse'].map(id=>h.doors.find(d=>d.link===id));
+      assert.ok(nurse.x-library.x>=10*H.scale,'the two service rooms must not overlap');
+      assert.ok(h.distanceTo(H.inset(door,21))<=23*H.scale,'trim empty space at the ends, not the rooms');
+      if(!input.x)h.approach(door.label,true);
+      let crossed;
+      const frames=60*(input.run?3.25:5.25);
+      for(let i=0;i<frames&&!crossed;i++){
+        const before=h.actor.x;
+        crossed=h.step(1/60,input);
+        assert.ok(Math.abs(h.actor.x-before)<10,'no jump on the way to the other wing');
+      }
+      assert.equal(crossed,door);
+    }
+  }
+});
+
+test('older common-wing saves keep the same door or stair and resuming twice does not shift the player',()=>{
+  for(const [level,x,y,name] of [[1,0,400,'玄関'],[2,0,400,'中学棟へ'],[2,2250,400,'吹き抜け'],
+    [2,800,489,'図書館'],[2,1660,489,'保健室'],[1,230,302,'Ａ階段'],[2,2020,309,'Ｂ階段'],[3,2020,400,'Ｂ階段']]){
+    const label=H.floor('common',level).label;
+    const saved={label,x,y};
+    if(name.endsWith('階段'))saved.stair=level===3?-.4:.4;
+    const p=Object.assign(S.fresh(),{name:'橋本',place:'corridor',hall:saved});
+    const h=H.create(label,S.restore(p).hall);
+    assert.equal(h.near?.label,name);
+    assert.ok(h.walkable(h.actor.x,h.actor.y));
+    assert.deepEqual(H.create(label,h.position).position,h.position);
+  }
 });
 
 test('guidance walks through each intervening floor and leaves the last classroom threshold to the pupil',()=>{

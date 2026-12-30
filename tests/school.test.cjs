@@ -67,6 +67,50 @@ test('new pupils start unarmed and old saves keep their selected weapon without 
   }
 });
 
+test('right click defaults to owned chalk even when empty and never grants missing gear or locked techniques',()=>{
+  const old=S.fresh();
+  assert.equal(old.rightAction,'chalk');
+  delete old.rightAction;
+  old.chalk=0;
+  assert.equal(S.restore(old).rightAction,'chalk');
+  assert.equal(S.restore({...old,weapons:[]}).rightAction,'area');
+  const p={...old,level:3,learned:['counter'],weapons:['chalk'],owned:['ruler']};
+  for(const rightAction of ['counter','guard','ruler','constructor','<tag>',null,{},['chalk']]){
+    assert.equal(S.restore({...p,rightAction}).rightAction,'area');
+  }
+});
+
+test('right click can bind a weapon, current club or any learned technique independently of primary and quick slots',()=>{
+  const p={...S.fresh(),weapon:3,melee:'broom',level:7,learned:Object.keys(S.techniques),technique:'combo',chalk:0};
+  for(const id of ['area','special','fist',...p.weapons,...p.learned]){
+    assert.equal(S.rightAction(p,id),id);
+    const q=S.restore(JSON.parse(JSON.stringify({...p,rightAction:id})));
+    assert.deepEqual([q.weapon,q.melee,q.technique,S.rightAction(q)],[3,'broom','combo',id]);
+    assert.deepEqual(S.restore(q),q);
+    S.join(q,'rugby');
+    assert.equal(S.rightAction(q),id);
+  }
+});
+
+test('a PE confiscation clears only weapon bindings and later pickups keep valid choices',()=>{
+  for(const id of ['area','special','fist','guard','return',...S.fresh().weapons]){
+    const p={...S.fresh(),weapon:3,melee:'bag',rightAction:id,level:4,learned:['guard','scatter','return']};
+    const expected=p.weapons.includes(id)?'area':id;
+    S.lose(p,'classroom','中1B組');
+    assert.equal(p.rightAction,id);
+    S.lose(p,'classroom','中1B組',true);
+    assert.equal(p.rightAction,expected);
+    p.place='campus';
+    S.recover(p);
+    S.arm(p,'bag');
+    p.weapon=3;
+    S.arm(p,'ruler');
+    S.arm(p,'chalk');
+    const q=S.restore(p);
+    assert.deepEqual([q.weapon,q.melee,q.rightAction],[3,'bag',expected]);
+  }
+});
+
 test('only a PE defeat confiscates weapons, and recovering the school bag or advancing a year cannot restore them', () => {
   const p={...S.fresh(),weapon:3,melee:'bag',owned:['ruler','disk'],equipped:'ruler',clothes:['kendoGi']};
   S.lose(p,'classroom','中1F組',true);
@@ -200,11 +244,11 @@ test('a food sample can be taken once per grade, even at full HP, and stricter d
   assert.deepEqual(q,p);
   finishFirstYear(q);
   q.hp=50;q.bad=60;q.bald=true;q.baldDays=3;
-  const day=q.day;
+  const day=q.day,lunch=q.bento;
   const second=S.mischief(q,'sample',()=>.5);
   assert.equal(second.caught,true);
   assert.equal(second.healed,30);
-  assert.equal(q.bento,5);
+  assert.equal(q.bento,lunch+1);
   assert.equal(q.hp,80);
   assert.equal(q.bad,80);
   assert.equal(q.suspensions,1);
@@ -389,6 +433,8 @@ test('the senior calculus lecture only starts in 高3I組 and adds no battle or 
   assert.deepEqual(p,{...before,stage:1},'repeating the class cannot skip the final battle');
   finish(p,S.nextStage(p));
   finish(p,S.nextStage(p));
+  assert.equal(S.nextStage(p).exam,'physics','the practical follows the MD task, not the lecture');
+  S.win(p,'exam');
   assert.equal(S.nextStage(p).kind,'turf');
   S.win(p,'turf');
   assert.equal(p.won,10);
@@ -511,8 +557,11 @@ test('a snack is bought and eaten on the spot, with a shared break bonus once pe
   assert.equal(p.treats,2);
 });
 
-test('station, railway, 17 m dogleg, Kawagoe highway and front gate remain in walking order both ways', () => {
-  assert.ok(R.length > 800 && R.length < 850);
+test('the half-length commute keeps the station, railway, 17 m dogleg, highway and gate in walking order', () => {
+  assert.ok(R.length>390&&R.length<450);
+  assert.equal(R.segments.length,31,'keep every bend, including the small ones');
+  const metres=R.points.slice(1).reduce((n,[x,y],i)=>n+Math.hypot(x-R.points[i][0],y-R.points[i][1]),0);
+  assert.ok(Math.abs(metres-R.length)<.001,'the actual street geometry must be shorter');
   assert.deepEqual(R.stops.map(a=>a.key), ['station','crossing','turn','school','highway','signal','gate']);
   assert.ok(Math.abs(R.stops[3].m - R.stops[2].m - 17) < 2);
   for (let m=0;m<R.length;m+=1.75) {
@@ -718,4 +767,15 @@ test('old players keep earned levels while unknown, unearned or out-of-order tec
   assert.deepEqual(q.learned,['guard','counter']);
   assert.equal(q.technique,'counter');
   assert.deepEqual(q.memories,['omura','english','rugby','chemistry','art']);
+});
+
+test('each student keeps his own face through school, old or malformed records keep the original',()=>{
+  const p=S.fresh();
+  assert.equal(p.face,0);
+  for(let face=0;face<5;face++){
+    const loaded=S.restore({...p,face,year:6,bald:true});
+    assert.equal(loaded.face,face);
+    assert.equal(loaded.bald,true);
+  }
+  for(const face of [undefined,5,-1,3.5,'1',{},[1],null])assert.equal(S.restore({...p,face}).face,0);
 });

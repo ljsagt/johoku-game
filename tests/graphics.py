@@ -104,8 +104,24 @@ with sync_playwright() as pw:
                 }"""), (engine, exit_name, line)
         page.set_viewport_size({"width": 1030, "height": 700})
         start("road", m=page.evaluate("JohokuRoute.stops[3].m"), threat=None)
-        assert page.locator("#location ruby rt").text_content()=="カミイタバシ"
-        assert not page.locator("#mission img").count()
+        # The same place also appears in a longer school name, the SVG map
+        # and its adjacent directions. Keep the useful part of each sign.
+        assert "第四小学校沿い" in page.locator("#location").inner_text()
+        assert page.locator("#location .stationBadge").count() == 1
+        page.keyboard.press("m")
+        route = page.locator("dialog[open] .routeMap")
+        route.wait_for()
+        assert route.locator("svg image").count() == 1
+        assert "駅 南口" in route.locator("svg").text_content()
+        assert route.locator("ol .stationBadge").count() >= 2
+        assert not any(word in page.locator("dialog[open]").text_content() for word in ("上板橋", "カミイタバシ"))
+        page.keyboard.press("Escape")
+
+        start("walk", year=4, stage=2, outside={"x": 292, "y": 154})
+        page.locator("#game[data-errand]").wait_for()
+        assert "ゆき" in page.locator("#words").text_content()
+        assert page.locator("#words .stationBadge").count() == 1
+        assert "上板橋" not in page.locator("#words").text_content()
 
         start("corridor", hall={"label": "中1A組"})
         press("メニュー")
@@ -151,7 +167,16 @@ with sync_playwright() as pw:
         page.keyboard.down("ArrowUp")
         page.locator("#game[data-view=walk][data-combat]").wait_for()
         page.keyboard.up("ArrowUp")
+        # The two projections differ in scale. Far from centre, a raw copy
+        # of the combat coordinates would place the player inside a building.
+        page.keyboard.down("ArrowRight")
+        try:
+            page.wait_for_function("()=>!frame3D.state.fight||frame3D.state.trip.actor.x>350")
+        finally:
+            page.keyboard.up("ArrowRight")
+        assert page.evaluate("!!frame3D.state.fight"), "sidestepping on dirt must not force a retry"
         recover("walk")
+        assert page.evaluate("frame3D.state.trip.actor.x>348")
         page.keyboard.down("ArrowDown")
         page.locator("#game[data-view=walk]:not([data-combat])").wait_for()
         page.keyboard.up("ArrowDown")

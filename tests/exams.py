@@ -1,0 +1,128 @@
+"""Every teacher's practical is mandatory. They teach in the actual room and retry without confiscation."""
+from pathlib import Path
+import sys
+from playwright.sync_api import sync_playwright
+from projection import observe
+
+url = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
+key = "johoku.rokunen.v1"
+with sync_playwright() as pw:
+    engine = sys.argv[1] if len(sys.argv) > 1 else "webkit"
+    browser = pw.chromium.launch(channel="chrome") if engine == "chrome" else getattr(pw, engine).launch()
+    page = browser.new_page(viewport={"width":1024,"height":720}, locale="ja-JP")
+    page.set_default_timeout(10000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    observe(page)
+    page.goto(url)
+
+    def stored():
+        return page.evaluate("key=>JSON.parse(localStorage.getItem(key))", key)
+
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    def resume():
+        page.reload()
+        button("続きから").click()
+
+    def enter():
+        button(room + "に入る").click()
+        page.locator("#game[data-view=study][data-combat]").wait_for()
+        page.wait_for_function("!!frame3D.state.fight")
+        if year==1 and page.evaluate("frame3D.scene.active"):
+            # On entry the teacher's head and the hero's feet must both be on the playfield.
+            for w,h in [(390,844),(568,320),(1000,680)]:
+                page.set_viewport_size({"width":w,"height":h})
+                page.wait_for_timeout(550)
+                assert page.evaluate("""()=>{
+                    const f=frame3D.state.fight, boss=f.frame.people.find(a=>a.chief).actor;
+                    const [tx,ty]=frame3D.screen(boss,2.11), [x,y]=frame3D.screen(f.player);
+                    return tx>40&&tx<innerWidth-40&&ty>mission.getBoundingClientRect().bottom+16&&
+                      document.elementFromPoint(x,y)?.id==='field';
+                }"""),(w,h,"both sides should be visible before the first attack")
+            page.set_viewport_size({"width":1024,"height":720})
+        assert teacher in page.locator("#words").text_content()
+        assert page.evaluate("frame3D.state.fight.frame.leader") == teacher
+        assert page.evaluate("frame3D.state.fight.frame.people.length") == 2
+        assert not page.locator("#dock [data-do=object], #dock [data-do=law]").count()
+        assert bool(page.locator("#dock [data-do=door]").count()) == (year != 2)
+        page.locator("#speech").click()
+        assert hint in page.locator("dialog[open]").inner_text()
+        button("戻る").click()
+        if year==1:
+            page.keyboard.press("l")
+            assert "授業の手合わせ" in page.locator("dialog[open]").inner_text()
+            button("戦闘に戻る").click()
+
+    for year,room,teacher,hint in [
+        (1,"中1D組","サザエさん","We"),
+        (2,"剣道場","ヒャックマン","踏み込み面"),
+        (4,"高1A組","ザビエル","金色の縁"),
+        (5,"高2C組","ガンダム","ビームサーベル"),
+        (6,"高3I組","ハッタリ先生","λ減衰波")
+    ]:
+        page.evaluate("""([year,room,key])=>{
+          const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year,stage:3,tidy:true,phone:'hidden',
+            memories:['english','art'],hp:year===4?1:100,place:'corridor',hall:{label:room}});
+          if(year===2)Object.assign(p,{place:'walk',outside:{x:75,y:96}});
+          localStorage.setItem(key,JSON.stringify(p));
+        }""",[year,room,key])
+        resume()
+        enter()
+        if year==4:
+            before=stored()
+            page.keyboard.press("1")
+            page.keyboard.press("Space")
+            button("もう一度挑む").wait_for(timeout=30000)
+            assert stored()["stage"] == 3
+            assert stored()["weapons"] == before["weapons"] and stored()["bad"] == 0
+            button("もう一度挑む").click()
+            page.locator("#game[data-combat]").wait_for()
+        page.keyboard.press("q")
+        page.locator("#game:not([data-combat])").wait_for()
+        assert stored()["stage"] == 3 and not stored()["bag"]
+        resume()
+        enter()
+        before=stored()
+        page.keyboard.press("4")
+        page.keyboard.press("0")
+        page.keyboard.down("Space")
+        try:
+            page.locator("#game:not([data-combat])").wait_for(timeout=30000)
+        finally:
+            page.keyboard.up("Space")
+        assert not page.locator("dialog[open]").count(), teacher
+        assert stored()["stage"] == 4 and stored()["bento"] == before["bento"]+1
+        assert stored()["hp"] == before["maxHp"] and not stored()["bag"]
+        assert page.locator("#more").text_content() == "顛末"
+        page.locator("#speech").click()
+        assert "弁当" in page.locator("dialog[open]").inner_text()
+        button("戻る").click()
+        if year==5:
+            assert "黒板の「糖」" in page.locator("#dock").inner_text()
+        resume()
+        assert stored()["stage"] == 4
+        assert not errors, errors
+        print(engine,year,room,teacher,"PASS")
+    # A loss on the pitch must not turn the soccer coach into the kendo instructor.
+    page.evaluate("""key=>{
+        const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year:3,stage:3,hp:1,
+            place:'walk',outside:{x:291,y:154},phone:'hidden'});
+        localStorage.setItem(key,JSON.stringify(p));
+    }""",key)
+    resume()
+    page.evaluate("""()=>{
+        const paint=JohokuPeople.draw;
+        JohokuPeople.draw=(g,x,y,look)=>{
+            if(game.dataset.view==='bow'&&look.kind==='teacher')field.dataset.bowCoach=look.coach||'generic';
+            return paint(g,x,y,look);
+        };
+    }""")
+    page.locator("#game[data-view=walk][data-combat]").wait_for()
+    page.locator("#field[data-bow-coach]").wait_for(timeout=30000)
+    assert "ハルヲ" in page.locator("dialog[open]").inner_text()
+    assert page.locator("#field").get_attribute("data-bow-coach")=="soccer"
+    assert not errors,errors
+    print(engine,"ハルヲ stays for the bow")
+    browser.close()

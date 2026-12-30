@@ -180,7 +180,7 @@ def run(engine, browser, url):
     a.locator(".saveSlot").filter(has_text="昔の記録").tap()
     def rename(p,name):
         tap(p,"メニュー")
-        tap(p,"名前を変更")
+        tap(p,"名前・顔を変更")
         p.get_by_label("主人公の名前").fill(name)
         tap(p,"変更する")
         tap(p,"メニュー")

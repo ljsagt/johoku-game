@@ -59,6 +59,14 @@ test('only a teacher encounter has the coach portrait, including during the coun
   }
 });
 
+test('a classroom opponent never borrows the hero’s chosen face in combat',()=>{
+  for(const face of [1,2,3,4]){
+    const {actors}=fight('classroom',1,{face,bald:true}).view();
+    assert.equal(actors.find(a=>a.kind==='hero').face,face);
+    assert.ok(actors.every(a=>a.kind==='hero'||a.face!==face));
+  }
+});
+
 test('the classroom roster determines uniform details in both practice and story, without changing the hero', () => {
   for(const practice of [false,true]){
     for(const tag of ['選抜クラス','普通教室','高入生']){
@@ -626,12 +634,38 @@ test('preparing a trap cannot bypass confiscation, nor does it place one outside
   }
 });
 
+test('field leaders and late arrivals wear their club kit while teachers keep their tracksuits',()=>{
+  for(const [kind,year] of [['soccer',3],['relay',4],['turf',6]]){
+    const f=fight(kind,year,{hp:5000,maxHp:5000},false,'',undefined,false,
+      {outdoor:true,actor:{x:480,y:375,phase:0,dir:0}});
+    f.run(18.6);
+    const {people}=f.game.frame;
+    const lead=people.find(a=>a.chief).appearance;
+    if(kind==='relay'){
+      assert.equal(lead.sport,'track');
+      assert.equal(lead.kind,'enemy');
+    }else{
+      assert.equal(lead.kind,'teacher');
+      assert.equal(lead.coach,kind);
+      assert.equal(lead.sport,'');
+    }
+    const pupils=people.filter(a=>a.appearance.kind==='enemy').map(a=>a.appearance);
+    if(kind!=='soccer')assert.equal(pupils.filter(a=>a.variant>=4).length,2);
+    for(const p of pupils){
+      assert.ok(!p.hasBag&&!p.martial);
+      if(kind==='relay')assert.ok(['track','soccer','handball','rugby'].includes(p.sport));
+      else assert.equal(p.sport,kind==='soccer'?'soccer':'rugby');
+    }
+    assert.equal(people.find(a=>a.appearance.kind==='hero').appearance.sport,'');
+  }
+});
+
 test('the legal option only withdraws orders from a teacher in play', () => {
   for (const [kind, year, title, teacher, practice] of [
     ['classroom',1,'ニノキン',true], ['classroom',3,'代筆屋',false],
     ['classroom',5,'校正委員長',false], ['classroom',3,'巡回顧問',true,true],
-    ['dojo',2,'ジャミ',true], ['soccer',3,'十頁大将',true],
-    ['relay',4,'ゾノ',false], ['turf',6,'肉',false]
+    ['dojo',2,'ジャミ',true], ['soccer',3,'ハルヲ',true],
+    ['relay',4,'カノ',false], ['turf',6,'肉',false]
   ]) {
     const { game, run, view } = fight(kind, year, {}, practice);
     assert.equal(game.act('lawyer'), false);

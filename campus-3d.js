@@ -3,7 +3,7 @@
 (() => {
   'use strict';
 
-  function build(w,{charred=false,festival=false}={}){
+  function build(w,{charred=false,repairing=false,festival=false}={}){
     const {local,box,quad,tri,poly,rod,oval,sign,shade}=w;
     const {site}=JohokuCampus,{buildings,ground,courts,steps,atrium}=site;
     const {ground:point,unit:u}=JohokuLocations3D;
@@ -702,7 +702,8 @@
         if(s<0){
           panel(x,y+.28,.79,.98,.73,'#e6e0c8');
           sign(x,y+.286,1.285,.92,.354,'J北祭','transparent',navy);
-          sign(x,y+.286,.962,.739,.227,'上板橋',gold,navy);
+          panel(x,y+.286,.849,.739,.227,gold);
+          JohokuLandmarks.stationPanel(w,x,y+.292,.962,.03);
         }
         for(let i=-1;i<=1;i++){
           const a=x+.315*i,b=y+.41,color=i<0?ivory:i>0?gold:navy;
@@ -1048,6 +1049,23 @@
         rod([0,-2.43,.961],[0,-2.448,.961],.259,metal,16);
         if(charred)for(let i=0;i<17;i++)oval(random()*1.21-.6,random()*2.1-1.73,1.855,.18,.27,.042,
           i%2?'#392d25':'#221e1a','soil');
+        if(repairing){
+          // Leave the roof and tail scorched. The new bonnet hinges at the windscreen.
+          const enamel='#f5f0e5';
+          quad([-.76,1.16,1.23],[.76,1.16,1.23],[.76,1.64,2.08],[-.76,1.64,2.08],enamel,'metal');
+          box(0,1.64,2.067,1.53,.047,.038,enamel,0,'metal');
+          box(0,1.66,1.201,1.41,.84,.026,'#171719');
+          box(0,1.76,1.23,.68,.42,.116,steel);
+          for(let i=-2;i<=2;i++)box(.127*i,1.76,1.35,.049,.366,.026,frame);
+          for(const s of [-1,1]){
+            rod([s*.64,1.93,1.225],[s*.64,1.587,1.99],.015,frame,6);
+            rod([s*.72,1.18,1.23],[s*.72,1.66,2.07],.024,'#bebbb2',6);
+            quad([s*.916,.07,.604],[s*.916,.923,.604],[s*.882,.923,1.19],[s*.882,.07,1.19],enamel,'metal');
+            for(const dy of [-.46,.46]){
+              rod([s*.871,-1.44-dy,1.24],[s*.79,-1.44+dy,1.714],.039,'#edb744',6);
+            }
+          }
+        }
       });
     }
 
@@ -1093,7 +1111,7 @@
         let y=court.y+court.h*(.15+.69*row/Math.floor((n-1)/3)+.04*Math.sin(i));
         const clear=p&&lane+range>top.x&&lane-range<bottom.x&&y>top.y&&y<bottom.y;
         const t=(clear?p.clock:time)*.54+i*4.61;
-        const x=lane+range*Math.sin(t);
+        let x=lane+range*Math.sin(t);
         let dir=Math.cos(t)>0?0:Math.PI,moving=true,run=false;
         if(clear&&p.away>0){
           // Stagger adjacent rows on the near touchline.
@@ -1106,7 +1124,12 @@
           const outward=up?-Math.PI/2:Math.PI/2;
           dir=run?outward:-outward;
         }
-        person(sport+i,L.ground({x,y}),{year:2+i%5,variant:i,sport,moving,run,phase:time*7+i},dir);
+        const id=sport+i;
+        if(p&&(p.out&&(!clear||p.away===span)||p.aside?.[id])){
+          const side=JohokuWalk.sidestep(p,id,trip.actor,x,y,time);
+          if(side)({x,y,moving,run,dir}=side);
+        }
+        person(id,L.ground({x,y}),{year:2+i%5,variant:i,sport,moving,run,phase:time*7+i},dir);
       }
     }
   }

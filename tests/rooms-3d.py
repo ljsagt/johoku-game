@@ -114,23 +114,42 @@ with sync_playwright() as pw:
           });
         }"""), "a practice partner must not steal taps from the recording assignment"
 
-        for width,height in [(1280,800),(390,844)]:
+        # At running speed the fourth seat in the normal camera used to be
+        # under the nine-second introduction, reopening the instructions.
+        for width,height,overview in [(844,390,False),(1280,800,False),(1280,800,True),(390,844,True)]:
             page.set_viewport_size({"width":width,"height":height})
             # The portrait hall camera culls the students furthest inside.
             stand_at("高3I組",2)
             page.keyboard.press("e")
             page.locator("#game[data-view=study][data-errand]").wait_for()
-            page.get_by_role("button",name="全景",exact=True).tap()
-            page.wait_for_function("frame3D.state.fullScene")
-            assert len(readers("高3I組"))==10
+            if overview:
+                page.get_by_role("button",name="全景",exact=True).tap()
+                page.wait_for_function("() => frame3D.state.fullScene")
+                assert len(readers("高3I組"))==10
+            assert page.locator("#speech").is_visible()
             for name in ["ＭＤ再生","17番","６番","48番","49番"]:
                 page.wait_for_function("label=>frame3D.state.errand?.targets.some(t=>t.label===label&&t.active)",arg=name)
+                if name=="17番":
+                    assert page.locator("#speech").is_hidden(),"leave the seats clear once the MD starts"
+                    if height==390:
+                        # As the camera follows the pupil, seat 49 crosses the
+                        # footer. Keep its short reminder in the mission panel.
+                        assert page.locator("#hint").is_hidden(),"keep the path to seat 49 visible"
+                        page.locator("#detail",has_text="忘れたら").wait_for()
+                        page.keyboard.press("e")
+                    else:
+                        assert page.locator("#hint").is_visible()
+                        if overview:
+                            page.get_by_role("button",name="やり方",exact=True).tap()
+                    if overview or height==390:
+                        page.locator("dialog[open] h2",has_text="49脚目の音").wait_for()
+                        page.get_by_role("button",name="戻る",exact=True).tap()
                 x,y,hit=page.evaluate("""() => {
                   const t=frame3D.state.errand.targets.find(t=>t.active);
                   const [x,y]=frame3D.screen(t);
                   return [x,y,document.elementFromPoint(x,y)?.id];
                 }""")
-                assert hit=="field",(name,width,x,y,hit)
+                assert hit=="field",(name,width,overview,x,y,hit)
                 page.touchscreen.tap(x,y)
             page.locator("#game:not([data-errand])").wait_for()
             assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage===3")

@@ -50,14 +50,20 @@ test('the sugar spell happens in an empty forecourt and blows up just once',()=>
 
 test('a closer look at the car still shows the same rugby teacher on gate duty',()=>{
   const {frame}=forecourt();
-  const atGate=frame({arrival:true});
+  const atGate=frame({arrival:true,face:3});
   assert.equal(atGate.actors.find(a=>a.kind==='teacher')?.coach,'turf');
+  assert.deepEqual(atGate.actors.filter(a=>a.kind==='hero').map(a=>a.face),[3,3],'reflection and pupil agree');
+  assert.ok(!frame({face:3}).actors.some(a=>a.kind!=='hero'&&a.face===3),'no lookalikes in the class photo');
 });
 
-test('a scorched car persists at the gate and graduation but never leaks into a new game',()=>{
+test('a repaired panel appears between blasts without repainting the original car or the graduation wreck',()=>{
   const {white,frame}=forecourt();
   const wreck=frame({arrival:true,charred:true}).car;
   assert.notEqual(wreck,white);
+  const repair=frame({arrival:true,charred:true,repairing:true}).car;
+  assert.notEqual(repair,wreck);
+  assert.notEqual(repair,white);
+  assert.equal(frame({arrival:true,charred:true,repairing:true}).car,repair);
   const photo=frame({charred:true});
   assert.equal(photo.car,wreck);
   assert.equal(photo.actors.filter(a=>a.pose==='graduate').length,4);
@@ -68,10 +74,10 @@ test('the gate sign and the car itself both lead to the vehicle in the current s
   require('../campus.js');
   require('../walk.js');
   require('../walk-art.js');
-  for(const charred of [true,false]){
-    const trip=JohokuWalk.create(undefined,charred);
+  for(const [charred,repairing,name] of [[true,false,'黒焦げのパジェロ'],[true,true,'修理途中のパジェロ'],[false,false,'白いパジェロ']]){
+    const trip=JohokuWalk.create(undefined,charred,repairing);
     const car=trip.spots.find(s=>s.id==='car');
-    assert.equal(car.name,charred?'黒焦げのパジェロ':'白いパジェロ');
+    assert.equal(car.name,name);
     for(const [x,y] of [[245,165],[266,266]]){
       const target=JohokuWalkArt.point(trip,960,600,x,y);
       assert.equal(target,car);

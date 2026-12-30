@@ -21,6 +21,10 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 高２の魔法から車の外観維持・別の枠 | `python3 -B tests/blast.py webkit chrome firefox` |
 | 入学初日の名簿、説明、初戦開始と引き返し | `python3 -B tests/introduction.py webkit chrome firefox` |
 | 上級生に絡まれる条件、選抜、勝利と再訪 | `python3 -B tests/seniors.py webkit chrome firefox` |
+| 必須の先生戦５つの開始・作戦・再挑戦・勝利・保存とハルヲの敗北場面 | `python3 -B tests/exams.py webkit` |
+| 主人公の顔の選択、表示、変更とセーブ枠 | `python3 -B tests/portraits.py webkit` |
+| 左右の攻撃、持ち替え・歩行・小画面と再開 | `python3 -B tests/bindings.py webkit` |
+| Chrome で移動と左右の攻撃の同時タッチ、両ボタンとキー入力 | `python3 -B tests/controls.py` |
 | 素手、武器の持ち替え、没収と再調達 | `python3 -B tests/melee.py webkit` |
 | ワル度、食堂の見本、停学と保護者呼び出し | `python3 -B tests/mischief.py webkit` |
 | 通学路で不良２人と大人に遭遇し、同じ場所で交戦・逃走・再開 | `python3 -B tests/street-play.py webkit chrome firefox` |
@@ -50,4 +54,4 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 
 `accounts.py` は OpenSSL で一時証明書を作り、ローカルの HTTPS とメモリ内の保存先を使う。公開サイトの利用者の記録には触れない。
 
-通しプレイと `melee.py`、`mischief.py` は１回につき１種類のブラウザで実行する。ほかの２種類は末尾の `webkit` を `chrome` または `firefox` に変更する。通学路の偶発イベントの抽選を固定し、校門を通過しても操作が止まらないこと、対象の教室だけで授業が進むことを確認する。校庭での対決は散策のまま、教室では入った部屋のまま始まる。入場・開戦・結果画面の操作は不要。卒業を確認する場合は最後の証書と保存結果まで待つ。エラーが出たらブラウザ、画面サイズ、再現操作を記録し、同じ条件で再検証する。実施したテストと未確認の環境を分けて伝える。
+通しプレイと `exams.py`、`bindings.py`、`portraits.py`、`melee.py`、`mischief.py` は１回につき１種類のブラウザで実行する。ほかの２種類は末尾の `webkit` を `chrome` または `firefox` に変更する。通学路の偶発イベントの抽選を固定し、校門を通過しても操作が止まらないこと、対象の教室だけで授業が進むことを確認する。校庭での対決は散策のまま、教室では入った部屋のまま始まる。入場・開戦・結果画面の操作は不要。卒業を確認する場合は最後の証書と保存結果まで待つ。エラーが出たらブラウザ、画面サイズ、再現操作を記録し、同じ条件で再検証する。実施したテストと未確認の環境を分けて伝える。

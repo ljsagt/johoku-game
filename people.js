@@ -11,12 +11,19 @@
   const pine=['#07191b','#183238','#395e5c','#98a38a'];
   const red=['#391316','#8e2824','#bf4d38','#f4aa63'];
   const plum=['#2b1720','#632c3a','#954852','#d18875'];
+  const maroon=['#350c21','#7c173c','#ad3552','#e29988'];
   const navy=['#080e1c','#14243d','#334667','#8a939c'];
+  const yellow=['#ffe976','#ffce1b','#b07908','#f4ba13'];
   const ochre=['#35251b','#875938','#b18a5e','#ffd799'];
   const denim=['#0c1e28','#254a5f','#4e747d','#9fbaaa'];
   const tan=['#1f1715','#493029','#745043','#b58364'];
   const canvas=['#564840','#a79781','#d8c8af','#fff3c8'];
   const cotton=['#4a4946','#aaacaa','#eae6da','#fff5d9'];
+  const fieldShirts={
+    soccer:['#152b51','#325786','#577fac','#b8cfe5'],
+    track:['#1d4447','#487074','#78a39f','#c0d5ce'],
+    handball:['#716456','#e5dcbf','#f1ead7','#fff9ea'],rugby:navy
+  };
   const street=[denim,ochre,pine,plum,canvas,red];
   const darkHair=['#08090c','#161821','#303542','#877b65'];
   const brownHair=['#160e0f','#35201e','#6a3b2b','#af744d'];
@@ -145,7 +152,7 @@
 
   function draw(g,x,y,{
     kind='student', height=48, year, dir=Math.PI/2, phase=0, moving=false, climbing=false,
-    variant=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
+    variant=0,face:portrait=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
     melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport=''
   }={}) {
     const bust=g.canvas?.id==='actor'||g.canvas?.id==='face';
@@ -155,26 +162,30 @@
       phase=t=swing=charge=recoil=brace=0;
     }
     const hero=kind==='hero', student=kind==='student', teacher=kind==='teacher';
+    const english=teacher&&coach==='english',artist=teacher&&coach==='artist',physics=teacher&&coach==='physics';
+    const master=teacher&&coach==='kendo',soccer=teacher&&coach==='soccer',lecture=english||artist||physics;
+    const tracks=teacher&&!lecture&&!master;
     const enemy=kind==='enemy', rival=kind==='rival', visitor=kind==='visitor';
     const passer=kind==='passer', clerk=kind==='clerk', style=variant%6;
     const boy=hero||student||enemy;
     // Keep each classmate recognizable when the camera turns or a fight starts.
     // The first pair are Ogawa and Yosuke. More of the selected class wear glasses.
-    const glasses=hero||(student||enemy)&&(style===1||style===2||style===4||(honors&&style!==5))||
+    const choice=hero?portrait:0,square=choice===3;
+    const glasses=hero?choice===0||square:physics||(student||enemy)&&(style===1||style===2||style===4||(honors&&style!==5))||
       (passer&&!(style%2));
     const round=(student||enemy)&&style===1;
     const longHair=visitor||(passer&&style%2===1);
     const kit=sport&&practicePose({sport,charge,pose,t});
-    const archer=sport==='archery',basket=sport==='basket';
-    const training=!!kit||(hero||enemy)&&['kendo','judo','shorinji'].includes(martial);
-    const kendo=training&&martial==='kendo', shorinji=training&&martial==='shorinji';
+    const archer=sport==='archery',basket=sport==='basket',jersey=fieldShirts[sport];
+    const training=master||!!kit||(hero||enemy)&&['kendo','judo','shorinji'].includes(martial);
+    const kendo=master||training&&martial==='kendo', shorinji=training&&martial==='shorinji';
     const attack=pose==='attack', bow=pose==='bow';
     const graduate=pose==='graduate',whistle=pose==='whistle';
     const linked=graduate&&friend?Math.sign(friend.x-x):0;
     const guard=!training&&!attack&&!bow&&(pose==='guard'||enemy||rival);
     const armed=hero&&!!melee, shinaiHeld=kendo&&!armed;
     const boxing=!bow&&(melee==='fists'||enemy&&(shorinji||guard));
-    const carrying=kit||armed&&melee==='bag'?'':bagStyle({kind,variant,outfit,honors,hasBag,martial});
+    const carrying=kit||jersey||armed&&melee==='bag'?'':bagStyle({kind,variant,outfit,honors,hasBag,martial});
     const heldBag=carrying==='satchel'&&!boxing,pack=carrying==='backpack';
     const schoolKnit=hero&&outfit==='schoolKnit', crestShirt=hero&&outfit==='crestShirt';
     const sweater=hero&&outfit==='knit', shirt=hero&&outfit==='shirt';
@@ -183,10 +194,11 @@
     const recruit=coach==='recruit',dojo=coach==='dojo',rugby=coach==='turf';
     const stocky=rugby||dojo;
     const staffCoach=teacher&&(stocky||recruit);
-    const coat=basket?denim:training?(kendo?navy:cotton):recruit?cotton:dojo?navy:rugby?tracksuit:teacher?[red,pine,denim][style%3]:
-      passer?street[style]:visitor?[navy,plum,denim][style%3]:clerk?canvas:rival?pine:hero?winter:wool;
-    const pants=kit||recruit?navy:teacher||training?coat:passer&&style%2?tan:wool;
-    const hair=passer&&style>=4?greyHair:longHair||rival?brownHair:darkHair;
+    const coat=jersey||(basket?denim:training?(kendo?navy:cotton):recruit?cotton:dojo?navy:rugby?tracksuit:
+      english?tan:artist||physics?navy:soccer?maroon:teacher?[red,pine,denim][style%3]:
+      passer?street[style]:visitor?[navy,plum,denim][style%3]:clerk?canvas:rival?pine:hero?winter:wool);
+    const pants=kit||jersey||recruit?navy:lecture?wool:teacher||training?coat:passer&&style%2?tan:wool;
+    const hair=english||passer&&style>=4?greyHair:longHair||rival?brownHair:darkHair;
     const skin=teacher||rival?['#502825','#9d5237','#d38956','#ffce88']:
       style%3===1?['#532c25','#a66245','#df9f6b','#ffdb99']:['#64352b','#b66f51','#edb47f','#ffe6af'];
     const age=!bust&&(boy||rival)&&growth[year];
@@ -372,18 +384,27 @@
 
     function hairDetail(profile,away){
       const light=grad(-7,-9,4,8,hair[2],hair[1],hair[0],hair[1]);
-      const cropped=kit||teacher||clerk||((enemy||student)&&style===4)||(passer&&!longHair);
+      const cropped=choice===2||kit||teacher||clerk||((enemy||student)&&style===4)||(passer&&!longHair);
       if(bald){
         shape(grad(-6,-9,3,5,'#c59b76','#6a5b54','#4c4040'),away?
           'M-8 3 Q-11-11 0-11 Q11-11 8 3 L7 6 Q4 10-3 8 L-8 6Z':
           'M-8 2 Q-10-11 0-11 Q9-11 8-2 Q5-5-1-4 L-6-3 L-7 2Z',skin[0],.5);
         for(let i=0;i<23;i++)oval('#372e286e',(i*3.3)%12-6,-7+Math.cos(i*2.3)*1.8,.24,.26);
+      }else if(english){
+        shape(light,away?'M-9 4 C-13-3-9-13-2-11 C5-15 12-9 9 4 L5 9 L-6 8Z':
+          'M-8 3 Q-12-4-8-8 Q-8-13-1-11 C3-14 11-11 9-6 L8 2 L6-6 Q3-2-3-6 L-6-3Z',ink);
+        line(hair[3],.82,-8,-4,-5,-8,-1,-8,3,-6,7,-8);
+        line(hair[2],1.3,-7,2,-7,-2,-5,-5);
+      }else if(soccer){
+        shape(light,away?'M-9 4 Q-12-8-4-11 Q4-14 9-7 L9 4 L5 8 L-5 8Z':
+          'M-8 3 Q-11-6-6-9 Q-9-11-4-11 Q2-14 9-9 L8 2 L6-5 L1-3 L1-6 L-6-3Z',ink);
+        line(hair[3],.8,-8,-5,-6,-8,0,-10,5,-9);
       }else if(recruit){
         shape(light,away?
           'M-8 2 Q-11-3-8-10 L-5-9 Q-8-14 1-12 Q9-13 9-3 L8 4 L5 8 L-4 8Z':
           'M-8 2 Q-11-3-8-10 L-5-9 Q-6-14 2-12 C7-11 10-13 9-8 L8 1 L6-5 Q3-6 1-4 L-5-3Z',ink);
         line('#927656',.8,-8,-7,-6,-9,-4,-8,0,-10,5,-9);
-      }else if(dojo){
+      }else if(dojo||artist){
         shape(light,away?'M-8 2 Q-9-10 0-10 Q9-10 8 2 L5 6 L-5 6Z':
           'M-8 2 Q-9-10 0-10 Q9-10 8 1 L6-3 Q0-10-6-3Z',ink);
         line('#b79264aa',.6,-8,-4,-6,-8,-3,-9);
@@ -393,10 +414,18 @@
           'M-8 1 L-8.6-7 L-7-9 L-4-9.6 L-2-11 L5-10 L8-9 L8-.5 L6.9-4 L2-4.8 L-3-4.5 L-6-3 L-6.9 2Z',ink);
         line(hair[3],.72,-7.4,-6.2,-6.2,-8.8,-3,-9.5,-2,-10.4,2,-10.1);
         for(let j=0;j<5;j++)line('#a89a873c',.5,-5+2*j,-7,-4+2*j,-9);
+      }else if(choice===4){
+        shape(light,away?
+          'M-9 3 Q-11-1-9-4 Q-11-6-7-8 Q-7-11-4-10 Q-2-13 1-11 Q5-13 6-10 Q10-10 9-6 Q12-4 9-1 Q10 5 7 5 Q5 10 1 8 Q-3 10-5 7 Q-9 8-9 3Z':
+          'M-8 4 Q-11 0-9-4 Q-12-6-7-8 Q-7-11-4-10 Q-2-13 1-11 Q5-13 6-10 Q10-10 9-6 Q12-4 9-1 L7 2 Q8-2 5-3 Q5 0 3-1 Q4-4 1-5 Q3-2-.5-1 Q0-3-2-4 Q-3-1-6-.6 L-7 3Z',ink);
+        shape(hair[2],'M-9-4 Q-10-6-7-7 Q-7-10-4-9 Q-6-8-6-6 Q-8-6-9-4 M-3-7 Q-3-11 2-10 Q-1-9-3-7');
+        line(hair[3],.72,-9,-5,-7.5,-7,-6,-7.5,-5.2,-9.6);
       }else if(boy){
         // Flat fringes, uneven home trims and a few stubborn tufts. Only
         // the tips of the fringe cross a three-quarter view of the brow.
-        const bangs=hero?
+        const bangs=square?
+          'M-8 2 Q-10-8-4-10 Q.4-12 4-10 Q9-9 8.8-.8 L7 1 Q7-4 4.3-7 Q2-3-6-.6 L-6.6 2Z':
+          hero&&!choice?
           'M-8 2 Q-11-11 0-11 Q9-11 8.6-.3 L7.1 1 L6.3-2.5 L3.8-2.2 L3.5-3 L3.1-2.2 L-2.1-2 L-2.4-3 L-2.7-2 L-5.6-1.9 L-6.1 2Z':
           style===0?
           'M-8 3 Q-10-1-9.2-5 Q-8.4-10.6 0-10.7 Q10.4-11 9.4 .6 L7 1.8 L6.4-.6 L.3-.4 L0-1 L-.2-.4 L-6-.4 L-6.3 2Z':
@@ -410,7 +439,8 @@
         shape(light,away?
           'M-8 3 Q-10-.8-8-6 Q-5-12 1-11 Q10-10.7 9 1 L7 3 L6 6 L4.7 6.5 L4.2 8 L-4.8 8 L-5 6 L-7 6 L-7 3Z':bangs,ink,.68);
         if(profile&&!away)shape(hair[0],'M-8-2 L-.8-3 L-2 2 L-3 5 L-7 5Z');
-        if((hero&&untidy)||(!hero&&style===3))
+        if(square)shape(hair[2],'M-8-2 Q-6-8 3-9 Q-3-7-8-2 M3-10 L4-7 L5-9Z');
+        if((hero&&untidy&&!square)||(!hero&&style===3))
           shape(hair[1],'M-9-6 Q-8-9-11-10 L-7-9 Q-7-11-8-11.8 Q-4-11.2-4.1-9 L-3-12.6 Q0-12.8 1-9Z');
         if(!hero&&style===2)shape(hair[1],'M-4-10 Q-2-13 2-12 Q0-12-.3-10Z');
         if(!hero&&style===5)shape('#5b65734e','M-6-2 Q-3-8 4-9 Q-1-6-6-2');
@@ -446,7 +476,7 @@
 
     function head(nod=false){
       // The collar follows the shoulders, even when the chin tips into a charge.
-      if(staffCoach && !nod && staffHead(g,coach,dojo?26.6:rugby?25.8:24,turn,attack))return;
+      if((staffCoach||physics) && !nod && staffHead(g,coach,dojo?26.6:rugby?25.8:24,turn,attack))return;
       const profile=side>.92;
       const harsh=enemy||teacher||rival||attack;
       const closed=bow||down||(!bust&&(t+variant*.61+.73)%4.3<.12);
@@ -459,7 +489,7 @@
       }
       if(fx<-.01)g.scale(-1,1);
       if(teacher)g.scale(rugby?1.29:dojo?1.13:1.04,rugby?1.1:1);
-      else if(hero)g.scale(1.09,1.025);
+      else if(hero)g.scale(choice===1?1.21:square?1.01:choice===2?1.05:1.09,1.025);
       else if(boy)g.scale([1.15,1.11,1.04,1.07,1.13,1.04][style],style===5?1.082:1.025);
       else if(visitor)g.scale(1.045,1.025);
       if(longHair&&!back&&!nod){
@@ -492,21 +522,27 @@
             oval('#ffedc7',ex+.08,eyeLine-.24,.2,.2);
           }
           line('#3f1c17',.56,ex-ew,eyeLine+.04,ex,eyeLine-(closed?-.32:boy?.47:.64),ex+ew,eyeLine+.04);
-          if(boy&&!harsh){
+          if(choice===2)line(hair[0],1,ex-sign*ew,.62,ex+sign*.6,-.31,ex+sign*ew,-.08);
+          else if(boy&&!harsh){
             line('#4b2d22',.63,ex-sign*ew,-.26,ex+sign*.58,-.39,ex+sign*ew,.09);
             line('#98533588',.51,ex-ew*.6,eyeLine+1.3,ex,eyeLine+1.54,ex+ew*.8,eyeLine+1.2);
           }else line(hair[0],harsh?1.05:.75,ex-sign*ew,.38+(harsh ? .22 : -.36),ex+sign*.65,-.58,ex+sign*(ew+.25),-.18);
           if(glasses){
             const r=ew+.83;
-            oval('#75969f74',ex,eyeLine+.15,r,round?2.55:hero?1.95:1.89);
-            edge(hero?'#625b50':'#171818',round?.86:hero?.57:.72);
+            if(square){
+              patch('#75969f74',ex-r,eyeLine-1.65,ex+r,eyeLine-1.79,ex+r-.28,eyeLine+1.94,ex-r+.48,eyeLine+2.06);
+              g.closePath();edge('#17181d',.92);
+            }else{
+              oval('#75969f74',ex,eyeLine+.15,r,round?2.55:hero?1.95:1.89);
+              edge(hero?'#625b50':'#171818',round?.86:hero?.57:.72);
+            }
             // Metallic rim and a cool reflection, readable at field scale.
-            if(hero)line('#f4db9c',.44,ex-r,eyeLine+.15,ex-r*.7,eyeLine-1.13,ex,eyeLine-1.66);
+            if(hero&&!square)line('#f4db9c',.44,ex-r,eyeLine+.15,ex-r*.7,eyeLine-1.13,ex,eyeLine-1.66);
             line('#f1fffc',.68,ex-r*.59,eyeLine+.37,ex-r*.22,eyeLine-.93);
             oval('#ffe6aa',ex-r,eyeLine-.08,.29,.27);
           }
         }
-        if(glasses&&!profile)line(hero?'#676051':'#302723',.62,shift-.95,1.8,shift,1.56,shift+.97,1.8);
+        if(glasses&&!profile)line(square?'#17181d':hero?'#676051':'#302723',.62,shift-.95,1.8,shift,1.56,shift+.97,1.8);
         const nose=profile?8:shift*1.22, lip=profile?7.25:shift;
         if(boy)patch('#a26545b9',nose+.08,2.45,nose+side*.8+.68,4.55,nose-.36,4.9,nose-.92,4.59);
         else patch(skin[1],nose+.28,1.6,nose+side*.8+.93,4.5,nose-.26,4.9,nose-.92,4.5);
@@ -515,9 +551,18 @@
           oval('#5b281f',lip,6.4,dojo?3.2:2.5,dojo?1.4:.9);
           line('#fff7d8',.91,lip-2.2,5.96,lip,6.38,lip+2.2,5.96);
         }
+        else if(choice===4&&!harsh&&!down&&!profile){
+          line('#62251c',1.18,lip-2.52,5.91,lip-.6,6.8,lip+1.1,6.72,lip+2.41,5.76);
+          line('#fff1d9',.58,lip-1.85,5.93,lip,6.36,lip+1.7,5.91);
+        }
+        else if(choice===1&&!profile&&!harsh&&!down)line('#7d422f',.65,lip-1.94,6.09,lip,6.55,lip+1.75,6.07);
         else if(boy&&!harsh)line('#7d422f',.61,lip-1.48,6.47,lip,6.27,lip+1.28,6.5);
         else line('#773727',.65,lip-1.85,6.25,lip,harsh?5.84:6.6,lip+1.2,6.23);
         line('#f8c59a',.58,lip-.8,7.35,lip+.48,7.39);
+        if(artist||master){
+          line(hair[0],master?2.2:1.22,lip-3,5.85,lip,5.1,lip+2.3,5.85);
+          if(artist)line(hair[0],2.2,profile?2:-6,6,lip-2,9.45,lip+1,9.8,profile?8:6,6.8);
+        }
         if(teacher&&!profile){
           line('#853b235e',.64,shift-1.8,4.8,shift-2.8,7);
           line('#853b235e',.64,shift+1.7,4.8,shift+2.8,7);
@@ -530,6 +575,14 @@
         line(hair[2],.86,-7,2,-7,11,-8,14);
       }
       hairDetail(profile,back||nod);
+      if(master){
+        line(ivory,3.15,-8.2,-2.9,0,-2.2,8.2,-2.9);
+        if(back||profile)for(const s of [-1,1])line(ivory,2,-shift,-3,s*3-shift,1,s*5-shift,7);
+      }
+      if(artist){
+        g.beginPath();g.ellipse(0,-15,11.6,2.95,-.1,0,Math.PI*2);
+        edge('#c47926aa',3.2);edge('#ffdb57',1.88);edge('#fffac5',.7);
+      }
       if(back&&!nod&&!bald)line(hair[1],1.2,-3.2,7.7,-1.3,8.8,1.3,8.2,3.4,8.6);
       if(!nod&&(!back||side>.4)){
         const ear= -7.4+side*4.8;
@@ -537,8 +590,8 @@
         oval(skin[2],ear,2.5,1.42,2.22,-.3);
         line(skin[1],.62,ear-1,2,ear+.2,1.7,ear,3.5);
         if(glasses&&!back){
-          line(hero?'#6c6457':'#322a23',.68,ear-.8,1.3,shift-(profile?2.4:5.4),1.65);
-          if(hero)line('#efdaa3',.29,ear-.8,1.1,shift-(profile?2.4:5.4),1.37);
+          line(square?'#17181d':hero?'#6c6457':'#322a23',square?.97:.68,ear-.8,1.3,shift-(profile?2.4:5.4),1.65);
+          if(hero&&!square)line('#efdaa3',.29,ear-.8,1.1,shift-(profile?2.4:5.4),1.37);
         }
       }
       if(longHair&&style%3===1){
@@ -550,7 +603,7 @@
 
     function shoe(x,y,s,kick){
       const barefoot=training&&!kit;
-      const sole=teacher?'#cebfa5':barefoot?skin[0]:'#090908';
+      const sole=tracks||jersey?'#cebfa5':barefoot?skin[0]:'#090908';
       g.save();g.translate(x,y);
       const toe=fx+.15*s*fz;
       if(toe<0)g.scale(-1,1);
@@ -558,11 +611,11 @@
       g.scale(.64+.52*Math.abs(toe),1);
       shape(sole,'M-5 1 L5 .1 L10 2 L10 4 L6 5 L1 5 L-2 4 L-5 4Z',ink,.64);
       const upper=barefoot?grad(-4,-3,8,5,skin[1],skin[3],skin[2],skin[1]):
-        teacher||kit?grad(-4,-3,8,5,'#6f6860','#f0e7ce','#b8b3a5','#545554'):
+        tracks||kit||jersey?grad(-4,-3,8,5,'#6f6860','#f0e7ce','#b8b3a5','#545554'):
         grad(0,-3,3,5,'#18120f','#42332b','#1a1718','#09090b');
       shape(upper,'M-4.6-2 L1-3 L4.7-.6 Q10 0 10 2.5 L7.4 3.3 L3 3.5 L-5 2Z',ink,.68);
-      if(teacher)line(coat[1],1.4,-4,.5,1,1.4,4,0);
-      if(!barefoot)line(teacher?ivory:'#b19471',.72,-2,-1.5,1,-1.8,4,.12,7,.45);
+      if(tracks||jersey)line(coat[1],1.4,-4,.5,1,1.4,4,0);
+      if(!barefoot)line(tracks||jersey?ivory:'#b19471',.72,-2,-1.5,1,-1.8,4,.12,7,.45);
       else line(skin[1],.45,8,1.2,9,1.5);
       g.restore();
     }
@@ -588,7 +641,7 @@
         line(lit?rim:light,.92,x0-.6*x,y0-.6*y,x1-.6*u,y1-.6*v,x2-.55*w,y2-.55*z-1.4);
         patch('#00000068',x1-u*.4,y1-v*.4+3,x1+u*.8,y1+v*.8,x1+u*.3,y1+v*.3+5,x2,y2-7);
         line(light,.75,x2-.75*w,y2-.75*z-4,x2+.35*w,y2+.35*z-5);
-      }else if(teacher){
+      }else if(tracks){
         for(const off of [-.27,-.6])line(off===-.6?ivory:'#eedebbab',1.07,
           x0+off*x,y0+off*y,x1+off*u,y1+off*v,x2+off*w,y2+off*z-1.4);
       }else{
@@ -620,7 +673,7 @@
       const [x,y]=start, dx=end[0]-x, dy=end[1]-y;
       const length=Math.hypot(dx,dy);
       g.save();g.translate(x,y);g.rotate(Math.atan2(-dx,dy));
-      const [deep,body,light,rim]=basket||archer&&lower?skin:coat;
+      const [deep,body,light,rim]=basket||(archer||jersey)&&lower?skin:physics?denim:coat;
       const s=dy>=0?-1:1;
       const tone=grad(r1*s,0,-r1*s,0,lit?light:body,lit?light:body,body,deep,body);
       g.beginPath();g.moveTo(-r1,0);
@@ -630,7 +683,16 @@
       else g.lineTo(-r2,length);
       g.lineTo(-r1*.88,length*.69);g.closePath();
       fill(tone,'#07080b',.68);
-      if(!lower){
+      if(jersey&&!lower){
+        g.save();g.clip();
+        if(sport==='rugby'){
+          g.fillStyle=grad(-r1,0,r1,0,...yellow);
+          g.fillRect(-r1,length*.11,r1*2,length*.42);
+        }
+        g.fillStyle=grad(-r1,0,r1,0,skin[2],skin[1],skin[0]);
+        g.fillRect(-r1,length*.64,r1*2,length*.36+r2);
+        g.restore();
+      }else if(!lower){
         line(lit?rim:light,.74,s*r1*.86,.3*length,s*r1*.85,-1.2,s*r1*.37,-r1*.85);
         patch('#fff6d926',s*r1*.75,-1.7,-1,-r1*.75,r1*.53,-r1*.52,0,1.15);
         line(body,.75,s*r1*.92,length*.84,-s*r2*.65,length-1);
@@ -640,14 +702,15 @@
         line(deep,1,-r2*.83,length-2.6,r2*.76,length-2.6);
         line(lit?rim:light,.72,s*r1*.83,2,s*r2*.76,length-3.6);
       }
-      if(band)armband(0,Math.min(length*.39,8.5),13.4,Math.max(9,Math.min(length*.84,14.8)));
+      if(band&&jersey)armband(0,length*.77,13.4,Math.max(8,Math.min(length*.43,11)));
+      else if(band)armband(0,Math.min(length*.39,8.5),13.4,Math.max(9,Math.min(length*.84,14.8)));
       if(staffCoach){
         const t=length*.63;
         line(rugby?'#cdb49b54':'#fff4d5b0',1.16,s*r1*.51,-1,s*r2*.44,t,s*r2*.57,length-.5);
         patch('#05040655',-r2*.87,t-1,r2*.82,t+1,r2*.85,t+3,0,t);
         line('#fff0d438',.73,-r2*.78,t+.6,r2*.31,t+3);
         if(lower)line(deep,1.94,-r2*.9,length-1,r2*.9,length-1);
-      }else if(teacher){
+      }else if(tracks){
         line('#ccc0a6',2,s*r1*.26,-1,s*r2*.27,length);
         line(ivory,1.19,s*r1*.65,-1,s*r2*.65,length);
       }
@@ -675,11 +738,13 @@
       const loose=teacher||training;
       if(!down)oval('#120d0b2b',sole[0]+1,sole[1]+5+lift*9.2,7.3,2.5);
       shoe(...sole,s,lift+(s===1?drive*.58:0));
-      if(basket){
+      if(basket||jersey){
+        if(jersey)line(skin[1],10,...hip,...bend);
         sleeve(bend,sole,4.9,3.9,lit,true);
         const sock=[sole[0]*.55+bend[0]*.45,sole[1]*.55+bend[1]*.45];
         line(cotton[2],7,...sole,...sock);
-        const hem=[hip[0]*.18+bend[0]*.82,hip[1]*.18+bend[1]*.82];
+        const length=jersey? .62:.82;
+        const hem=[hip[0]*(1-length)+bend[0]*length,hip[1]*(1-length)+bend[1]*length];
         cloth(hip,[(hip[0]+hem[0])/2,(hip[1]+hem[1])/2],hem,7.2,8.1,8.5,pants,lit);
         line(ivory,1.6,hem[0]-7.3,hem[1]-2,hem[0]+7.3,hem[1]-2);
         return;
@@ -877,6 +942,12 @@
       g.lineTo(w-.96,-67);g.lineTo(w-.24,-64);g.lineTo(w-.9,-61);g.lineTo(w+1.2,-50);
       g.quadraticCurveTo(2,-47,-w-1,-49);
       fill(weave,'#0b0d12',.91);
+      if(sport==='rugby'){
+        g.save();g.clip();
+        g.fillStyle=grad(-w,0,w,0,...yellow);
+        for(const y of [-86,-68])g.fillRect(-w-1,y,w*2+2,9);
+        g.restore();
+      }
       patch(dark,-w,-87,-w+4,-80,-w+5,-67,-w+2,-60);
       patch('#ffffff0e',-w+1,-91,-6,-94,5,-92,-w+6,-83,-w+6,-78);
       line(edgeLight,1.07,-w-.25,-86,-w,-90.4,-4,-95);
@@ -899,7 +970,14 @@
       // A cloth collar sits in front of a shaded neck, below the jaw.
       oval('#0a0c116e',.9,-92.7,9.5,3.8);
       if(!staffCoach)patch(grad(-5,-97,6,-94,skin[1],skin[2],skin[0]),-4,-106,4,-106,5,-94,m,back?-94:-90,-5,-94);
-      if(basket){
+      if(jersey){
+        const trim=sport==='handball'?red[1]:ivory;
+        line(trim,2.2,-6,-94,m,back?-92:-88,6,-94);
+        if(sport!=='rugby'&&side<.88){
+          if(back)line(trim,2.7,m-2,-81,m,-83,m,-71);
+          else patch(trim,5,-86,9,-86,9,-82,7,-81,5,-82);
+        }
+      }else if(basket){
         line(ivory,2.2,-6,-94,m,back?-92:-88,6,-94);
         for(const s of [-1,1])line(ivory,1.7,s*(w-2),-90,s*(w-4),-79,s*(w-1),-55);
         if(side<.94)line(ivory,3.5,m-4,-81,m+4,-81,m-1.5,-68);
@@ -922,6 +1000,18 @@
           line(belt,3.8,m-3,-49,m,-63,m+5,-52);
           oval(belt,m,-61,3.2,3.6);
         }
+      }else if(lecture){
+        line(cotton[2],2.3,-5,-95,m*.5,-92,5,-95);
+        if(!back){
+          const tip=english?-69:-82;
+          patch(cotton[2],-6,-94,m,tip,6,-94);
+          line(lit,1.8,-8,-92,m,tip+1,8,-92);
+          if(english){
+            line(plum[1],3,m*.7,-90,m,tip);
+            for(const y of [-65,-58])stud(m,y,1.23);
+          }else if(artist)line(canvas[2],1.28,m,-82,m,-74);
+          else line(brass,1.5,w-9,-81,w-6,-81);
+        }
       }else if(teacher){
         if(staffCoach){
           line(dark,2.3,-w,-50,0,-49,w,-50);
@@ -942,7 +1032,7 @@
           patch(coat[0],-w,-60,w,-60,w+.6,-49,-w-.2,-49);
           line(lit,1.2,-w,-58,w,-58);
           line(ivory,3.1,-w,-86,m*.6,-79,w,-86);
-          line('#eda456',.94,-w,-89,m*.6,-82,w,-89);
+          line(soccer?ivory:'#eda456',.94,-w,-89,m*.6,-82,w,-89);
         }
         if(!back){
           if(staffCoach)line(dark,2.4,fx*8.6,-94,m,-83,m,-51);

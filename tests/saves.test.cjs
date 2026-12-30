@@ -242,6 +242,24 @@ test('if a recovered branch also changed elsewhere, choose a fresh id and stop r
   assert.equal(new Set(ids).size,3);
 });
 
+test('changing either attack, the melee choice or the pupil face immediately schedules cross-device sync',async()=>{
+  const delays=[];
+  const ctx={JohokuSchool:S,crypto,clearTimeout(){},setTimeout(fn,ms){return delays.push(ms);}};
+  require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../saves.js'),'utf8'),ctx);
+  const {api}=fakeServer(),book=ctx.JohokuSaves.create(device(),api),p=pupil('太郎');
+  await login(book);book.start();book.save(p);await book.flush();
+  for(const [field,value] of [['weapon',3],['melee','ruler'],['rightAction','bag'],['face',4]]){
+    p.money++;book.save(p);
+    assert.equal(delays.at(-1),15000);
+    p[field]=value;book.save(p);
+    assert.equal(delays.at(-1),0,field);
+    await book.flush();
+  }
+  const other=create(device(),api);await login(other);
+  const q=other.open();
+  assert.deepEqual([q.weapon,q.melee,q.rightAction,q.face],[3,'ruler','bag',4]);
+});
+
 test('slot numbers still identify same-name pupils when the last played order changes',async()=>{
   for(const online of [false,true]){
     const storage=device(),{api}=fakeServer();
@@ -249,9 +267,11 @@ test('slot numbers still identify same-name pupils when the last played order ch
     if(online)await login(book);
     const first=book.start();book.save(pupil('同じ名前'));await book.flush();
     const second=book.start();book.save(pupil('同じ名前'));await book.flush();
-    const p=book.open(first);p.day++;book.save(p);await book.flush();
+    const p=book.open(first);p.day++;p.rightAction='broom';book.save(p);await book.flush();
     const again=create(storage,api);if(online)await login(again);
     assert.equal(again.slots().find(s=>s.id===first).number,1);
     assert.equal(again.slots().find(s=>s.id===second).number,2);
+    assert.equal(again.open(first).rightAction,'broom');
+    assert.equal(again.open(second).rightAction,'chalk');
   }
 });

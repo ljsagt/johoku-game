@@ -164,6 +164,7 @@ with sync_playwright() as pw:
         page.keyboard.press("q")
         combat.locator("#dock [data-do=road]").wait_for(state="detached")
         assert combat.count() and "角か階段" in page.locator("#location").inner_text()
+        page.keyboard.down("Shift")
         page.keyboard.down("ArrowRight")
         try:
             # Clear the doorway on foot. Sprint once a pursuer is two metres
@@ -175,7 +176,7 @@ with sync_playwright() as pw:
                   return fight?.frame.people.some(({actor:a})=>a.resolve&&encounter.inHall(a)&&
                     encounter.toHall(a).x>door.x+2*JohokuHall.scale);
                 }""")
-            page.keyboard.down("Shift")
+            page.keyboard.up("Shift")
             view("corridor")
         finally:
             page.keyboard.up("ArrowRight")

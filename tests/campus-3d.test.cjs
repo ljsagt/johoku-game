@@ -1,13 +1,14 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-for(const f of ['three.min','route','school','campus','walk','hallway','plateau-data',
+for(const f of ['three.min','route','school','campus','walk','hallway','plateau-data','landmarks',
     'locations-3d','world-3d','campus-3d'])require('../'+f+'.js');
 const L=JohokuLocations3D,W=JohokuWalk;
 const spot=id=>L.ground(W.spots.find(p=>p.id===id));
 function campus(options={}){
   const w=JohokuWorld3D.builder(),scene=new THREE.Scene(),signs=[],planes=[];
-  const poly=w.poly;
+  const poly=w.poly,quad=w.quad,panels=new Set();
   w.poly=(...args)=>{planes.push(args);poly(...args);};
+  w.quad=(...args)=>{panels.add(args[4]);quad(...args);};
   w.sign=(x,y,z,l,h,label)=>signs.push(label);
   // Keep the mesh checks independent of the browser's shadow atlas.
   w.shade=()=>{};
@@ -22,7 +23,7 @@ function campus(options={}){
     return {height:hit.point.y,distance:hit.distance,color:new THREE.Color().fromBufferAttribute(g.attributes.color,hit.face.a),
       occlusion:g.attributes.cutProfile.getX(hit.face.a)};
   }
-  return {layer,signs,planes,sample,under:(x,y,height=2)=>sample(x,y,height)};
+  return {layer,signs,planes,panels,sample,under:(x,y,height=2)=>sample(x,y,height)};
 }
 
 test('the PLATEAU school roof keeps its real courtyard; the gate, towers and wings bear distinct names',()=>{
@@ -131,13 +132,24 @@ test('all twenty stair treads meet the landing, overlooking handball, football a
 test('the festival paint appears on the landing and the parked vehicle persists after the story changes its finish',()=>{
   const a=campus(),b=campus({festival:true,charred:true});
   assert.ok(!a.signs.includes('J北祭')&&b.signs.includes('J北祭'));
-  assert.ok(!a.signs.includes('上板橋')&&b.signs.includes('上板橋'),'the moon and ticket belong to the festival');
+  assert.ok(!b.signs.some(s=>s.includes('上板橋')),'the ticket on the landing conceals the station');
+  JohokuLandmarks.stationMosaic(1,(u,v,color)=>assert.ok(b.panels.has(color),'the ticket keeps a mosaic'));
   const {x,y,w,h}=W.car;
   const p=L.ground({x:x+w/2,y:y+h/2});
   const white=a.under(p.x,p.y,3),charred=b.under(p.x,p.y,3);
   assert.ok(white.height>1.4&&charred.height>1.1);
   assert.ok(white.color.r>charred.color.r*3);
   a.layer.dispose();b.layer.dispose();
+});
+
+test('the 高３ Pajero has a raised replacement bonnet but a still-blackened roof',()=>{
+  const {under,layer}=campus({charred:true,repairing:true});
+  const {x,y,w,h,angle}=W.car,p=L.ground({x:x+w/2,y:y+h/2});
+  const center=dy=>under(p.x-dy*Math.sin(angle),p.y+dy*Math.cos(angle),3);
+  const bonnet=center(1.54),roof=center(-1.1);
+  assert.ok(bonnet.height>1.8,'the bonnet must be visibly propped open');
+  assert.ok(bonnet.color.r>roof.color.r*3,'replacement panels stand out against the remaining soot');
+  layer.dispose();
 });
 
 test('the art crew paints on flat tarps between the columns, leaving the crossing open',()=>{
@@ -293,6 +305,68 @@ test('clubs leave the pitch on foot, stay clear through a long fight and turn ba
   }
   assert.equal(previous.rugby6.y,before.rugby6.y);
   assert.equal(previous.rugby6.moving,true,'resumes practice');
+});
+
+test('a fight at the far courts makes only the nearby runners and spectators give way',()=>{
+  const frame=(trip,t,fighting)=>{
+    const actors={};
+    JohokuCampus3D.practice(trip,t,fighting,(id,point,look,dir)=>actors[id]={...point,...look,dir});
+    return actors;
+  };
+  for(const id of ['soccer0','rugby8','handball4','rugby6']){
+    const trip=W.create({x:296.5,y:151}),center=W.create(trip.actor);
+    frame(trip,0,true);frame(center,0,true);
+    let last=frame(trip,2,true)[id];
+    const spot=L.plan(last);
+    assert.ok(W.walkable(spot.x,spot.y));
+    Object.assign(trip.actor,spot);
+    let moved=false;
+    for(let i=1;i<=4*60;i++){
+      const time=2+i/60,active=i<=120;
+      const pupils=frame(trip,time,active),normal=frame(center,time,active);
+      const a=pupils[id],d=Math.hypot(a.x-last.x,a.y-last.y);
+      assert.ok(d<.125,id+' must not jump from its lane');
+      if(d>.005)assert.ok(a.moving&&(a.x-last.x)*Math.cos(a.dir)+(a.y-last.y)*Math.sin(a.dir)>0,id+' faces its movement');
+      const plan=L.plan(a);
+      assert.ok(W.onField(plan)&&W.walkable(plan.x,plan.y),id+' stays on the field');
+      if(active&&a.run)moved=true;
+      if(i===60){
+        assert.ok(Math.hypot(a.x-spot.x*L.unit,a.y-spot.y*L.unit)>2.5,id+' leaves the player space to fight');
+        assert.ok(moved,id+' runs aside on foot');
+      }
+      const far=id==='soccer0'?'rugby8':'soccer0';
+      assert.deepEqual(pupils[far],normal[far],'a distant lane keeps training');
+      if(i===240)assert.deepEqual(a,normal[id],'return to the same drill after combat');
+      last=a;
+    }
+  }
+});
+
+test('a handball player can dodge sideways when the other side is blocked by the steps',()=>{
+  function runner(trip,time){
+    let pose;
+    JohokuCampus3D.practice(trip,time,true,(id,point)=>{if(id==='handball4')pose=L.plan(point);});
+    return pose;
+  }
+  const trip=W.create({x:296.5,y:151}),other=W.create(trip.actor);
+  runner(trip,0);runner(other,0);
+  const crossing=runner(other,4);
+  for(let n=-120;n<=60;n++){
+    Object.assign(trip.actor,{x:crossing.x+21*n/60,y:crossing.y,dir:0,moving:true});
+    const foot=runner(trip,4+n/60);
+    assert.ok(W.onField(foot)&&W.walkable(foot.x,foot.y));
+    assert.ok(Math.hypot(foot.x-trip.actor.x,foot.y-trip.actor.y)>5,'step out of the lane before the runner arrives');
+  }
+  // The adjacent drill eventually crosses the corner of the stairwell.
+  JohokuCampus3D.practice(other,4,true,(id,point)=>{
+    if(id==='handball5')Object.assign(other.actor,L.plan(point));
+  });
+  for(let n=1;n<=120;n++)JohokuCampus3D.practice(other,4+n/10,true,(id,point)=>{
+    if(id==='handball5'){
+      const p=L.plan(point);
+      assert.ok(W.onField(p)&&W.walkable(p.x,p.y),'the moving lane stays clear of the stair rail');
+    }
+  });
 });
 
 test('walking into the auditorium opens only its roof and returns it on exit',()=>{

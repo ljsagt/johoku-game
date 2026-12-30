@@ -6,10 +6,11 @@
   const clearance=.68;
   const overlap=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2<clearance*clearance;
   function crowd(){
-    const people=[];
-    for(let i=0;i<60;i++){
+    // Keep the same density as the 60 walkers on the original street.
+    const people=[],count=Math.round(60*R.length/R.survey.length);
+    for(let i=0;i<count;i++){
       const direction=i%2?-1:1;
-      const m=(i+.27)*R.length/60+i%5*.32, lane=1.95+(17*i%11)*.095;
+      const m=(i+.27)*R.length/count+i%5*.32, lane=1.95+(17*i%11)*.095;
       const side=direction*lane,a=R.at(m);
       people.push({...R.position({m,side}),m,side,lane,direction,
         kind:i%3===1?'student':'passer',variant:i,year:1+Math.floor(i/3)%6,

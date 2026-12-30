@@ -79,6 +79,46 @@ with sync_playwright() as pw:
             assert p["threat"] is None and p["place"] == "road" and p["stage"] == 0
             return p
 
+        # Measure rendered movement in game time so frame rate and graphics load
+        # cannot turn a walk into a run. The plazas use 24 drawing units per metre.
+        for place in ["road","north","sweets"]:
+            page.goto(game)
+            page.evaluate("""place => {
+              const p=Object.assign(JohokuSchool.fresh(),{place,name:'佐藤',m:65,threat:null});
+              localStorage.clear();localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+            }""", place)
+            resume()
+            page.evaluate("""() => {
+              let prev;
+              frame3D.onFrame=({state:{view,hero,p,now}})=>{
+                const [x,y]=view==='road'?[p.m,p.side]:[hero.plazaX,hero.plazaY];
+                if(!window.pace&&prev&&hero.moving&&now>prev.now)
+                  window.pace=Math.hypot(x-prev.x,y-prev.y)/(now-prev.now);
+                prev={x,y,now};
+              };
+            }""")
+            speeds=[]
+            for key,arrow in [(None,"ArrowRight"),("ShiftLeft","ArrowLeft"),("ShiftRight","ArrowRight"),(None,"ArrowLeft")]:
+                if key:
+                    page.keyboard.down(key)
+                page.evaluate("window.pace=0")
+                page.keyboard.down(arrow)
+                page.wait_for_function("() => window.pace > 0")
+                page.keyboard.up(arrow)
+                speeds.append(page.evaluate("window.pace"))
+                if key:
+                    page.keyboard.up(key)
+            assert min(speeds[0],speeds[-1])>1.5*max(speeds[1:-1]),(place,speeds)
+            if place=="road":
+                for key,speed in [("g",17),("f",165)]:
+                    page.keyboard.press(key)
+                    page.keyboard.down("ShiftLeft")
+                    page.evaluate("window.pace=0")
+                    page.wait_for_function("() => window.pace > 0")
+                    page.keyboard.up("ShiftLeft")
+                    page.keyboard.press(key)
+                    assert abs(page.evaluate("window.pace")-speed)<.01,(key,"automatic travel changed speed")
+
         # Reload the automatically written checkpoint, without reseeding a fight.
         approach((196, 212))
         resume()
@@ -111,9 +151,9 @@ with sync_playwright() as pw:
         assert saved()["encounters"] == 1 and saved()["threat"] is None
 
         # On this stretch the station is above the player on the screen.
-        approach((294, 310))
-        p = finish("ShiftLeft", "ArrowUp")
-        assert p["m"] <= 302 and p["targeted"] and p["money"] == 501
+        approach((225, 241))
+        p = finish("ArrowUp")
+        assert p["m"] <= 233 and p["targeted"] and p["money"] == 501
         assert "witness" not in p["evidence"] and not p["giveWay"]
         page.close()
         browser.close()

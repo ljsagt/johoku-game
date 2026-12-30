@@ -36,6 +36,47 @@
     return {street:true,actor,adult,spawns,slide,lane,toStreet,fromStreet,escaped};
   }
 
+  // Keep the original combat coordinates even if WebGL changes while a
+  // shot is airborne. Re-anchor the projection at the player's actual feet.
+  function field(pitch,pupil){
+    const actor=pitch.locate(pupil),W=JohokuWalk;
+    let dx=0,dy=0;
+    function reproject(next){
+      pitch=next;
+      const anchor=pitch.locate(pupil);
+      dx=anchor.x-actor.x;
+      dy=anchor.y-actor.y;
+    }
+    const toCampus=a=>pitch.plan({x:a.x+dx,y:a.y+dy});
+    function fromCampus(a){
+      const pos=pitch.locate(a);
+      return {x:pos.x-dx,y:pos.y-dy};
+    }
+    function sync(){
+      return pitch.sync(pupil,{...actor,x:actor.x+dx,y:actor.y+dy});
+    }
+    function clear(a,exiting=false){
+      const p=toCampus(a);
+      return (exiting||W.onField(p))&&W.walkable(p.x,p.y);
+    }
+    // A pupil can leave by any open edge. A tree or bench just blocks
+    // that step, and opponents stay on the dirt even during a charge.
+    function slide(a,x,y){
+      const exiting=a===actor;
+      if(clear(a,exiting))return;
+      if(clear({x:a.x,y},exiting))a.y=y;
+      else if(clear({x,y:a.y},exiting))a.x=x;
+      else {a.x=x;a.y=y;}
+    }
+    function lane(a,dir){
+      const vx=Math.cos(dir),vy=Math.sin(dir);
+      for(let n=4;n<=320;n+=4)
+        if(!clear({x:a.x+n*vx,y:a.y+n*vy}))return n-4;
+      return 320;
+    }
+    return {outdoor:true,actor,slide,lane,sync,toCampus,fromCampus,reproject};
+  }
+
   function pursuit(inside,hall,door){
     const room=L.classroom(door),toHall=a=>L.onFloor(room.to(a)),fromHall=a=>room.from(L.hall(a));
     const {actor,desks,seating}=inside;
@@ -95,11 +136,11 @@
     const group=[];
     for(const {actor:a,appearance} of fight.frame.people){
       if(a.retired==null||encounter?.outside&&!encounter.inHall(a))continue;
-      const point=encounter?.street?encounter.toStreet(a):encounter?.outside?
+      const point=encounter?.outdoor?encounter.toCampus(a):encounter?.street?encounter.toStreet(a):encounter?.outside?
         encounter.hallPose(a,appearance.dir):{x:a.x,y:a.y};
       group.push({...appearance,...point,moving:false,pose:'down',swing:0,recoil:0,melee:''});
     }
     return group;
   }
-  globalThis.JohokuEncounters={road,pursuit,rivals,fallen};
+  globalThis.JohokuEncounters={road,field,pursuit,rivals,fallen};
 })();

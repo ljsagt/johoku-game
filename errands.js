@@ -151,7 +151,7 @@
       if(kind==='gate')cardboardGate(g);
       if(kind==='ticket'){
         box(g,'#311b0f',-27,-28,54,29);box(g,'#eebf75',-26,-27,52,26);
-        g.font='bold 13px serif';g.fillStyle=ink;g.fillText('上板橋',0,-14);
+        JohokuLandmarks.stationPrint(g,0,-14,2);
         oval(g,ink,-26,-15,3,3);
       }
       const crowded=hero&&Math.abs(hero.x-x)<40&&hero.y-y>-25&&hero.y-y<69;
@@ -439,6 +439,7 @@
     }
     return {step,act,draw,
       get done(){return complete();},
+      get melodyStarted(){return started;},
       get objective(){return objective();},
       get hint(){return hint();},
       get frame(){

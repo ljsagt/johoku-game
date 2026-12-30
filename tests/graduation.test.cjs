@@ -12,7 +12,7 @@ function projection(){
     JohokuPeople:{draw(g,x,y,o){frame.people.push({x,y,...o});}},
     JohokuLandmarks:{
       blastAt:.7,blastEnd:3.2,
-      drawCar(g,x,y,w,h,charred){frame.car={x,y,w,h,charred};},
+      drawCar(g,x,y,w,h,charred,repairing){frame.car={x,y,w,h,charred,repairing};},
       drawGateScene(g,opts){frame.blast=opts;}
     }
   };
@@ -27,9 +27,9 @@ function projection(){
   },{get:(target,key)=>target[key]??(()=>{})});
   runInNewContext(readFileSync(join(__dirname,'../graduation.js'),'utf8'),host);
   const {impact,end,draw}=host.JohokuFinale;
-  return {art,impact,end,show(t,charred=true){
+  return {art,impact,end,show(t,charred=true,place='graduation'){
     frame={people:[],words:[],images:[]};depth=0;
-    draw(ctx,t,Object.freeze({year:6,outfit:'knit',bald:true,charred}));
+    draw(ctx,t,Object.freeze({year:6,face:4,outfit:'knit',bald:true,charred,place}));
     assert.equal(depth,0,'leave the certificate and dialogue in their original coordinates');
     return frame;
   }};
@@ -44,6 +44,7 @@ test('the same gate coach pursues the graduate out of school without touching hi
   assert.deepEqual(waiting.images,['arrivalArt']);
   assert.ok(hero(waiting).year===6&&hero(waiting).bald&&hero(waiting).outfit==='knit');
   assert.equal(coach(waiting).coach,'turf');
+  assert.equal(hero(waiting).face,4);
   assert.equal(coach(waiting).pose,'whistle');
   assert.ok(hero(running).moving&&coach(running).moving);
   assert.ok(hero(running).x<hero(waiting).x&&coach(running).x<coach(waiting).x);
@@ -55,6 +56,7 @@ test('the same gate coach pursues the graduate out of school without touching hi
 test('on the public street two police officers separate the coach from the student and escort him away',()=>{
   const {show}=projection();
   const chase=show(2.43),caught=show(4.1),escort=show(5.3);
+  assert.equal(hero(chase).face,4);
   assert.ok(chase.images.includes('streetsArt')&&chase.words.includes('警視庁'));
   assert.ok(hero(chase).moving&&coach(chase).moving&&hero(chase).x<coach(chase).x);
   assert.ok(!hero(caught).moving&&!coach(caught).moving);
@@ -71,6 +73,11 @@ test('on the public street two police officers separate the coach from the stude
 test('only the unattended Pajero is left when the gate effect starts, and the wreck stays put',()=>{
   const {show,impact,end}=projection();
   assert.ok(impact>5.6&&end-impact>=2.5);
+  for(const place of ['graduation','ending']){
+    assert.ok(show(0,true,place).car.repairing,'the chase starts beside the partly repaired car');
+    assert.ok(show(impact-.01,true,place).car.repairing,'replay the same repair state until the blast');
+    assert.ok(!show(impact,true,place).blast.repairing);
+  }
   for(const charred of [true,false]){
     const empty=show(impact-.4,charred);
     assert.ok(empty.images.includes('arrivalArt')&&!empty.blast);

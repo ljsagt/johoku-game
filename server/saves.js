@@ -137,8 +137,15 @@ function handler(store,clock=Date.now){
         // A response can be lost after a successful PUT. Retrying the same
         // operation must not create a duplicate or overwrite a subsequent save.
         if(old?.nonce===nonce)return send(200,{slot:publicSlot(old)});
-        if((old?.version||0)!==version)return send(409,{error:'conflict',slot:old?publicSlot(old):null});
+        // A freshly opened old client knows the revision but drops the new
+        // stage and distance markers. Fork it once. restore() upgrades both
+        // markers, so remember the writer privately for its next autosave.
+        const legacy=p=>p.curriculum!==profile.curriculum||p.roadVersion!==profile.roadVersion;
+        const legacyWriter=legacy(body.profile);
+        const downgrade=legacyWriter&&old&&!old.legacyWriter&&!legacy(old.profile);
+        if((old?.version||0)!==version||downgrade)return send(409,{error:'conflict',slot:old?publicSlot(old):null});
         const slot={id,profile,version:version+1,updated:clock(),nonce};
+        if(legacyWriter)slot.legacyWriter=true;
         if(old)a.slots[index]=slot;
         else a.slots.push(slot);
         if(await store.put(path,a,file.tag))return send(200,{slot:publicSlot(slot)});

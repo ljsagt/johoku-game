@@ -41,6 +41,82 @@ test('a classroom crowd shares one contact-shadow batch, without a draw call for
   assert.equal(scene.children.length,0);
 });
 
+test('each admission face has its own skin, even when shaved, without replacing a classmate or recolouring clothes',()=>{
+  const {frame,bodies,people}=crowd(),portraits=new Set();
+  const hero=()=>bodies().find(m=>m!==neighbour);
+  const skin=mesh=>{
+    const {uv}=mesh.geometry.attributes;
+    const cells=new Set();
+    for(let i=0;i<uv.count;i++){
+      const u=uv.getX(i),v=uv.getY(i);
+      if(u===.875&&v===.125)continue;
+      assert.ok(u<.75||v>.25,'clothing still has a clean white texel');
+      cells.add(Math.floor(u*8)+8*Math.floor((1-v)*8));
+    }
+    assert.ok(cells.size);
+    return [...cells].join('/');
+  };
+  const pupil={kind:'student',key:'near',variant:1};
+  frame(pupil);
+  const neighbour=bodies()[0];
+  for(let face=0;face<5;face++){
+    const lead={kind:'hero',key:'player',year:3,face};
+    frame({...pupil,face},lead);
+    const standing=hero(),signature=skin(standing);
+    portraits.add(signature);
+    frame(pupil,{...lead,dir:2.4,moving:true});
+    assert.equal(hero(),standing,'walking reuses the model for that slot');
+    frame(pupil,{...lead,pose:'attack',melee:'fists',martial:'judo',bald:true});
+    assert.notEqual(hero(),standing);
+    if(face)assert.equal(skin(hero()),signature,'the haircut changes, the face stays');
+    assert.ok(bodies().includes(neighbour),'face choice belongs to the player only');
+  }
+  assert.equal(portraits.size,5);
+  people.dispose();
+});
+
+test('the rugby jersey carries two broad yellow hoops around a navy torso and a band on each moving sleeve',()=>{
+  const {frame,bodies,people}=crowd();
+  frame({kind:'student',sport:'rugby',year:4,moving:true,phase:.7});
+  const player=bodies()[0],{position,color,skinIndex}=player.geometry.attributes;
+  const yellow=[],navy=[];
+  for(let i=0;i<position.count;i++){
+    const [r,g,b]=[color.getX(i),color.getY(i),color.getZ(i)];
+    const part=player.skeleton.bones[skinIndex.getX(i)].name;
+    const point={part,y:position.getY(i),z:position.getZ(i)};
+    if(r>.52&&g>.3&&b<.12)yellow.push(point);
+    if(b>r*2&&b>g&&b>.024)navy.push(point);
+  }
+  for(const facing of [-1,1]){
+    const side=p=>p.part==='waist'&&facing*p.z>8;
+    for(const [low,high] of [[7,23],[28,43]]){
+      const ys=yellow.filter(p=>side(p)&&p.y>=low&&p.y<=high).map(p=>p.y);
+      assert.ok(Math.max(...ys)-Math.min(...ys)>=7,'broad, visible on the front and back');
+    }
+    assert.ok(navy.some(p=>side(p)&&p.y>20&&p.y<32),'navy between the hoops');
+  }
+  for(const part of ['left sleeve','right sleeve'])assert.ok(yellow.some(p=>p.part===part),part);
+  people.dispose();
+});
+
+test('club rivals keep both red armbands clear of the short sleeves and yellow rugby hoops',()=>{
+  const {frame,bodies,people}=crowd();
+  for(const sport of ['soccer','rugby','track','handball']){
+    frame({kind:'enemy',sport,pose:'attack'});
+    const m=bodies()[0],{position,color,skinIndex}=m.geometry.attributes;
+    const sleeves=new Set();
+    for(let i=0;i<position.count;i++){
+      const part=m.skeleton.bones[skinIndex.getX(i)].name;
+      if(part.endsWith('thigh')&&position.getY(i)>-12)
+        assert.ok(color.getX(i)<=color.getZ(i)*2,'no exposed skin through the back of the waistband when lunging');
+      if(!part.endsWith('sleeve')||position.getY(i)>-19)continue;
+      if(color.getX(i)>.35&&color.getY(i)<.05&&color.getZ(i)<.05)sleeves.add(part);
+    }
+    assert.equal(sleeves.size,2,sport);
+  }
+  people.dispose();
+});
+
 test('one camera sees a boy grow, but entering a battle or climbing a stair never rescales him twice',()=>{
   const {frame,bodies,people}=crowd({realtimeShadows:true});
   function stand(options){
@@ -115,6 +191,55 @@ test('the four coaches have individually sculpted heads with depth, and every to
     tools.add(bodies()[0].geometry.index.count);
   }
   assert.equal(tools.size,5);
+  people.dispose();
+});
+
+test('subject teachers keep their own faces and equipment on the moving rig',()=>{
+  const {frame,bodies,people}=crowd();
+  function teacher(coach,pose){
+    frame({kind:'teacher',coach,pose,swing:.5,dir:-1.7,variant:2});
+    const m=bodies()[0],{position,skinIndex,uv,color}=m.geometry.attributes;
+    const face=new Set(),points=[];
+    for(let i=0;i<position.count;i++){
+      const part=m.skeleton.bones[skinIndex.getX(i)].name,u=uv.getX(i),v=uv.getY(i);
+      if(part==='head'&&(u!==.875||v!==.125))face.add(Math.floor(8*u)+8*Math.floor(8*(1-v)));
+      points.push({part,x:position.getX(i),y:position.getY(i),z:position.getZ(i),
+        r:color.getX(i),g:color.getY(i),b:color.getZ(i)});
+    }
+    return {face:[...face],points};
+  }
+  for(const pose of ['guard','attack','down']){
+    const arts=teacher('artist',pose),english=teacher('english',pose),physics=teacher('physics',pose),master=teacher('kendo',pose);
+    assert.equal(new Set([arts,english,physics,master].map(v=>v.face.join('/'))).size,4,'each teacher has his own face');
+    const halo=arts.points.filter(p=>p.part==='head'&&p.y>27&&p.r>p.b*2&&p.g>p.b);
+    for(const s of [-1,1])assert.ok(halo.some(p=>p.x*s>9)&&halo.some(p=>p.z*s>9),'the halo wraps around the head');
+    assert.ok(arts.points.some(p=>p.part==='waist'&&p.b>p.r*3&&p.b>.035),'navy shirt');
+    assert.ok(english.points.some(p=>p.part==='waist'&&p.r>p.g*2&&p.g>p.b),'brown tweed');
+    assert.ok(master.points.some(p=>p.part==='grip'&&p.z>98),'bamboo sword attached to his hand');
+    const band=master.points.filter(p=>p.part==='head'&&p.r>.72&&p.g>.65&&p.b>.5);
+    assert.ok(band.some(p=>p.z<-12&&p.y>16),'white headband visible around the back of the hair');
+    assert.ok(band.every(p=>p.z<7||p.y>16),'keep his eyes clear');
+    assert.ok(master.points.some(p=>p.part==='left shin'&&p.b>p.r*2&&Math.abs(p.x)>11),'long indigo hakama');
+  }
+  people.dispose();
+});
+
+test('the soccer coach wears maroon and matches dialogue portrait 12, never the kendo master',()=>{
+  const {frame,bodies,people}=crowd();
+  for(const pose of ['guard','attack','down']){
+    frame({kind:'teacher',coach:'soccer',variant:1,pose});
+    const m=bodies()[0],{position,skinIndex,uv,color}=m.geometry.attributes;
+    const face=new Set(),maroon=new Set();
+    for(let i=0;i<position.count;i++){
+      const part=m.skeleton.bones[skinIndex.getX(i)].name,u=uv.getX(i),v=uv.getY(i);
+      if(part==='head'&&(u!==.875||v!==.125))face.add(Math.floor(4*u)+4*Math.floor(4*(1-v)));
+      const r=color.getX(i),g=color.getY(i),b=color.getZ(i);
+      if(r>.12&&r>b*2&&b>g*2)maroon.add(part);
+    }
+    assert.deepEqual([...face],[6],'the moustached portrait is reserved for the kendo master');
+    for(const part of ['waist','left sleeve','right sleeve','left thigh','right thigh'])
+      assert.ok(maroon.has(part),part);
+  }
   people.dispose();
 });
 

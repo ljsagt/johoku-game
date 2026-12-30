@@ -41,6 +41,7 @@ with sync_playwright() as pw:
                 for(const a of people){
                   if(a.kind==='enemy'&&a.variant===1&&!state.fight){
                     seen.rival=screen(JohokuLocations3D.plan(a),.8);
+                    seen.sport=a.sport;
                     field.dataset.rival='yes';
                   }
                   if(a.kind==='teacher'&&a.coach==='recruit'&&state.fight){
@@ -78,7 +79,7 @@ with sync_playwright() as pw:
 
         # Recovering the bag after a defeat is a chance to restock, not
         # permission to start the very same fight with empty hands.
-        restore(6,3,{"x":291,"y":154},lost=True)
+        restore(6,4,{"x":291,"y":154},lost=True)
         tap("カバンを取りに行く")
         tap("受け取る")
         page.locator("#game[data-view=walk]").wait_for()
@@ -102,7 +103,7 @@ with sync_playwright() as pw:
         page.locator("#game[data-view=walk][data-errand]").wait_for()
 
         # Walk across a real boundary using the keyboard only. Guidance is not necessary.
-        for year,stage in [(3,3),(4,0),(6,3)]:
+        for year,stage in [(3,3),(4,0),(6,4)]:
             restore(year,stage,{"x":310,"y":211})
             frame=page.locator('#field').bounding_box()
             assert not page.locator('[data-combat]').count()
@@ -111,9 +112,16 @@ with sync_playwright() as pw:
             page.keyboard.up('ArrowUp')
             assert frame==page.locator('#field').bounding_box()
             assert page.evaluate("seen.walk>0 && !seen.rooms.length && seen.phases.every(k=>k==='walk')"),page.evaluate("seen")
+            # Cross the old cutoff, still on the handball side of the dirt.
+            page.evaluate("window.originalBout=frame3D.state.fight")
             page.keyboard.down('ArrowDown')
-            page.locator("#game[data-view=walk]:not([data-combat])").wait_for()
-            page.keyboard.up('ArrowDown')
+            try:
+                page.wait_for_function("() => frame3D.state.trip.actor.y>190")
+                assert page.evaluate("originalBout && frame3D.state.fight===originalBout"), "a dodge reset the fight"
+                page.locator("#game[data-view=walk]:not([data-combat])").wait_for()
+            finally:
+                page.keyboard.up('ArrowDown')
+            assert page.evaluate("!JohokuWalk.onField(frame3D.state.trip.actor)")
             assert not page.locator('dialog[open]').count()
             assert page.evaluate("!seen.rooms.length")
         # A tap on a visible student should follow the target all the way
@@ -123,9 +131,11 @@ with sync_playwright() as pw:
         page.locator('#field[data-rival]').wait_for()
         rival=page.evaluate("seen.rival")
         assert rival and not page.locator('[data-combat]').count(),rival
+        assert page.evaluate("seen.sport && frame3D.state.rivals.find(a=>a.variant===1).sport===seen.sport")
         page.touchscreen.tap(*rival) if touch else page.mouse.click(*rival)
         active("walk")
         page.locator("#field[data-hit]").wait_for()
+        assert page.evaluate("frame3D.people.some(a=>a.kind==='enemy'&&a.variant===1&&a.sport===seen.sport)")
         assert page.evaluate("!seen.rooms.length && seen.phases.every(k=>k==='walk')")
         assert not page.locator('dialog[open]').count()
         # Leaving an unfinished bout restores the entire starting formation.
@@ -140,7 +150,9 @@ with sync_playwright() as pw:
             page.locator("#game[data-view=walk]:not([data-combat])").wait_for()
         finally:
             page.keyboard.up("ArrowDown")
-        page.wait_for_function("() => !frame3D.state.fight && frame3D.people.some(a=>a.kind==='enemy')")
+        # The initial team is now several screens away from the field edge.
+        page.wait_for_function("() => !frame3D.state.fight && frame3D.state.rivals?.length===4")
+        assert page.evaluate("!frame3D.state.trip.fallen?.length")
         assert not page.evaluate("frame3D.people.some(a=>a.pose==='down')"), "opponent restored twice after retreat"
         restore(1,0,None)
         tap("中1A組に入る")

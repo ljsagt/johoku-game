@@ -47,7 +47,7 @@ with sync_playwright() as pw:
             assert "体罰" in dialog.inner_text() and "肉" in dialog.inner_text()
             tap("校門の外へ逃げる")
             page.get_by_role("button",name="最後の点呼").wait_for(timeout=30000)
-            assert all(k in dialog.inner_text() for k in ["公道","警察","逮捕","無人","パジェロ"])
+            assert all(k in dialog.inner_text() for k in ["公道","警察","逮捕","無人","修理途中","パジェロ","黒焦げ"])
             assert page.evaluate("shots.splice(0)") == ["school","run","road","police","empty","car"]
             tap("最後の点呼")
             assert "算数ができる" in dialog.inner_text()
@@ -58,6 +58,9 @@ with sync_playwright() as pw:
             if not replay:
                 tap("卒業式をもう一度")
         page.reload()
+        tap("校内アルバム")
+        assert "黒焦げのパジェロ" in page.locator("#game").inner_text()
+        tap("タイトルへ")
         tap("続きから")
         page.locator("#game[data-view=ending]").wait_for()
         tap("卒業記録")
