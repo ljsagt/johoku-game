@@ -38,6 +38,9 @@ with sync_playwright() as playwright:
         page.touchscreen.tap(rect["x"] + rect["width"] * 181 / 960,
                              rect["y"] + rect["height"] * 348 / 600)
         page.locator("#game[data-guiding][data-stairs]").wait_for()
+        expect_view("study")
+        assert "図書館" in page.locator("#location").inner_text()
+        tap("書架を調べる")
         expect_view("library")
         tap("背景を見る")
         assert not page.locator(".sheetText").is_visible()
@@ -51,6 +54,8 @@ with sync_playwright() as playwright:
         tap("背景を見る")
         page.keyboard.press("Escape")
         assert page.locator(".sheetText").is_visible()
+        tap("探索に戻る")
+        expect_view("study")
         tap("廊下へ")
         expect_view("corridor")
         assert "図書館" in page.locator("#location").inner_text()

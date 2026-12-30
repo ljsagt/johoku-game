@@ -29,3 +29,8 @@ test('Vercel only serves the standalone file as static output and protects the a
   // WebKit and Firefox. Preserve it only for requests to the game itself.
   assert.equal(headers.find(h=>h.key==='Referrer-Policy')?.value,'same-origin');
 });
+
+test('the play guide describes the actual courtyard hall, left blackboard, aisle layout and graphics control',()=>{
+  for(const t of ['中庭','４列','左の黒板','全景','軽量表示にする'])assert.ok(page.includes(t),t);
+  assert.ok(!page.includes('左右に歩けば別の教室、両端には階段'));
+});

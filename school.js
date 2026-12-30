@@ -304,6 +304,9 @@
     p.m=Math.max(0,Math.min(R.length,data.m));
     p.side=Math.max(-4,Math.min(4,data.side));
     p.threat=Number.isFinite(data.threat)&&data.threat>=0&&data.threat<=R.length?data.threat:null;
+    p.targeted=data.targeted===true;
+    p.giveWay=data.giveWay===true;
+    if(data.rivalType==='adult'||data.rivalType==='yield')p.rivalType=data.rivalType;
     if(position(data.outside)){
       p.outside={x:data.outside.x,y:data.outside.y};
       if(data.outside.disengaged===true)p.outside.disengaged=true;
@@ -363,6 +366,7 @@
       bad:0,suspensions:0,summons:0,motherDue:false,styleYear:0,sampleYear:0,summonYear:0,
       evidence:[],lawUsed:false,owned:[],equipped:'',bag:null,psyWins:0,
       scolded:0,shaves:0,won:0,encounters:0,festival:'',arcadeBest:0,arcadeWin:false,
+      targeted:false,giveWay:false,rivalType:'bullies',
       entries:inquiries.map(()=>[]),membership:'home',charred:false,
       learned:[],technique:'',memories:[],
       treats:0,shopStop:-1,snackYear:0,firstAid:false,club:'',ally:'',practiced:[],clothes:[],sparred:[]
@@ -375,7 +379,10 @@
   }
   function rollEvent(p,rng=Math.random) {
     // One roll per leg. A randomly chosen part of the fictional walk, not a real danger zone.
-    p.threat=rng()<.28?Math.round(146+rng()*(R.length-270)):null;
+    const roll=rng(),adult=roll>=.64&&roll<.68;
+    p.rivalType=p.giveWay?'yield':adult?'adult':'bullies';
+    p.threat=p.giveWay||adult||roll<(p.targeted?.50:.28)?Math.round(146+rng()*(R.length-270)):null;
+    p.giveWay=false;
     if(p.threat!=null&&Math.abs(p.threat-R.shopTurn)<52)p.threat-=106;
   }
   function travel(p,input,metres) {
@@ -384,7 +391,9 @@
     const crossed=m=>m!=null&&(m-old)*(m-p.m)<=0;
     const store=p.shopStop!==p.trip && crossed(R.shopTurn);
     if(crossed(p.threat)&&(!store||Math.abs(p.threat-old)<Math.abs(R.shopTurn-old))) {
-      p.m=p.threat;return 'rival';
+      p.m=p.threat;
+      if(p.rivalType==='yield'){p.threat=null;return 'yield';}
+      return 'rival';
     }
     if(store){p.m=R.shopTurn;return 'sweets';}
     if(p.direction>0 && p.m===R.length)return 'gate';
@@ -412,6 +421,20 @@
     p.threat=null;p.encounters++;
     if(choice==='pay') p.money=Math.max(0,p.money-100);
     if(choice==='help') evidence(p,'witness');
+  }
+  function streetResult(p,outcome){
+    if(p.threat==null||p.rivalType==='yield'||!['won','escaped','lost'].includes(outcome))return 0;
+    p.threat=null;
+    if(outcome==='lost')p.hp=Math.ceil(p.maxHp/2);
+    if(outcome==='won')evidence(p,'witness');
+    // The angry passer-by is unrelated to the bullies and never takes money.
+    if(p.rivalType==='adult')return 0;
+    p.encounters++;
+    p.targeted=outcome!=='won';
+    p.giveWay=outcome==='won';
+    const taken=outcome==='lost'?Math.ceil(p.money/2):0;
+    p.money-=taken;
+    return taken;
   }
   function risk(p,outfit=p.outfit) {
     if(!['shirt','knit'].includes(outfit))return 0;
@@ -528,6 +551,6 @@
     if(p.points>0 && id>=0 && id<3){p.points--;p.ability[id]++;}
   }
   globalThis.JohokuSchool={fresh,restore,arm,clubs,join,rewards,visit,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
-    begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,
+    begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,streetResult,
     techniques,unspent,learn};
 })();

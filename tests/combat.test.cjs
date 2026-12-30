@@ -734,6 +734,51 @@ test('a tackle that ends the battle must stop movement and all pending attacks',
   }
 });
 
+test('the active classroom uses the lower doorway, not the legacy top-right trap or refill', () => {
+  const seating={board:{x:88,y:353},door:{x:158,y:568},threshold:{x:158,y:511}};
+  const space={seating,actor:{x:158,y:490,phase:0,dir:0}};
+  const {game,profile,run,view,sounds}=fight('classroom',1,{chalk:0},false,'',undefined,false,space);
+  assert.equal(view().room.seating,true,'use the same floor plan before and during a fight');
+  assert.equal(game.hint,'扉に黒板消し');
+  assert.equal(game.act('use'),true);
+  assert.ok(game.armed,'the pupil just inside the door can set the trap without stepping out');
+  const visitor=game.frame.people[1].actor;
+  Object.assign(visitor,{x:808,y:190});
+  run(1/30);
+  assert.ok(game.armed,'the old trigger point is inert');
+  Object.assign(visitor,{x:128,y:461});
+  run(1/30);
+  assert.ok(!game.armed);
+  assert.ok(sounds.includes('door'));
+  const drop=game.frame.effects.find(f=>f.type==='drop');
+  assert.equal(drop.x,seating.door.x);
+  assert.ok(drop.y>350,'the eraser falls from the lower doorway');
+  assert.equal(game.act('use'),true);
+  run(.7);
+  assert.equal(profile.chalk,12);
+  const refill=game.frame.effects.find(f=>f.text==='補給 12');
+  assert.equal(refill.x,seating.board.x);
+  assert.equal(refill.y,seating.board.y);
+});
+
+test('the active classroom forecasts the actual arrival in a clear aisle by the closest fixture', () => {
+  const seating={board:{x:88,y:353},door:{x:158,y:568},threshold:{x:158,y:511}};
+  for(const point of [seating.threshold,seating.board]){
+    const space={seating,actor:{...point,phase:0,dir:0}};
+    const {game,run}=fight('classroom',1,{hp:500,maxHp:500},false,'',undefined,false,space);
+    run(3);
+    const entry=game.frame.entrance;
+    const gap=Math.hypot(entry.x-point.x,entry.y-point.y);
+    assert.ok(gap>40&&gap<85,'the player can watch the arrival without being covered');
+    assert.ok(entry.x<178,'the left aisle is free of desks');
+    run(2.9);
+    Object.assign(game.player,point===seating.threshold?seating.board:seating.threshold);
+    run(.1);
+    const chief=game.frame.people.find(a=>a.chief).actor;
+    assert.ok(Math.hypot(chief.x-entry.x,chief.y-entry.y)<4,'the forecast stays fixed after the pupil moves');
+  }
+});
+
 test('the door ambush keeps its landing clear of the student who set it', () => {
   const {game, view, run} = fight();
   game.act('door');

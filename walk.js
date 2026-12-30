@@ -2,7 +2,8 @@
 // Screen projection and artwork are handled separately, so routes survive a resize.
 (() => {
   'use strict';
-  const {buildings, office, outline} = JohokuCampus.site;
+  const {buildings, office, outline,steps,atrium,tennis} = JohokuCampus.site;
+  const unit=.29;
   const spots = [
     ['gate','正門',304,539],['senior','高校棟',311,403],['junior','中学棟',83,380],
     ['common','共通棟',209,397],['hall','講堂',330,452],['budo','武道館',60,212],
@@ -15,12 +16,11 @@
   const entrances=[byId.junior,byId.common,byId.senior];
   const distance = (a,b)=>Math.hypot(b.x-a.x,b.y-a.y);
   const rectangle = ({x,y,w,h})=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
-  const car = {x:274,y:506,w:20,h:15};
+  const car = {x:274,y:506,w:20,h:15,angle:-1.09};
   const corners = Object.entries(buildings).map(([key,b])=>[key==='arts'?'common':key,rectangle(b)]);
-  corners.push(['office',office],['car',rectangle(car)]);
+  corners.push(['office',office]);
   // The two rails extend into the lips of the landing. Route around the
   // foot of the stairs, never diagonally through the side of a step.
-  const {steps,atrium}=JohokuCampus.site;
   const upper={
     common:{id:'common',name:'共通棟２階',x:atrium.x+5,y:byId.passage.y},
     senior:{id:'senior',name:'高校棟２階',x:atrium.x+atrium.w-5,y:byId.passage.y}
@@ -37,6 +37,66 @@
     const start=edge<steps.x?atrium.x:edge;
     corners.push(['passage',rectangle({x:start,y:atrium.y,w:steps.x-atrium.x-3,h:1})]);
   }
+  // One placement for the meshes, tap targets and the routing graph.
+  // Positions follow the map; object sizes, clearances and offsets are metres.
+  const gate=byId.gate,clock=byId.clock;
+  const fixtures={
+    trees:[[269,425,6.5],[266,451,7],[265,478,5.7],[320,415,6],[320,434,5.5],
+      [320,461,6],[320,483,6.3],[320,505,5],[277,530,7.6],[328,531,7],[156,224,6],
+      [68,387,6.3],[135,354,6.9],[183,397,5.1],[247,453,5.3],[403,224,6.5],
+      [42,209,6],[76,209,6.2],[99,439,5.3],[246,382,4.9],[286,379,5.2]],
+    benches:[[275,424,Math.PI/2],[275,451,Math.PI/2],[316,435,Math.PI/2],[316,462,Math.PI/2],
+      [320,487,-Math.PI/2],[174,395,0],[52,375,0],[147,250,Math.PI/2],[370,233,Math.PI]],
+    boards:[[106,373,.052,'中学掲示板','junior'],[232,393,0,'生徒会から','common'],
+      [289,393,0,'高校掲示板','senior'],[334,476,Math.PI*.42,'講堂の行事','hall'],
+      [73,202,0,'武道館掲示板','budo']],
+    signs:[[326,450,'講 堂  →','hall'],[90,414,'弓道場  →','archery'],[260,465,'←  管理棟','office']],
+    doors:[],hedges:[],columns:[],
+    clock:{x:clock.x-1.12/unit,y:clock.y},
+    reception:{x:gate.x-3.77/unit,y:gate.y-3/unit},
+    opening:3.2
+  };
+  // A canopy has two narrow outer posts and a free centre, including on 2F.
+  function door(id,x,y,angle=0,width=5.2,level=0){
+    fixtures.doors.push({id,x,y,angle,width,level,title:byId[id].name});
+    for(const side of [-1,1]){
+      const dx=side*(width/2+.24),dy=1.931;
+      fixtures.columns.push([x+(dx*Math.cos(angle)-dy*Math.sin(angle))/unit,
+        y+(dx*Math.sin(angle)+dy*Math.cos(angle))/unit,.15,level?'passage':id,level]);
+    }
+  }
+  for(const id of ['junior','common','senior','budo']){
+    const y=buildings[id].y+buildings[id].h,x=byId[id].x;
+    door(id,x,y);
+    if(id!=='budo')for(const s of [-1,1])fixtures.hedges.push([x+s*4.24/unit,y+.74/unit,2.25,.95,0]);
+  }
+  door('hall',buildings.hall.x,byId.hall.y,Math.PI/2,6.27);
+  door('archery',buildings.archery.x,byId.archery.y,Math.PI/2,3.4);
+  const [[ox,oy],[px,py]]=office;
+  door('office',(ox+px)/2,(oy+py)/2,Math.atan2(oy-py,ox-px));
+  for(const s of [-1,1]){
+    door(s<0?'common':'senior',s<0?atrium.x:atrium.x+atrium.w,byId.passage.y,-s*Math.PI/2,3.41,3.41);
+    fixtures.columns.push([steps.x+steps.w/2+s*(steps.w/2+.53/unit),steps.y+6.55/unit,.54,'passage']);
+    fixtures.hedges.push([buildings.hall.x-.89/unit,byId.hall.y+s*6.6/unit,4.07,1.35,Math.PI/2]);
+    fixtures.hedges.push([gate.x+s*8.18/unit,gate.y-1.4/unit,5.2,1.04,0]);
+  }
+  const fixedStart=corners.length;
+  function obstacle(id,x,y,width,depth,angle=0){
+    const c=Math.cos(angle)/unit,s=Math.sin(angle)/unit,w=width/2,h=depth/2;
+    const poly=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([a,b])=>[x+a*c-b*s,y+a*s+b*c]);
+    corners.push([id,poly,.31/unit]);
+  }
+  obstacle('car',car.x+car.w/2,car.y+car.h/2,2.04,4.82,car.angle);
+  obstacle('clock',fixtures.clock.x,fixtures.clock.y,.38,.38);
+  obstacle(null,fixtures.reception.x,fixtures.reception.y,.96,.17,.17);
+  for(const [x,y] of fixtures.trees)obstacle(null,x,y,1.54,1.54);
+  for(const [x,y,a] of fixtures.benches)obstacle(null,x,y,1.93,.53,a);
+  for(const [x,y,a,,id] of fixtures.boards)obstacle(id,x,y,1.95,.37,a);
+  for(const [x,y,,id] of fixtures.signs)obstacle(id,x,y,.43,.39,.091);
+  for(const [x,y,d,id] of fixtures.columns)obstacle(id,x,y,d,d);
+  for(const shape of fixtures.hedges)obstacle(null,...shape);
+  for(const [x,y,w,h] of tennis)obstacle('tennis',x+w/2,y+h/2,Math.min(w,h)*unit*.76+.62,.11,w>h?Math.PI/2:0);
+  for(const side of [-1,1])obstacle('gate',gate.x+side*(fixtures.opening+25)/unit,gate.y+2.8/unit,50,6.2);
   // Each convex footprint is the intersection of the inward-facing half planes.
   function edges(vertices,margin) {
     return vertices.map(([x,y],i)=>{
@@ -45,15 +105,23 @@
       return {nx,ny,c:x*nx+y*ny+margin*Math.hypot(nx,ny)};
     });
   }
-  const walls=corners.map(([id,poly])=>({id,edges:edges(poly,-3)}));
+  const walls=corners.map(([id,poly,margin=3],i)=>{
+    const xs=poly.map(p=>p[0]),ys=poly.map(p=>p[1]);
+    return {id,fixture:i>=fixedStart,edges:edges(poly,-margin),
+      minX:Math.min(...xs)-2*margin,maxX:Math.max(...xs)+2*margin,
+      minY:Math.min(...ys)-2*margin,maxY:Math.max(...ys)+2*margin};
+  });
   const boundary=edges(outline,5);
   const inside=(edges,x,y)=>edges.every(e=>x*e.nx+y*e.ny>=e.c);
   // The southern street bends inwards. Only the area beyond BOTH street edges is out of bounds.
   const bend = boundary.splice(3,2).map(({nx,ny,c})=>({nx:-nx,ny:-ny,c:-c}));
-  walls.push({edges:bend});
-  const walkable=(x,y)=>inside(boundary,x,y)&&!walls.some(w=>inside(w.edges,x,y));
+  walls.push({edges:bend,minX:-Infinity,minY:-Infinity,maxX:Infinity,maxY:Infinity});
+  const blocking=(x,y)=>walls.find(w=>x>=w.minX&&x<=w.maxX&&y>=w.minY&&y<=w.maxY&&inside(w.edges,x,y));
+  const walkable=(x,y)=>inside(boundary,x,y)&&!blocking(x,y);
   function clear(a,b) {
+    const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
     for (const wall of walls) {
+      if(x0>wall.maxX||x1<wall.minX||y0>wall.maxY||y1<wall.minY)continue;
       let low=0,high=1;
       for (const {nx,ny,c} of wall.edges) {
         const u=a.x*nx+a.y*ny-c,v=b.x*nx+b.y*ny-c;
@@ -68,8 +136,8 @@
 
   // Only the corners need to be considered when routing around buildings.
   const nodes=[{x:154,y:476}];
-  for (const [,poly] of corners) {
-    const outside=edges(poly,-4);
+  for (const [,poly,margin=3] of corners) {
+    const outside=edges(poly,-margin-(margin===3?1:.32));
     outside.forEach((u,i)=>{
       const v=outside[(i+1)%outside.length];
       const det=u.nx*v.ny-v.nx*u.ny;
@@ -81,7 +149,12 @@
   function plan(a,b) {
     if (!walkable(b.x,b.y)) return null;
     if (clear(a,b)) return [b];
-    if (!links) links=nodes.map(n=>nodes.map((v,j)=>j).filter(j=>clear(n,nodes[j])));
+    if (!links){
+      links=nodes.map(()=>[]);
+      for(let i=0;i<nodes.length;i++)for(let j=0;j<i;j++){
+        if(clear(nodes[i],nodes[j])){links[i].push(j);links[j].push(i);}
+      }
+    }
     const costs=nodes.map(n=>clear(a,n)?distance(a,n):Infinity);
     const previous=new Int16Array(nodes.length).fill(-1), closed=new Uint8Array(nodes.length);
     let end=-1, best=Infinity;
@@ -103,10 +176,26 @@
     for (let i=end;i>=0;i=previous[i])path.unshift(nodes[i]);
     return path;
   }
+  // A pre-3D save may now be inside a bench or tree. Keep that pupil nearby.
+  // An invalid position in a building still restarts at the original gate.
+  function beside(x,y,actor){
+    const angle=actor?Math.atan2(actor.x-x,y-actor.y):0;
+    for(let r=.5;r<=18;r+=.5){
+      for(let i=0;i<16;i++){
+        const t=angle+i*Math.PI/8,p={x:x+r*Math.sin(t),y:y-r*Math.cos(t)};
+        if(walkable(p.x,p.y)&&plan(p,gate))return p;
+      }
+    }
+  }
   function create(start,charred=false) {
     const places=charred?spots.map(s=>s.id==='car'?{...s,name:'黒焦げのパジェロ'}:s):spots;
-    const saved=Number.isFinite(start?.x)&&Number.isFinite(start?.y)&&walkable(start.x,start.y);
-    const {x,y}=saved?start:byId.gate;
+    let saved;
+    if(Number.isFinite(start?.x)&&Number.isFinite(start?.y)&&inside(boundary,start.x,start.y)){
+      const wall=blocking(start.x,start.y);
+      if(!wall)saved=start;
+      else if(wall.fixture&&!inside(bend,start.x,start.y))saved=beside(start.x,start.y);
+    }
+    const {x,y}=saved||byId.gate;
     const actor={x,y,moving:false,dir:-Math.PI/2,phase:0};
     let path=[];
     function stop(){path=[];actor.moving=false;}
@@ -115,8 +204,9 @@
       if(side)return side;
       const spot=places.find(p=>distance(p,{x,y})<9);
       if(spot)return spot;
-      const wall=walls.find(w=>inside(w.edges,x,y));
-      return wall?.id?places.find(p=>p.id===wall.id):{x,y};
+      const wall=blocking(x,y);
+      if(wall?.id)return places.find(p=>p.id===wall.id);
+      return (wall?.fixture&&beside(x,y,actor))||{x,y};
     }
     function go(destination){
       const route=plan(actor,destination);
@@ -129,11 +219,19 @@
       let next,arrived;
       if(x||y){
         path=[];
+        // On the narrow centre strip between the two facing doors a horizontal
+        // key projects slightly downhill. Keep its full speed along the strip.
+        if(onLanding(actor)&&Math.abs(actor.y-byId.passage.y)<=3&&Math.abs(y)<Math.abs(x)*.36){
+          x=Math.sign(x)*Math.hypot(x,y);y=0;
+        }
         // Slide along a wall instead of locking both axes when one is blocked.
         const dx=actor.x+x*speed,dy=actor.y+y*speed;
-        const tx=walkable(dx,actor.y)?dx:actor.x;
-        next={x:tx,y:walkable(tx,dy)?dy:actor.y};
+        const tx=walkable(dx,actor.y)&&clear(actor,{x:dx,y:actor.y})?dx:actor.x;
+        const ty=walkable(tx,dy)&&clear({x:tx,y:actor.y},{x:tx,y:dy})?dy:actor.y;
+        next={x:tx,y:ty};
         if(y<-.5)arrived=entrances.find(s=>Math.abs(tx-s.x)<8&&dy<=s.y-1.5&&actor.y>=s.y-7)?.id;
+        const hall=byId.hall;
+        if(x>.5&&Math.abs(ty-hall.y)<8&&tx>=hall.x+1.5&&actor.x<=hall.x+8)arrived='hall';
         if(onLanding(next)){
           if(x<-.6&&dx<=upper.common.x)arrived='common';
           if(x>.6&&dx>=upper.senior.x)arrived='senior';
@@ -154,8 +252,8 @@
       }
       return arrived;
     }
-    return {actor,spots:places,disengaged:saved&&start.disengaged===true,step,go,stop,pick,get path(){return path;},get goal(){return path.at(-1)||null;},
+    return {actor,spots:places,disengaged:!!saved&&start.disengaged===true,step,go,stop,pick,get path(){return path;},get goal(){return path.at(-1)||null;},
       get near(){return sideDoor(actor)||places.find(s=>distance(actor,s)<13);}};
   }
-  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding};
+  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding,unit,fixtures};
 })();

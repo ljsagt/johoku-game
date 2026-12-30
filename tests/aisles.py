@@ -1,7 +1,8 @@
-"""Walk a full lap of all five classroom aisles from the actual rendered floor in both aspect ratios."""
+"""Cross the three files, centre aisle and both ends on the actual floor, in both aspect ratios."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
+from projection import observe
 
 game=(Path(__file__).resolve().parents[1]/"johoku-game.html").as_uri()
 with sync_playwright() as pw:
@@ -11,6 +12,7 @@ with sync_playwright() as pw:
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
         page.set_default_timeout(8000)
+        observe(page)
         page.goto(game)
         def tap(text):
             page.get_by_role('button',name=text,exact=True).tap()
@@ -38,39 +40,70 @@ with sync_playwright() as pw:
             }""")
             tap("続きから")
             tap("中1C組に入る")
-            page.locator('#field[data-at]').wait_for()
+            page.locator('#game[data-view=study]').wait_for()
+            # A rotating entry shares the hall camera for the first frames.
+            webgl=page.evaluate("""async ()=>{
+              const end=performance.now()+7000;
+              let start;
+              do {
+                if(field.dataset.at)return false;
+                if(frame3D.state?.view==='study'){
+                  start??=frame3D.state.now;
+                  if(frame3D.state.now-start>.46)return true;
+                }
+                await new Promise(requestAnimationFrame);
+              }while(performance.now()<end);
+              throw new Error('Classroom was never rendered');
+            }""")
+            if webgl:
+                page.evaluate("""()=>{
+                  window.floorPoint=([x,y,z])=>{
+                    const [u,v]=frame3D.screen({x,y},z);
+                    return [u,v,document.elementFromPoint(u,v)?.id];
+                  };
+                }""")
 
-            def walk(x,y,wait=True):
-                u,v,target=page.evaluate("point=>floorPoint(point)",[x,y])
+            def walk(x,y,wait=True,z=0):
+                u,v,target=page.evaluate("point=>floorPoint(point)",[x,y,z])
                 assert target=="field",(w,h,x,y,target)
                 page.touchscreen.tap(u,v)
                 if wait:
-                    # A touch is quantized to display pixels. In the zoomed
-                    # view a single pixel can represent two units of floor.
+                    # A touch is quantized to a screen pixel. On a phone
+                    # this can represent several units of the oblique floor.
                     arrived=page.evaluate("""async ([x,y])=>{
                       const end=performance.now()+7000;
                       do {
-                        const [u,v]=field.dataset.at.split(',').map(Number);
-                        if(Math.hypot(x-u,y-v)<=2)return true;
+                        const a=frame3D.state?.inside?.actor;
+                        if(a){
+                          if(!a.moving&&Math.hypot(x-a.x,y-a.y)<4.5)return true;
+                        }else if(field.dataset.at){
+                          const [u,v]=field.dataset.at.split(',').map(Number);
+                          if(Math.hypot(x-u,y-v)<=2)return true;
+                        }
                         await new Promise(requestAnimationFrame);
                       } while(performance.now()<end);
                       return false;
                     }""",[x,y])
-                    assert arrived,(w,h,x,y,page.locator("#field").get_attribute("data-at"),errors)
+                    assert arrived,(w,h,x,y,page.evaluate("frame3D.state?.inside?.actor||field.dataset.at"),errors)
 
-            # Pan in small steps on a portrait phone. The back crosswalk is
-            # the only place a student can change files behind the last row.
-            for x in (802,642,480,318,158):
-                walk(x,516)
-                walk(x,198)
-            walk(318,198)
-            walk(480,198)
-            walk(480,117,False)
+            # Every row faces left. Trace all three horizontal aisles, then
+            # the crosswalk, using distances that fit a portrait follow camera.
+            for y,direction in [(471,1),(353,-1),(235,1)]:
+                path=[128,318,511,696,870]
+                for x in path[::direction]:
+                    walk(x,y)
+            walk(696,235)
+            walk(511,235)
+            walk(511,178)
+            walk(511,520)
+            walk(511,353)
+            walk(318,353)
+            walk(128,353)
+            walk(16 if webgl else 35,353,False,1.42)
             tap("教室に戻る")
-            walk(642,198)
-            walk(802,198)
-            walk(810,109,False)
+            walk(158,482)
+            walk(158,568,False,.32)
             page.locator('#game[data-view=corridor]').wait_for()
             assert not errors,errors
-            print(engine,w,h,"PASS 5 aisles, return to blackboard and exit")
+            print(engine,w,h,"3D" if webgl else "Canvas","PASS all aisles, crossing, blackboard and exit",flush=True)
         browser.close()

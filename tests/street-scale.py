@@ -17,13 +17,29 @@ with sync_playwright() as pw:
             const hero = {time:7.5, dir:1.24, moving:false, phase:0};
             const groups = {}, draw = JohokuPeople.draw;
             let group;
-            // Include both camera zoom and sprite height. Plaza zoom differs from the street.
-            JohokuPeople.draw = (g,x,y,o) => {
-                const m = g.getTransform(), foot = m.transformPoint({x,y});
+            // A seated pupil is painted once at double resolution onto a
+            // desk sprite. Check its final displayed size on each blit.
+            const sprites=new WeakMap();
+            function measure(m,x,y,o) {
+                const foot=m.transformPoint({x,y});
                 if (foot.x>=0 && foot.x<canvas.width && foot.y>=0 && foot.y<canvas.height) {
-                    const scale = Math.hypot(m.c,m.d);
+                    const scale=Math.hypot(m.c,m.d);
                     group.push([o.kind, o.height * scale, JohokuPeople.apparentHeight(o) * scale, o.year]);
                 }
+            }
+            JohokuPeople.draw = (g,x,y,o) => {
+                if(g===ctx)measure(g.getTransform(),x,y,o);
+                else sprites.set(g.canvas,{m:g.getTransform(),x,y,o});
+            };
+            const blit=ctx.drawImage.bind(ctx);
+            ctx.drawImage=(img,...args)=>{
+                const s=sprites.get(img);
+                if(s){
+                    const [x,y,w=img.width,h=img.height]=args;
+                    const m=ctx.getTransform().translate(x,y).scale(w/img.width,h/img.height);
+                    measure(m.multiply(s.m),s.x,s.y,s.o);
+                }
+                blit(img,...args);
             };
             try {
                 for (const [name, mode, m] of [
@@ -47,6 +63,8 @@ with sync_playwright() as pw:
         for place, people in groups.items():
             hero, = [height for kind, height, *_ in people if kind == "hero"]
             assert len(people) > 1, place
+            if place=="study":
+                assert len(people)>=7, "the check must include the four seated students"
             for kind, height, seen, year in people:
                 minimum = 1 if kind in ("passer", "clerk", "teacher") else .94
                 assert minimum <= height / hero <= 1.1, (place, kind, height, hero)

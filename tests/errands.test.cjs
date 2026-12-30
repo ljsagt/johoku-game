@@ -151,12 +151,32 @@ test('listen to four desks, retrace the light, replay just the missing names aft
   assert.ok(task.done);
 });
 
-test('forms and envelopes are in the open aisle instead of resting on the window or wall desks',()=>{
+test('forms and envelopes are in the clear front and rear crossings beside the paired desks',()=>{
   for(const year of [1,3]){
     const {task}=lesson(year);
-    const sides=task.targets.filter(t=>t.y>236&&t.y<500&&Math.abs(t.x-480)>200);
-    assert.ok(sides.some(t=>t.x===158)&&sides.some(t=>t.x===802));
+    assert.ok(task.targets.some(t=>t.x<178)&&task.targets.some(t=>t.x>844));
   }
+});
+
+test('the red pens approach the left blackboard on clear paths and start beyond the area attack',()=>{
+  const {task,step,active}=lesson(5);
+  const room=JohokuHall.study('高2C組');
+  const [ward]=active();
+  assert.deepEqual({x:ward.x,y:ward.y},room.seating.board);
+  step(ward);
+  const starts=new Set();
+  for(let i=0;i<600&&!task.done;i++){
+    const {pens,range}=task.frame;
+    for(const p of pens){
+      assert.ok(room.walkable(p.x,p.y),'every pencil tip must stay above a clear aisle');
+      assert.ok(Math.hypot(p.dx,p.dy)>range);
+      starts.add([p.dx,p.dy].join(','));
+    }
+    if(pens.length&&pens.every(p=>Math.hypot(p.x-ward.x,p.y-ward.y)<=range))task.act('area');
+    step(ward);
+  }
+  assert.equal(starts.size,3);
+  assert.ok(task.done);
 });
 
 test('the four graduation markers sit in the two aisles flanking the MiniDisc',()=>{
@@ -165,8 +185,30 @@ test('the four graduation markers sit in the two aisles flanking the MiniDisc',(
   step(md,4);
   const seats=task.targets;
   assert.equal(seats.length,4);
-  assert.deepEqual([...new Set(seats.map(t=>t.x))].sort((a,b)=>a-b),[318,642]);
-  assert.equal(md.x,480);
+  assert.deepEqual([...new Set(seats.map(t=>t.x))].sort((a,b)=>a-b),[246,776]);
+  assert.deepEqual([...new Set(seats.map(t=>t.y))].sort((a,b)=>a-b),[235,471]);
+  assert.deepEqual([md.x,md.y],[511,353]);
+});
+
+test('all classroom errand markers can be reached exactly without projecting a tap out of a desk',()=>{
+  for(const year of [1,3,5,6]){
+    const {label}=JohokuSchool.stages[year-1].find(s=>s.kind==='errand');
+    const room=JohokuHall.study(label);
+    const {task,step}=lesson(year);
+    const targets=task.targets;
+    if(year===6){
+      step(targets[0],4);
+      targets.push(...task.targets);
+    }
+    for(const t of targets){
+      assert.ok(room.walkable(t.x,t.y),[label,t.label,t.x,t.y]);
+      room.go(t.x,t.y,'ready');
+      let arrived;
+      for(let i=0;i<400&&!arrived;i++)arrived=room.step(.025,{});
+      assert.equal(arrived,'ready');
+      assert.deepEqual([room.actor.x,room.actor.y],[t.x,t.y]);
+    }
+  }
 });
 
 test('the normal walker can finish every year without passing through the desks or leaving the room',()=>{
@@ -185,8 +227,7 @@ test('the normal walker can finish every year without passing through the desks 
         task.step(dt,space.actor);
         const {x,y}=space.actor;
         assert.ok(x>=65&&x<=895&&y>=161&&y<=544,year);
-        if(floor==='classroom'&&y>220&&y<498)
-          assert.ok(space.desks.every(d=>Math.abs(x-d.x)>=70),'clear aisle');
+        if(floor==='classroom')assert.ok(space.walkable(x,y),'keep the middle crosswalk and desk edges clear');
         if(year===5)task.act('area');
       }
       assert.ok(task.done,label+' '+task.objective);

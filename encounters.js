@@ -1,0 +1,80 @@
+// A fight inherits the floor that was being walked. The original combat rules
+// use their own units; keep those units local to the start of the encounter.
+(() => {
+  'use strict';
+  const R=JohokuRoute,L=JohokuLocations3D,H=JohokuHall;
+  function rivals(p,m){
+    return (p.rivalType==='adult'?[0]:[-.85,.85]).map((s,i)=>({
+      m:m+p.direction*(2.8+i*.7),side:Math.min(3,Math.max(-3,p.side))+s
+    }));
+  }
+  function road(p){
+    const start=R.position(p),m=p.m,adult=p.rivalType==='adult',k=66;
+    const toStreet=a=>({x:start.x+(a.x-480)/k,y:start.y+(a.y-332)/k});
+    const fromStreet=a=>({x:480+(a.x-start.x)*k,y:332+(a.y-start.y)*k});
+    const actor={x:480,y:332,moving:false,phase:0};
+    const spawns=rivals(p,m).map(a=>fromStreet(R.position(a)));
+    actor.dir=Math.atan2(spawns[0].y-332,spawns[0].x-480);
+    function slide(a){
+      const raw=toStreet(a),g=R.goal(raw.x,raw.y);
+      Object.assign(a,fromStreet(R.position(g)));
+      if(a===actor)Object.assign(p,g);
+    }
+    function escaped(frame){
+      return Math.abs(p.m-m)>=8 && frame.people.every(({actor:a})=>
+        !a.resolve||Math.hypot(a.x-actor.x,a.y-actor.y)>k*4.8);
+    }
+    // Stop the telegraph at the kerb. A charge must stay on its original line.
+    function lane(a,dir){
+      const dx=Math.cos(dir),dy=Math.sin(dir);
+      for(let n=4;n<=320;n+=4){
+        const pt=toStreet({x:a.x+dx*n,y:a.y+dy*n});
+        if(R.near(pt.x,pt.y).offset>4)return n-4;
+      }
+      return 320;
+    }
+    return {street:true,actor,adult,spawns,slide,lane,toStreet,fromStreet,escaped};
+  }
+
+  function pursuit(inside,hall,door){
+    const room=L.classroom(door),toHall=a=>L.onFloor(room.to(a)),fromHall=a=>room.from(L.hall(a));
+    const {actor,desks,seating}=inside;
+    const edge=528,beyond=H.inset(door,32),landing=fromHall(beyond),outside=new Set();
+    function direction(x,y){
+      const p=fromHall({x:door.x+x,y:door.y+y});
+      return {x:p.x-seating.door.x,y:p.y-seating.door.y};
+    }
+    function corner(a,target){
+      if(outside.has(a)){
+        const dest=target.y<=edge?beyond:toHall(target);
+        return fromHall(hall.corner(toHall(a),dest));
+      }
+      if(target.y<=edge)return inside.corner(a,target);
+      if(Math.abs(a.x-seating.exit.x)<44 && a.y>=seating.exit.y)return landing;
+      return inside.corner(a,seating.exit);
+    }
+    function slide(a,x,y){
+      if(!outside.has(a)){
+        const crossing=a.y>edge;
+        inside.slide(a,x,y);
+        if(!crossing||a.y<edge||Math.abs(a.x-seating.door.x)>58||a!==actor&&!outside.has(actor))return;
+        outside.add(a);
+        // Keep the lateral offset along the opening. The room transform
+        // already turns the pupil onto the correct side of the corridor.
+        a.y=landing.y;
+      }
+      const old=toHall({x,y}),next=toHall(a);
+      if(hall.walkable(old.x,old.y))hall.slide(next,old.x,old.y);
+      else hall.slide(next,beyond.x,beyond.y);
+      Object.assign(a,fromHall(next));
+      if(a===actor)Object.assign(hall.actor,next,{dir:actor.dir+room.yaw,phase:actor.phase,moving:actor.moving});
+    }
+    function escaped(){
+      const pos=hall.actor;
+      return outside.has(actor)&&Math.hypot(pos.x-door.x,pos.y-door.y)>H.scale*1.55&&hall.onCorner(pos);
+    }
+    return {pursuit:true,actor,desks,seating,corner,slide,toHall,fromHall,direction,escaped,
+      get outside(){return outside.has(actor);},inHall:a=>outside.has(a)};
+  }
+  globalThis.JohokuEncounters={road,pursuit,rivals};
+})();

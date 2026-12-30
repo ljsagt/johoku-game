@@ -1,0 +1,146 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+for(const file of ['route','school','campus','walk','hallway','locations-3d','combat','encounters']) require('../'+file+'.js');
+const H=JohokuHall, E=JohokuEncounters, R=JohokuRoute;
+function shake(adult=false,m=201,side=.25,direction=1){
+  const p=Object.assign(JohokuSchool.fresh(),{m,direction,side,threat:m,rivalType:adult?'adult':'bullies'});
+  const road=E.road(p);
+  const fight=JohokuCombat.create({kind:'street',profile:p,year:1,space:road});
+  return {p,road,fight};
+}
+test('the shakedown starts on the pavement with exactly two opponents, or one adult, never a teacher',()=>{
+  for(const adult of [false,true]){
+    const {road,fight,p}=shake(adult);
+    const frame=fight.frame;
+    const q=road.toStreet(fight.player);
+    assert.ok(Math.hypot(q.x-R.position(p).x,q.y-R.position(p).y)<1e-6);
+    assert.equal(frame.people.length,adult?2:3);
+    assert.equal(fight.isTeacher,false);
+    assert.equal(fight.act('board'),false);
+    p.hp=p.maxHp=500;
+    fight.step(9);
+    assert.equal(fight.frame.people.length,adult?2:3);
+    assert.equal(fight.teacherPresent,false);
+    assert.equal(fight.canLawyer,false);
+    assert.ok(p.hp<500,'remaining in a marked attack lane costs HP');
+  }
+});
+test('street encounters can be won bare-handed on both legs without loading a combat room',()=>{
+  for(const [m,side] of [[212,-2],[270,.25],[415,1.3],[580,-.5]])for(const direction of [-1,1])for(const adult of [true,false]){
+    const {fight,p}=shake(adult,m,side,direction);
+    for(let i=0;i<2400&&fight.status==='playing';i++)fight.step(1/60,{fire:true});
+    assert.equal(fight.status,'won',[m,side,direction,adult,p.hp].join('/'));
+  }
+});
+test('a shoulder charge locks its heading and can be evaded sideways',()=>{
+  const {fight,p}=shake(true);
+  for(let frame=0;frame<180&&!fight.frame.people[1].actor.cast;frame++)fight.step(1/60);
+  const foe=fight.frame.people[1].actor,{dir,end}=foe.cast;
+  const hp=p.hp;
+  let time=fight.frame.time;
+  while(time<end+.48){
+    fight.step(1/60,time<end?{x:-Math.sin(dir),y:Math.cos(dir)}:{});
+    if(foe.cast)assert.equal(foe.cast.dir,dir);
+    time+=1/60;
+  }
+  assert.equal(p.hp,hp);
+});
+test('escape uses separation and actual travel, not simply waiting or pushing the kerb',()=>{
+  const {fight,road,p}=shake(false,384);
+  fight.step(.5);
+  assert.equal(road.escaped(fight.frame),false);
+  const a=R.at(p.m);
+  for(let i=0;i<150&&!road.escaped(fight.frame);i++)fight.step(.025,{x:-a.dx,y:-a.dy,run:true});
+  assert.ok(road.escaped(fight.frame));
+  assert.equal(fight.status,'playing');
+});
+test('the doorway joins both walkers, then the seniors stop at the first bend or staircase',()=>{
+  for(const label of ['中2D組','高1A組','高3H組']){
+    const hall=H.create(label),inside=H.study(label),door=hall.near;
+    const chase=E.pursuit(inside,hall,door);
+    const p=JohokuSchool.fresh();
+    const f=JohokuCombat.create({kind:'classroom',year:1,profile:p,label,seniorYear:door.year,space:chase});
+    assert.equal(chase.outside,false);
+    f.step(.5,{y:1});
+    assert.equal(chase.outside,true);
+    assert.equal(f.player,inside.actor);
+    const hp=p.hp;
+    for(let i=0;i<600&&!chase.escaped();i++){
+      f.step(1/60,{...chase.direction(door.dy||0,-door.dx||0),run:true});
+      assert.ok(hall.walkable(hall.actor.x,hall.actor.y));
+    }
+    assert.ok(chase.escaped(),label);
+    assert.ok(p.hp<=hp);
+  }
+});
+
+test('the Q destination reaches the lower door from each corner of every classroom and saves the same hall position',()=>{
+  for(const {label} of JohokuCampus.classrooms){
+    for(const [x,y] of [[130,180],[870,180],[130,521],[870,521]]){
+      const hall=H.create(label),inside=H.study(label),door=hall.near;
+      const chase=E.pursuit(inside,hall,door),a=inside.actor;
+      assert.equal(chase.seating,inside.seating);
+      Object.assign(a,{x,y});
+      for(let i=0;i<400&&!chase.outside;i++){
+        const p=chase.corner(a,H.seating.door),ox=a.x,oy=a.y;
+        const len=Math.hypot(p.x-ox,p.y-oy);
+        if(len<=4)Object.assign(a,p);
+        else{a.x+=(p.x-ox)*4/len;a.y+=(p.y-oy)*4/len;}
+        chase.slide(a,ox,oy);
+        if(!chase.outside)assert.ok(inside.walkable(a.x,a.y));
+      }
+      assert.ok(chase.outside,[label,x,y]);
+      assert.equal(hall.near,door);
+      assert.deepEqual(H.create(label,hall.position).position,hall.position);
+      for(const [dx,dy] of [[1,0],[0,1]]){
+        const dir=chase.direction(dx,dy);
+        const next=chase.toHall({x:a.x+dir.x,y:a.y+dir.y});
+        assert.ok(Math.hypot(next.x-hall.actor.x-dx,next.y-hall.actor.y-dy)<1e-8,label);
+      }
+    }
+  }
+});
+
+test('the south wall only opens at the door and does not flip the pupil’s lateral offset',()=>{
+  for(const {label} of JohokuCampus.classrooms){
+    const hall=H.create(label),inside=H.study(label),a=inside.actor;
+    const chase=E.pursuit(inside,hall,hall.near);
+    Object.assign(a,{x:511,y:531});
+    chase.slide(a,511,526);
+    assert.equal(chase.outside,false);
+    assert.equal(a.y,528);
+    const x=H.seating.door.x-28;
+    Object.assign(a,{x,y:532});
+    chase.slide(a,x,526);
+    assert.ok(chase.outside);
+    assert.ok(Math.abs(chase.fromHall(hall.actor).x-x)<1e-8,label);
+  }
+});
+
+test('a dash toward the edge of the door must stop at the last desk before switching to the hall',()=>{
+  const hall=H.create('高3A組'),inside=H.study(hall.near.label),a=inside.actor;
+  const chase=E.pursuit(inside,hall,hall.near);
+  Object.assign(a,{x:204,y:536});
+  chase.slide(a,204,471);
+  assert.equal(chase.outside,false);
+  assert.equal(a.y,485);
+  assert.ok(inside.walkable(a.x,a.y));
+});
+
+test('returning chalk continues down the street past the old classroom bounds',()=>{
+  const {fight,p}=shake(true);
+  Object.assign(p,{level:3,learned:['scatter','return'],technique:'return'});
+  // At this bend the road runs south-east. Both actors are on the
+  // continuation of the same pavement, past the bottom of a classroom.
+  const foe=fight.frame.people[1].actor;
+  const approach=R.at(p.m);
+  for(const [actor,d] of [[fight.player,340],[foe,500]]){
+    actor.x=480+approach.dx*d;
+    actor.y=332+approach.dy*d;
+  }
+  assert.ok(fight.player.y>544);
+  const begin=foe.resolve;
+  assert.equal(fight.act('technique'),true);
+  fight.step(.25);
+  assert.ok(foe.resolve<begin,'a target a few paces ahead is in throwing range');
+});

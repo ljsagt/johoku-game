@@ -126,9 +126,14 @@ with sync_playwright() as playwright:
         load(place="walk", year=4, stage=3, outside={"x":330,"y":452})
         # The assembly hall stays accessible. Only the passage hosts the preparations.
         page.keyboard.press("h")
+        page.locator("#game[data-view=study] #location").filter(has_text="講堂").wait_for()
+        assert not dialog.count()
+        tap("壇上を調べる")
         page.locator("#game[data-view=hall]").wait_for()
         assert "最後に、一点だけ" in dialog.inner_text()
-        tap("散策に戻る")
+        tap("探索に戻る")
+        tap("屋外へ")
+        page.locator("#game[data-view=walk]").wait_for()
         page.locator("#dock [data-do=guide]").tap()
         # This route now walks around the building and up to the landing.
         # Check both ends of the walk, as well as the scene it leads into.

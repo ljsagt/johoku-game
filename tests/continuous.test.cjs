@@ -281,37 +281,40 @@ test('the same student keeps his spot and uses the classroom aisles while the ot
   const battle=C.create({profile,kind:'classroom',year:1,label:space.label,space});
   assert.ok(battle.player===space.actor);
   for(const k in a)assert.equal(space.actor[k],a[k],k);
-  const free=(x,y)=>y<=220||y>=498||space.desks.every(d=>Math.abs(x-d.x)>=70);
-  let desks=0;
-  globalThis.JohokuRooms={draw(){}};
-  globalThis.JohokuHallArt={desk(){desks++;}};
-  globalThis.JohokuPeople={draw(g,x,y,who){assert.ok(free(x,y),[who.kind,x,y].join(' '));}};
+  const free=(x,y)=>space.walkable(x,y);
+  let desks=0,heroDrawn=false;
+  globalThis.JohokuRooms={draw(g,room,options){assert.equal(options.seating,true);heroDrawn=false;}};
+  globalThis.JohokuHallArt={desk(){assert.ok(!heroDrawn,'desks cannot paint over a fighter in an aisle');desks++;}};
+  globalThis.JohokuPeople={draw(g,x,y,who){
+    if(who.kind==='hero')heroDrawn=true;
+    assert.ok(free(x,y),[who.kind,x,y].join(' '));
+  }};
   const g=canvas();
   for(let i=0;i<360;i++){
-    battle.step(1/60,{target:{x:812,y:376}});
+    battle.step(1/60,{target:{x:870,y:353}});
     assert.ok(free(space.actor.x,space.actor.y));
     if(i%4===0)battle.draw(g);
   }
-  assert.ok(desks>=36*90);
-  assert.ok(Math.abs(battle.player.x-812)<1&&Math.abs(battle.player.y-376)<1);
+  assert.equal(desks,16*90,'the battle never adds back the two banks removed for the cross aisle');
+  assert.ok(Math.abs(battle.player.x-870)<1&&Math.abs(battle.player.y-353)<1);
   battle.act('board');
   battle.step(4);
-  assert.ok(Math.hypot(battle.player.x-480,battle.player.y-155)<27);
+  assert.ok(Math.hypot(battle.player.x-88,battle.player.y-353)<27);
   assert.equal(profile.chalk,12);
 });
 
 test('a short final step out of an aisle cannot strand a fighter on the way to the board',()=>{
   const space=H.study('中2E組');
-  Object.assign(space.actor,{x:642,y:214.001});
+  Object.assign(space.actor,{x:511,y:321.001});
   const profile={...S.fresh(),year:2,chalk:1};
   const battle=C.create({profile,kind:'classroom',year:2,practice:true,label:space.label,space});
   battle.act('board');
-  battle.step(1.6);
+  battle.step(2.2);
   assert.equal(profile.chalk,12);
-  assert.ok(Math.hypot(battle.player.x-480,battle.player.y-155)<27);
+  assert.ok(Math.hypot(battle.player.x-88,battle.player.y-353)<27);
 });
 
-test('older pupils start in open aisles, never on the two outer columns of desks',()=>{
+test('older pupils and their leader start in open aisles, never on a desk',()=>{
   const space=H.study('高3A組');
   const profile={...S.fresh(),hp:1000,maxHp:1000};
   const fight=C.create({profile,kind:'classroom',year:1,seniorYear:6,label:space.label,space});
@@ -319,12 +322,86 @@ test('older pupils start in open aisles, never on the two outer columns of desks
   globalThis.JohokuRooms={draw(){}};
   globalThis.JohokuHallArt={desk(){}};
   globalThis.JohokuPeople={draw(g,x,y,who){
-    if(who.kind==='enemy'&&y>300){
+    if(who.kind==='enemy'){
       side.push(x);
-      assert.ok(space.desks.every(d=>Math.abs(x-d.x)>=70));
+      assert.ok(space.walkable(x,y),[x,y].join(','));
+      assert.ok(space.desks.every(d=>Math.abs(x-d.x)>=68||Math.abs(y-d.y)>=36));
     }
   }};
   fight.draw(canvas());
-  assert.equal(side.length,2);
+  assert.equal(side.length,5);
   assert.ok(side.some(x=>x<200)&&side.some(x=>x>760));
+});
+
+test('from the back aisle an interact order reaches the lower doorway and stops inside',()=>{
+  const space=H.study('中2E組');
+  Object.assign(space.actor,{x:870,y:235});
+  const profile={...S.fresh(),year:2,hp:500,maxHp:500};
+  const battle=C.create({profile,kind:'classroom',year:2,practice:true,label:space.label,space});
+  assert.ok(battle.act('door'));
+  for(let i=0;i<300&&!battle.armed;i++)battle.step(1/60);
+  assert.ok(battle.armed||battle.doorWait>0);
+  assert.ok(Math.hypot(battle.player.x-158,battle.player.y-511)<27);
+  assert.ok(space.walkable(battle.player.x,battle.player.y));
+});
+
+test('a held unarmed attack follows the rotated aisles through story and practice fights',()=>{
+  // Story battles award a level per prior victory, with no need to spend points.
+  for(const [label,year,level,practice] of [
+    ['中1A組',1,1,false],['中3F組',3,4,false],['高2C組',5,7,false],
+    ['中1A組',1,1,true],['高3A組',6,8,true]
+  ]){
+    const space=H.study(label);
+    const profile={...S.fresh(),year,level,weapon:0,weapons:[],chalk:0};
+    const battle=C.create({profile,kind:'classroom',year,practice,label:space.label,space});
+    for(let i=0;i<60*30&&battle.status==='playing';i++){
+      battle.step(1/30,{fire:true});
+      if(!(i%6))for(const {actor} of battle.frame.people)assert.ok(space.walkable(actor.x,actor.y),[year,actor.x,actor.y].join(','));
+    }
+    assert.equal(battle.status,'won',space.label+' '+(practice?'practice':'story'));
+    assert.equal(profile.weapon,0,'a chalk pickup should not switch out the fists');
+  }
+});
+
+test('the 3D trap shows the true trigger radius and falls from the lower lintel toward the visitor',()=>{
+  require('../combat-3d.js');
+  const space=H.study('中1A組'),g=canvas();
+  const fight=C.create({profile:S.fresh(),kind:'classroom',year:1,label:space.label,space,armed:true});
+  const line=[],drops=[];
+  g.lineTo=(x,y)=>line.push({x,y});
+  g.translate=(x,y)=>drops.push({x,y});
+  const draw=()=>JohokuCombat3D.draw({
+    g,w:960,h:600,area:{to:p=>p},project:p=>p,scale:65,visible:()=>true,
+    person(){},ring(){},tag(){},hit(){}
+  },{fight,inside:space});
+  draw();
+  const {threshold,door}=space.seating;
+  const ring=line.filter(p=>Math.abs(Math.hypot(p.x-threshold.x,p.y-threshold.y)-85)<.001);
+  assert.ok(ring.length>=30,'the trigger zone is shown before an enemy steps inside');
+  const visitor=fight.frame.people[1].actor;
+  Object.assign(visitor,{x:128,y:461});
+  fight.step(1/60);
+  line.length=0;
+  draw();
+  assert.ok(!fight.armed);
+  assert.ok(Math.hypot(drops[0].x-door.x,drops[0].y-door.y)<10,'drop animation begins at the door');
+  fight.step(.31);
+  draw();
+  assert.ok(Math.hypot(drops[1].x-visitor.x,drops[1].y-visitor.y)<20,'ends above the actual visitor');
+});
+
+test('the 3D fight shares the existing walker, timings and punch pose without ticking twice',()=>{
+  const space=H.study('中1A組'),p=S.fresh();
+  const fight=C.create({profile:p,kind:'classroom',year:1,label:space.label,space});
+  const initial=fight.frame;
+  assert.equal(initial.people[0].actor,space.actor);
+  assert.equal(initial.people.length,3,'the protagonist and the two armband pupils');
+  assert.equal(initial.people[0].appearance.year,p.year);
+  for(let i=0;i<120&&!fight.frame.people[0].appearance.swing;i++)fight.step(1/60,{fire:true});
+  const first=fight.frame;
+  assert.ok(first.people[0].appearance.swing>0);
+  assert.equal(fight.frame.time,first.time);
+  assert.deepEqual(fight.frame.people,first.people);
+  fight.step(6);
+  assert.ok(fight.frame.people.some(({appearance})=>appearance.coach==='recruit'));
 });

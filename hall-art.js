@@ -1,21 +1,41 @@
-// A row of upright door bays and a sealed concrete floor in oblique projection.
-// Pupil feet, pointer targets, light and the sliding door all share one transform.
+// Legacy Canvas rendering of the same linked corridors as the WebGL scene.
+// Project both floor taps and wall signs through the player's actual position.
 (() => {
   'use strict';
   const H=JohokuHall;
-  const sx=.43,sy=.82,tilt=-.225;
-  const bay=H.stride;
-  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
-  function camera(h,w,height){
-    const a=h.actor;
-    return {x:w*.5-a.x-a.y*sx, y:Math.max(233,height*.55-a.y*.5-36)-a.x*tilt};
+  const sx=-.32,sy=.68,tilt=.216;
+  const chaseHits=new WeakMap();
+  function project(h,w,height,x,y){
+    x-=h.actor.x;
+    y-=h.actor.y;
+    return {x:w*.5+x+y*sx,y:height*.57+y*sy+x*tilt};
+  }
+  function plaque(h,w,height,d){
+    const p=project(h,w,height,d.x,d.y);
+    if(d.dy===-1)p.y-=164;
+    else if(d.dx===-1){p.x-=44;p.y-=119;}
+    else if(d.dx===1)p.x+=69;
+    else p.y+=42;
+    return p;
   }
   function point(h,w,height,x,y){
-    const c=camera(h,w,height);
-    x-=c.x;y-=c.y;
-    const depth=(y-tilt*x)/(sy-tilt*sx);
-    const door=h.doors.find(d=>(d.year||d.link) && Math.abs(x-d.x)<(d.link==='stairs'?142:105) && depth>=-271 && depth<24);
-    return door?{door}:{x:x-sx*depth,y:depth};
+    const hit=chaseHits.get(h)?.find(m=>Math.abs(m.x-x)<m.w&&Math.abs(m.y-y)<m.h);
+    if(hit)return hit.to;
+    const u=x-w*.5,v=y-height*.57;
+    const depth=(v-tilt*u)/(sy-tilt*sx);
+    const floor={x:h.actor.x+u-sx*depth,y:h.actor.y+depth};
+    const threshold=h.pick(floor.x,floor.y);
+    if(threshold)return {...H.inset(threshold),door:threshold};
+    if(!h.walkable(floor.x,floor.y)){
+      for(const door of h.doors){
+        if(!door.year&&!door.link)continue;
+        const sign=plaque(h,w,height,door);
+        if(Math.abs(x-sign.x)<=72&&Math.abs(y-sign.y)<35||
+          door.dy===-1&&Math.abs(x-sign.x)<67&&y>=sign.y&&y<sign.y+166)
+          return {...H.inset(door),door};
+      }
+    }
+    return floor;
   }
 
   const serif='"Hiragino Mincho ProN","Yu Mincho",serif';
@@ -30,7 +50,7 @@
     rect(g,color,x,y,w,h);
   }
   function sign(g,door,marked,near){
-    const x=door.x,y=door.link==='stairs'?-216:-193;
+    const x=0,y=0;
     const brass=g.createLinearGradient(x-64,y-23,x+57,y+17);
     for(const [n,c] of [[0,'#a6814b'],[.31,'#f9da98'],[.55,'#986a36'],[.88,'#e1b670'],[1,'#f5e5bc']])brass.addColorStop(n,c);
     rect(g,'#0604018a',x-62,y-18,127,47);
@@ -91,179 +111,289 @@
     ctx.drawImage(img,-tile.width,-488);
     return tile;
   }
-  function draw(g,w,height,h,p,t,target){
+  function draw(g,w,height,h,p,t,target,chasing=false){
+    chaseHits.delete(h);
     const img=document.getElementById('hallwayArt');
     const stairs=document.getElementById('stairsArt');
-    const c=camera(h,w,height),a=h.actor,near=h.near;
-    const left=Math.floor((-c.x-445)/bay), right=Math.ceil((w-c.x+245)/bay);
-    const min=left*bay,max=(right+1)*bay;
-    rect(g,'#14110e',0,0,w,height);
+    const origin=project(h,w,height,0,0),a=h.actor,near=h.near;
+    rect(g,'#201d1a',0,0,w,height);
     if(!img.naturalWidth)return;
-    const active=h.goal?.action;
-    g.save();
-    g.translate(c.x,c.y);
     if(!floor)floor=floorTile(img);
-    g.save();g.transform(1,tilt,sx,sy,0,0);
-    for(let i=Math.floor(left/2.5);i<=Math.ceil(right/2.5);i++){
-      const x=i*bay*2.5-bay*.5;
-      g.drawImage(floor,x,-1,bay*2.5+1,355);
+    // Carry the lower storeys under the near edge of the cutaway. Draw
+    // these first so the opposite side of an inside turn stays walkable.
+    for(const wall of h.walls){
+      const {dx,dy,width}=wall;
+      if(dx+dy<0)continue;
+      const u=project(h,w,height,wall.x,wall.y);
+      g.save();
+      g.transform(-dy+dx*sx,-dy*tilt+dx*sy,0,1,u.x,u.y);
+      const levels=h.anchor.floor-1;
+      rect(g,'#615e52',-width/2,0,width,levels*198+39);
+      for(let level=0;level<levels;level++){
+        const top=level*198+33;
+        rect(g,'#353b39',-width/2,top,width,121);
+        rect(g,'#635f53',-width/2,top+43,width,4);
+        rect(g,'#807967',-width/2,top+121,width,7);
+        rect(g,'#393831',-width/2,top+129,width,8);
+        for(let x=-width/2;x<=width/2-8;x+=86){
+          const pillar=Math.round((x+width/2)/86)%3===0;
+          rect(g,pillar?'#797363':'#625f54',x,top-3,pillar?17:4,126);
+        }
+      }
+      const shade=g.createLinearGradient(0,0,0,340);
+      shade.addColorStop(0,'#23191333');
+      shade.addColorStop(1,'#131110ee');
+      rect(g,shade,-width/2,0,width,levels*198+39);
+      g.restore();
+    }
+    g.save();
+    g.transform(1,tilt,sx,sy,origin.x,origin.y);
+    for(const slab of h.slabs){
+      const {x,y,w:width,d}=slab;
+      g.save();
+      g.translate(x,y);
+      if(d>width)g.rotate(Math.PI/2);
+      const length=Math.max(width,d),depth=Math.min(width,d),span=depth*2.25;
+      g.beginPath();g.rect(-length/2,-depth/2,length,depth);g.clip();
+      for(let i=-length/2;i<length/2;i+=span)g.drawImage(floor,i,-depth/2,span+1,depth);
+      g.restore();
     }
     for(const door of h.doors){
-      if(door.x<min||door.x>max)continue;
-      if(target===door.label||door===near){
+      g.save();g.translate(door.x,door.y);g.rotate(Math.atan2(door.dx,-door.dy));
+      if(near===door||target===door.label){
         const beam=g.createLinearGradient(0,0,0,135);
         beam.addColorStop(0,door.label===target?'#ff9e22ab':'#fff3b73d');
         beam.addColorStop(1,'#ffbc3400');
-        g.fillStyle=beam;
-        g.beginPath();g.moveTo(door.x-84,0);g.lineTo(door.x+84,0);
-        g.lineTo(door.x+50,135);g.lineTo(door.x-159,135);g.fill();
-        rect(g,sand,door.x-84,0,168,2);
+        rect(g,beam,-68,0,136,135);
       }
+      rect(g,sand,-65,0,130,4);
+      if(door.dx+door.dy>0&&(door.year||door.link)){
+        g.strokeStyle=near===door?'#ffe196':'#cfc2a0';
+        g.lineWidth=4;
+        g.beginPath();g.moveTo(-17,56);g.lineTo(0,38);g.lineTo(17,56);g.stroke();
+      }
+      g.restore();
     }
     if(h.goal){
-      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(h.goal.x,h.goal.y);g.setLineDash([2,10]);
+      const next=h.corner(a,h.goal);
+      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(next.x,next.y);g.setLineDash([2,10]);
       g.strokeStyle='#ffe0adcc';g.lineWidth=2;g.stroke();g.setLineDash([]);
-      ellipse(g,sand,h.goal.x,h.goal.y,5,5);
+      ellipse(g,sand,next.x,next.y,5,5);
     }
     g.restore();
-    g.save();g.transform(1,tilt,0,1,0,0);
-    for(let i=left;i<=right;i++){
-      const x=i*bay;
-      const door=h.doors[i];
-      if(!door){
-        g.drawImage(img,990,0,209,485,x-bay*.5,-256,bay+1,256);
-        rect(g,'#1917139c',x-bay*.5,-256,bay+1,256);
-        continue;
-      }
-      if(door.link==='stairs'&&stairs.naturalWidth){
-        g.drawImage(stairs,x-bay*.5,-256,bay+1,256);
-        sign(g,door,false,near===door);
-        continue;
-      }
-      // Reuse the textured wall, preserving unique bulletin panels between bays.
-      g.drawImage(img,514,0,570,485,x-bay*.5,-256,bay+1,256);
-      if(i%3===0)g.drawImage(img,395,0,236,485,x+101,-256,136,256);
-      if(i%3===1)g.drawImage(img,967,0,230,485,x+98,-256,137,256);
-      const opened=active===door?clamp(1-Math.hypot(a.x-x,a.y)/125,0,1):
-        near===door?clamp((72-a.y)/92,0,.68):0;
-      if(opened>0&&(door.year||door.link)){
-        const gap=79*opened;
-        rect(g,'#20150c',x-84,-166,170,166);
-        const light=g.createLinearGradient(x,-161,x,-1);
-        light.addColorStop(0,'#ffe2ab');light.addColorStop(.39,'#fff0c3');
-        light.addColorStop(.72,'#d79551');light.addColorStop(1,'#6d3e20');
-        rect(g,light,x-80,-161,160,159);
-        rect(g,'#6a3c2077',x-5,-160,8,109);
-        rect(g,'#5c381844',x-80,-90,160,6);
-        rect(g,'#42291799',x-80,-56,160,6);
-        for(const s of [-1,1]){
-          const dx=x+(s<0?-84:0)+s*gap;
-          g.drawImage(img,s<0?653:800,167,146,315,dx,-166,85,165);
+
+    // A low sill on the near side keeps the walker visible in both arms
+    // of a U. On the far side show the painted doors and transom windows.
+    for(const wall of h.walls){
+      const {dx,dy,width}=wall;
+      const u=project(h,w,height,wall.x,wall.y);
+      const rear=dx+dy<0;
+      g.save();
+      g.transform(-dy+dx*sx,-dy*tilt+dx*sy,0,1,u.x,u.y);
+      if(rear){
+        g.beginPath();g.rect(-width/2,-218,width,219);g.clip();
+        for(let i=-width/2;i<width/2;i+=258){
+          g.drawImage(img,360,0,274,485,i,-210,259,210);
+          if(wall.court)g.drawImage(img,668,185,116,138,i+22,-186,214,106);
+          metal(g,i,-210,5,210);
+        }
+        for(const door of wall.doors){
+          const x=(door.y-wall.y)*dx-(door.x-wall.x)*dy;
+          if(door.link==='stairs'&&stairs.naturalWidth)g.drawImage(stairs,x-103,-214,206,214);
+          else{
+            g.drawImage(img,630,0,348,485,x-74,-210,148,210);
+            if(near===door&&Math.hypot(a.x-door.x,a.y-door.y)<85){
+              const open=1-Math.hypot(a.x-door.x,a.y-door.y)/85;
+              rect(g,'#ffdda6',x-48*open,-146,96*open,146);
+            }
+          }
+        }
+        rect(g,'#211e1a',-width/2,-218,width,9);
+        rect(g,'#a09b85',-width/2,-212,width,2);
+      }else{
+        rect(g,'#464337',-width/2,-22,width,23);
+        rect(g,'#8f8a76',-width/2,-22,width,3);
+        for(let j=-width/2;j<width/2;j+=89)metal(g,j,-24,6,23);
+        for(const door of wall.doors){
+          const x=(door.y-wall.y)*dx-(door.x-wall.x)*dy;
+          rect(g,'#2f302b',x-65,-24,130,25);
+          rect(g,sand,x-65,-24,130,4);
+          for(const side of [-1,1])metal(g,x+side*65-4,-34,8,34);
         }
       }
-      sign(g,door,target===door.label,near===door);
-      if(H.senior(door,p.year)){
-        // Tapping a distant door can take the pupil straight over its threshold.
-        rect(g,'#ecb46d',x-66,-163,132,26);
-        rect(g,'#701f15',x-64,-161,128,22);
-        g.fillStyle='#ffeac1';g.font='bold 14px sans-serif';
-        g.fillText(door.tag==='高入生'?'高入生と対決':'上級生と対決',x,-150);
-      }else if(door.tag && door.tag!=='普通教室'){
-        rect(g,'#23221be6',x-41,-162,82,22);
-        g.fillStyle='#efdda5';g.font='bold 13px sans-serif';g.fillText(door.tag,x,-151);
-      }
+      g.restore();
     }
-    // A narrow metal strip on the concrete lintel catches the daylight.
-    rect(g,'#101316',min-200,-272,max-min+200,17);
-    rect(g,'#707672',min-200,-259,max-min+200,3);
-    const shade=g.createLinearGradient(0,-258,0,-55);
-    shade.addColorStop(0,'#0a0908ac');shade.addColorStop(1,'#1c0b0300');
-    rect(g,shade,min-200,-258,max-min+200,207);
-    g.restore();
 
-    const cast=[];
-    for(let i=0;i<h.doors.length;i++){
-      const x=bay*i+(i%2===0?134:-37)+Math.cos(t*.6+i*2.5)*57;
-      const y=65+(i*91)%160;
-      if(x<min||x>max||Math.hypot(a.x-x,a.y-y)<71)continue;
-      cast.push({x,y,variant:i+1,phase:t*3.6+i,dir:Math.sin(t*.6+i*2.5)<0?-.24:2.92,moving:true});
-    }
-    cast.push(a);
+    const cast=h.pupils(t,chasing).filter(u=>Math.hypot(u.x-a.x,u.y-a.y)>=(chasing?165:45));
+    if(!chasing)cast.push(a);
     const z=u=>u.y*sy+u.x*tilt;
     for(const u of cast.sort((a,b)=>z(a)-z(b))){
-      const door=h.doors[Math.round(u.x/bay)];
-      const year=door?.year||h.anchor.year||1+(u.variant||0)%6;
-      figure(g,p,t,{...u,year,x:u.x+u.y*sx,y:z(u)},u===a,u===a?122:119+u.variant%6,door?.tag==='選抜クラス');
+      const pos=project(h,w,height,u.x,u.y);
+      if(pos.x< -80||pos.y< -20||pos.x>w+80||pos.y>height+150)continue;
+      figure(g,p,t,{...u,...pos},u===a,u===a?122:119+u.variant%6,u.honors);
     }
-    // Foreground classroom windows are a separate plane, in front of the cast.
-    g.save();g.transform(1,tilt,0,1,sx*307,sy*307);
-    rect(g,'#191d20',min,0,max-min,380);
-    for(let i=left*2;i<=right*2;i++)g.drawImage(img,i%2?668:818,185,117,136,i*bay*.5-7,0,bay*.5+1,108);
-    const glass=g.createLinearGradient(0,0,0,108);
-    glass.addColorStop(0,'#19252d9e');glass.addColorStop(1,'#0d171ce8');
-    rect(g,glass,min,0,max-min,109);
-    rect(g,'#212528',min,-9,max-min,11);
-    rect(g,'#838a84',min,-8,max-min,2);
-    rect(g,'#d7c8aa4a',min,-4,max-min,1);
-    for(let i=left*2;i<=right*2;i++)metal(g,i*bay*.5-12,3,10,101);
-    g.restore();g.restore();
-
+    for(const door of h.doors){
+      if(chasing&&door.link!=='stairs')continue;
+      const pos=plaque(h,w,height,door);
+      if(pos.x< -85||pos.x>w+85||pos.y< -55||pos.y>height+35)continue;
+      g.save();
+      g.translate(pos.x,pos.y);
+      sign(g,door,target===door.label,near===door);
+      const danger=H.senior(door,p.year);
+      if(danger||door.tag&&door.tag!=='普通教室'){
+        rect(g,danger?'#701f15':'#23221be6',-59,24,118,23);
+        g.fillStyle=danger?'#ffeac1':'#efdda5';
+        g.font='bold 14px sans-serif';
+        g.fillText(danger?(door.tag==='高入生'?'高入生と対決':'上級生と対決'):door.tag,0,36);
+      }
+      g.restore();
+    }
     const vignette=g.createRadialGradient(w*.5,height*.52,Math.min(w,height)*.17,w*.5,height*.51,Math.hypot(w,height)*.56);
     vignette.addColorStop(0,'#130b0400');vignette.addColorStop(.66,'#0b0c111a');vignette.addColorStop(1,'#070708bc');
     rect(g,vignette,0,0,w,height);dust(g,w,height,t);
   }
-  function desk(g,u){
-    const seats=document.getElementById('desksArt');
-    const cell=seats.naturalWidth/4;
-    if(!cell)return;
-    const x=u.x,y=u.y-78,col=u.tile%4,cx=[126,124,120,118][col];
-    const unit=cell/240;
-    ellipse(g,'#120f0c66',x+6,u.y-6,56,11,.16);
-    ellipse(g,'#211a1586',x,u.y-4,38,7);
-    // Extend the varnished top and space the two steel legs apart using the
-    // empty desk cell. Readers, books and bags retain their natural shapes.
-    g.drawImage(seats,3*cell,0,cell,112*unit,x-90,y,184,39.2);
-    for(const side of [-1,1]){
-      g.drawImage(seats,3*cell+(112+side*60)*unit,109*unit,15*unit,106*unit,
-        x-5+side*48,y+38,9,37);
+
+  // The fallback camera turns with the corridor. Project the existing fight
+  // frame, including its warning shapes and touch targets, onto that floor.
+  function chase(g,w,height,h,p,t,encounter,fight){
+    draw(g,w,height,h,p,t,null,true);
+    const to=encounter.toHall,screen=a=>project(h,w,height,a.x,a.y);
+    const marks=[];
+    chaseHits.set(h,marks);
+    function at(a,z=0){
+      const q=screen(to(a));
+      q.y-=z*H.scale;
+      return q;
     }
-    const left=col*cell;
-    if(u.tile>=4){
-      g.save();g.beginPath();
-      g.rect(x-19,y,38,24);
-      g.rect(x-28,y+23,56,23);
-      g.rect(x-20,y+45,40,40);
-      g.clip();
-      g.drawImage(seats,left,cell,cell,cell,x-cx*.35,y,84,84);
+    const visible=({x,y},r=0)=>x>=-r&&y>=-r&&x<=w+r&&y<=height+r;
+    const hit=(q,width,depth,a)=>marks.unshift({...q,w:width/2,h:depth/2,to:to(a)});
+    function ring(q,color,r){
+      g.beginPath();g.ellipse(q.x,q.y,r*H.scale,r*H.scale*.45,0,0,Math.PI*2);
+      g.strokeStyle='#271916';g.lineWidth=5;g.stroke();
+      g.strokeStyle=color;g.lineWidth=2;g.stroke();
+    }
+    function person(key,pos,look,dir){
+      const q=screen(pos),x=Math.cos(dir),y=Math.sin(dir);
+      if(!visible(q,160))return;
+      ellipse(g,'#110e0eb3',q.x,q.y+2,25,8);
+      if(key==='hero')ring(q,sand,.38);
+      JohokuPeople.draw(g,q.x,q.y,{...look,height:122,dir:Math.atan2(x*tilt+y*sy,x+y*sx)});
+    }
+    function pointer(q,color,target){
+      const x=w*.5,y=height*.57,u=q.x-x,v=q.y-y;
+      const k=Math.min((x-45)/Math.abs(u),height*.275/Math.abs(v));
+      const tip={x:x+u*k,y:y+v*k};
+      g.save();g.translate(tip.x,tip.y);g.rotate(Math.atan2(v,u));
+      g.beginPath();g.moveTo(12,0);g.lineTo(-9,-8);g.lineTo(-9,8);g.closePath();
+      g.fillStyle=color;g.fill();g.restore();
+      hit(tip,44,44,target);
+    }
+    const frame=fight.frame;
+    frame.people=frame.people.filter(({actor})=>encounter.inHall(actor))
+      .sort((a,b)=>at(a.actor).y-at(b.actor).y);
+    JohokuCombat3D.draw({g,w,h:height,area:{to},scale:H.scale,project:at,
+      person,visible,pointer,ring,hit},{p,encounter,fight:{frame,player:fight.player}});
+  }
+  // Only the book and desk top turn in the plane. Legs, readers and chair
+  // backs rise vertically from their own footprints in the side view.
+  const seats=[];
+  function sideDesk(tile,art,bags){
+    const cell=document.createElement('canvas');
+    cell.width=300;cell.height=244;
+    const g=cell.getContext('2d'),reader=tile>=4;
+    g.setTransform(2,0,0,2,146,168);
+    g.lineCap='round';g.lineJoin='round';
+    function stroke(color,width,x,y,...points){
+      g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(x,y);
+      for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+      g.stroke();
+    }
+    const shadow=g.createLinearGradient(0,-16,0,36);
+    shadow.addColorStop(0,'#25150e96');shadow.addColorStop(1,'#29180d08');
+    rect(g,shadow,-49,-19,49,56);
+    ellipse(g,'#28170f57',8,10,30,13);
+    for(const y of [-15,15]){
+      metal(g,5,y-23,3,24);metal(g,25,y-43,3.3,44);
+      stroke('#322e28',3,4,y,29,y);
+      stroke('#bbb4a4',1,5,y-1,27,y-1);
+    }
+    rect(g,'#4a2918',-.5,-40,29,35);
+    rect(g,'#a06532',0,-40,27,32);
+    const scale=art.naturalWidth/960;
+    if(scale){
+      g.save();g.translate(13,-24);g.rotate(-Math.PI/2);
+      g.drawImage(art,810*scale,122*scale,76*scale,52*scale,-17,-14,34,28);
       g.restore();
-    }else{
-      const half=[56,33,45,0][col];
-      if(half){
-        const top=[36,44,28][col],h=[58,37,73][col];
-        g.drawImage(seats,left+(cx-half)*unit,top*unit,half*2*unit,h*unit,
-          x-half*.35,y+top*.35,half*.7,h*.35);
-      }
-      g.drawImage(seats,left+(cx-55)*unit,112*unit,110*unit,128*unit,x-22,y+39,44,45);
-      if(col===2)g.drawImage(seats,left+180*unit,108*unit,42*unit,84*unit,x+47,y+38,16,29);
     }
+    if(reader){
+      for(const y of [-6,7]){
+        stroke('#15191d',10,13,y-24,-8,y-24,-11,y-5);
+        stroke('#30323b',2.2,13,y-27,-9,y-27,-12,y-7);
+        ellipse(g,'#171619',-15,y-2,9,3.6);
+      }
+      g.save();
+      g.beginPath();g.rect(-18,-84,48,66);g.clip();
+      g.translate(14,15);g.rotate(-.15);
+      JohokuPeople.draw(g,0,0,{kind:'student',height:88,variant:tile-4,dir:Math.PI,hasBag:false});
+      g.restore();
+    }
+    // Curved, varnished chair back on the right.
+    stroke('#372319',8,26,-59,28,-38,26,-27);
+    stroke('#a5622f',5,25,-60,27,-38,25,-28);
+    stroke('#efb874',1.4,23,-60,25,-38,23,-28);
+    for(const z of [-55,-31])ellipse(g,'#543b28',26,z,1,1.35);
+    for(const y of [-23,23]){
+      metal(g,-30,y-32,5,32);
+      stroke('#29201c',4,-48,y,-8,y);
+      stroke('#b4ab99',1.6,-46,y-1,-10,y-1);
+    }
+    rect(g,'#4a4238',-46,-23,40,19);
+    rect(g,'#807568',-45,-18,38,12);
+    rect(g,'#382013',-52,-61,50,55);
+    rect(g,'#9d6335',-52,-12,50,4);
+    g.save();g.translate(-27,-37);g.rotate(-Math.PI/2);
+    rect(g,'#b4763b',-25,-24,50,48);
+    if(scale){
+      const col=reader?0:tile;
+      g.drawImage(art,(240*col+48)*scale,17*scale,155*scale,89*scale,-26,-25,52,50);
+    }
+    g.restore();
+    if(reader){
+      stroke('#101317',8,9,-45,5,-25,-17,-31);
+      stroke('#343740',2.4,7,-44,3,-26,-15,-32);
+      ellipse(g,'#d59665',-20,-32,4,3);
+      stroke('#5e4027',1.2,-22,-29,-17,-41);
+    }else if(tile===2&&bags.naturalHeight){
+      const h=bags.naturalHeight;
+      g.drawImage(bags,0,0,h,h,-47,-19,32,38);
+    }
+    return cell;
+  }
+  function desk(g,u){
+    let cell=seats[u.tile];
+    if(!cell){
+      const art=document.getElementById('desksArt'),bags=document.getElementById('bagsArt');
+      cell=sideDesk(u.tile,art,bags);
+      if(art.naturalWidth&&bags.naturalWidth)seats[u.tile]=cell;
+    }
+    g.drawImage(cell,u.x-73,u.y-84,150,122);
   }
   function study(g,inside,p,time){
     const room=H.room(inside.label);
-    JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,armed:inside.armed});
+    JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,armed:inside.armed,seating:!!inside.seating});
     if(!room){
       if(inside.floor==='infirmary')JohokuPeople.draw(g,540,305,{kind:'passer',height:101,dir:2.57,variant:2,t:time,hasBag:false});
       figure(g,p,time,inside.actor,true,89,false);
       return;
     }
     const a=inside.actor;
-    const idle={x:336,y:193,variant:3,dir:2.6,phase:0,moving:false};
-    const other={x:287,y:210,variant:1,dir:-.55,phase:0,moving:false};
+    const idle={x:493,y:183,variant:3,dir:.86,phase:0,moving:false};
+    const other={x:531,y:222,variant:1,dir:-2.3,phase:0,moving:false};
     const people=[idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48);
     for(const u of people)u.year=room.year;
-    for(const u of [...people,a,...inside.desks].sort((a,b)=>a.y-b.y)){
-      if(u.tile===undefined){
-        figure(g,p,time,u,u===a,u===a?89:86+u.variant%6,room.tag==='選抜クラス');
-      }else desk(g,u);
+    for(const u of inside.desks)desk(g,u);
+    for(const u of [...people,a].sort((a,b)=>a.y-b.y)){
+      figure(g,p,time,u,u===a,u===a?89:86+u.variant%6,room.tag==='選抜クラス');
     }
     dust(g,960,600,time);
   }
@@ -313,5 +443,5 @@
     rect(g,shade,0,0,w,h);
     dust(g,w,h,time);
   }
-  globalThis.JohokuHallArt={point,draw,study,desk,stairs,stairPose};
+  globalThis.JohokuHallArt={project,point,draw,chase,study,desk,stairs,stairPose};
 })();

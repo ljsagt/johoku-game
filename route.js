@@ -77,14 +77,35 @@
     if(m<length-40) return '東新町の住宅街';
     return '城北学園 正門';
   }
+  // Preserve the surveyed centre line, but turn shoulders gradually. A hard
+  // 90-degree change in a segment normal used to move a walker 5.7 m at once.
+  // Eight metres on each side still separates the two turns by the school.
+  function heading(m) {
+    const a=at(m-8),b=at(m+8),x=b.x-a.x,y=b.y-a.y,len=Math.hypot(x,y);
+    return {x:x/len,y:y/len};
+  }
   function position(p) {
-    const a=at(p.m);
-    return {x:a.x-p.side*a.dy,y:a.y+p.side*a.dx};
+    const a=at(p.m),t=heading(a.m);
+    return {x:a.x-p.side*t.y,y:a.y+p.side*t.x};
   }
   function goal(x,y) {
     const a=near(x,y);
-    const side=(y-a.y)*a.dx-(x-a.x)*a.dy;
-    return {m:a.m,side:Math.max(-4,Math.min(4,side))};
+    let m=a.m,point=a,t=heading(m);
+    // On a bend the closest centre-line point is not necessarily the foot of
+    // the smoothed normal. Invert the same layout for taps and knockback.
+    const along=()=>t.x*(x-point.x)+t.y*(y-point.y);
+    if(a.offset<4.001&&Math.abs(along())>1e-8){
+      let lo=Math.max(0,m-8),hi=Math.min(length,m+8);
+      for(let i=0;i<32;i++){
+        m=(lo+hi)*.5;point=at(m);t=heading(m);
+        const d=along();
+        if(Math.abs(d)<1e-9)break;
+        if(d>0)lo=m;
+        else hi=m;
+      }
+    }
+    const side=(y-point.y)*t.x-(x-point.x)*t.y;
+    return {m,side:Math.max(-4,Math.min(4,side))};
   }
   function walk(p,input,dist) {
     if(input.goal) {

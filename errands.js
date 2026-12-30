@@ -10,20 +10,23 @@
     switch(year){
       case 1:{
         const other=['小川','田中','鈴木','佐藤'].filter(n=>n!==name);
-        return [item('form',802,400,name),item('form',485,206,other[0]),
-          item('form',480,407,name),item('form',685,516,other[1]),
-          item('form',158,225,name),item('form',158,440,other[2])];
+        return [item('form',870,353,name),item('form',511,206,other[0]),
+          item('form',511,425,name),item('form',685,471,other[1]),
+          item('form',130,235,name),item('form',130,383,other[2])];
       }
       case 2:return [item('tape',171,415,'録音Ａ'),item('tape',423,224,'録音Ｂ'),
         item('tape',763,312,'録音Ｃ'),item('chair',580,478,'委員長')];
-      case 3:return [item('letter',158,356,'星印'),item('letter',802,429,'三角'),
-        item('letter',477,210,'二重丸'),item('letter',480,423,'二本線')];
+      case 3:return [item('letter',130,353,'星印'),item('letter',870,353,'三角'),
+        item('letter',511,235,'二重丸'),item('letter',511,471,'二本線')];
       // The roof of the senior wing overlaps the lower right of the pitch.
       case 4:return [item('gate',146,326,'１番改札'),item('gate',531,410,'２番改札'),
         item('gate',822,223,'３番改札')];
-      case 5:return [item('ward',480,209,'糖')];
-      case 6:return [item('seat',318,293,'17番'),item('seat',642,456,'６番'),
-        item('seat',642,293,'48番'),item('seat',318,456,'49番')];
+      case 5:{
+        const {x,y}=JohokuHall.seating.board;
+        return [item('ward',x,y,'糖')];
+      }
+      case 6:return [item('seat',246,235,'17番'),item('seat',776,471,'６番'),
+        item('seat',776,235,'48番'),item('seat',246,471,'49番')];
     }
   }
 
@@ -122,13 +125,13 @@
     const pulse=Math.sin(5*time+x),color=lit?mint:gold;
     g.save();g.translate(x,y);
     if(kind==='seat'){
-      const side=x<480?-1:1;
+      const deskY=(y<353?-50:50)-24;
       if(lit){
-        glow(g,side*69,-28,81,'#fff87bc9');
+        glow(g,-27,deskY,81,'#fff87bc9');
         glow(g,0,-6,60,'#81ffbbbf');
       }
-      line(g,'#301d16a0',5,0,0,side*42,-17);
-      line(g,color,2,0,0,side*42,-17);
+      line(g,'#301d16a0',5,0,0,-27,deskY);
+      line(g,color,2,0,0,-27,deskY);
     }
     oval(g,'#180e0b6b',0,3,32,12);
     oval(g,lit?'#bffec9af':'#fdcc6823',0,0,34+pulse*2,14);
@@ -277,10 +280,10 @@
     let pens=[],launch=null,cast=null;
     function wave(delay){
       launch=time+delay;
-      const starts=[[-368,0],[373,0],[0,306]];
+      const starts=[[78,-177],[373,0],[78,168]];
       pens=[[0,1],[1,2],[0,2,1]][count].map(i=>{
         const [dx,dy]=starts[i];
-        return {dx,dy,x:480+dx,y:209+dy};
+        return {dx,dy,x:pieces[0].x+dx,y:pieces[0].y+dy};
       });
     }
     function defend(){
@@ -296,7 +299,7 @@
         return;
       }
       for(const p of pens){
-        p.x=480+p.dx*left;p.y=209+p.dy*left;
+        p.x=pieces[0].x+p.dx*left;p.y=pieces[0].y+p.dy*left;
       }
     }
     const ready=()=>!cast||time-cast.born>=.86;
@@ -318,7 +321,7 @@
 
     // The MiniDisc marks the centre of the four desk edges. Play only the
     // outstanding notes on a retry, once per beat, independent of draw rate.
-    const md=item('md',480,372,'ＭＤ再生');
+    const md=item('md',511,353,'ＭＤ再生');
     let playing=false,started=false,beat=0,nextBeat=0;
     function replay(){
       playing=started=true;
@@ -438,6 +441,10 @@
       get done(){return complete();},
       get objective(){return objective();},
       get hint(){return hint();},
+      get frame(){
+        return {runners:year===4?runners():[],pens,cast,range,time,
+          ring:year===5&&launch!==null,ready:ready()};
+      },
       get targets(){
         return available().map(t=>({...t,active:accepts(t),lit:playing&&pieces[beat]===t}));
       }

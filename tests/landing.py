@@ -1,5 +1,6 @@
 """Guide and manual travel both cross the outdoor landing. Opening a map must not move the pupil."""
 from pathlib import Path
+from projection import observe
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -11,6 +12,7 @@ with sync_playwright() as pw:
         errors=[]
         p.on('pageerror',lambda e: errors.append(str(e)))
         p.set_default_timeout(9000)
+        observe(p)
         p.goto(url)
         def choose(name):
             btn=p.get_by_role('button',name=name,exact=True)
@@ -44,17 +46,20 @@ with sync_playwright() as pw:
         # Follow a cross-wing destination, and record the actual path, not just the label.
         p.evaluate("""()=>{
             window.crossed=[];
-            const paint=JohokuWalkArt.draw;
-            JohokuWalkArt.draw=(g,w,h,t,...rest)=>{
-              crossed.push([t.actor.x,t.actor.y]);
-              return paint(g,w,h,t,...rest);
+            const record=()=>{
+              const s=frame3D.state;
+              if(s?.view==='walk')crossed.push([s.trip.actor.x,s.trip.actor.y]);
+              requestAnimationFrame(record);
             };
+            record();
         }""")
         p.keyboard.press("k")
-        p.locator('#game[data-view=library]').wait_for(timeout=25000)
+        p.locator('#game[data-view=study] #location').filter(has_text='図書館').wait_for(timeout=35000)
+        assert p.evaluate("frame3D.state.inside.service==='library'")
         x=p.evaluate('crossed.map(a=>a[0])')
         assert len(x)>5 and x[0]>282 and min(x)<250 and any(261<u<271 for u in x),x
         choose('廊下へ')
+        p.locator('#game[data-view=corridor]').wait_for()
         assert '共通棟　2階' in p.locator('#chapter').inner_text()
         assert not errors,errors
         b.close()

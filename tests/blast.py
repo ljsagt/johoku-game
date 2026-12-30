@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
+from projection import observe
 
 game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
 with sync_playwright() as pw:
@@ -13,6 +14,7 @@ with sync_playwright() as pw:
         errors, outbound = [], []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda req: outbound.append(req.url) if req.url.startswith("http") else None)
+        observe(page)
         page.goto(game)
         dialog = page.locator("dialog[open]")
         field = page.locator("#field")
@@ -68,8 +70,10 @@ with sync_playwright() as pw:
         tap("続きから")
         tap("高2C組に入る")
         page.locator("#game[data-view=study][data-errand]").wait_for()
-        box = field.bounding_box()
-        page.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] * 209 / 600)
+        page.wait_for_function("()=>frame3D.state?.errand?.targets.some(t=>t.label==='糖'&&t.active)")
+        # The spell starts at the blackboard on the left, even while the
+        # camera is still turning from the hallway towards the desks.
+        page.touchscreen.tap(*page.evaluate("frame3D.screen(JohokuHall.seating.board)"))
         ready = page.locator("#hint").filter(has_text="今だ")
         for wave in range(1, 4):
             current = page.locator("#location").filter(has_text=f"第{wave}波")

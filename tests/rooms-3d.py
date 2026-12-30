@@ -1,0 +1,106 @@
+"""Check the same desks from the hall and from inside, then walk the last school assignment."""
+from pathlib import Path
+import sys
+from playwright.sync_api import sync_playwright
+from projection import observe
+
+game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
+with sync_playwright() as pw:
+    for engine in sys.argv[1:] or ["webkit"]:
+        browser = pw.chromium.launch(channel="chrome") if engine=="chrome" else getattr(pw,engine).launch()
+        page = browser.new_page(viewport={"width":1280,"height":800},has_touch=True,locale="ja-JP")
+        page.set_default_timeout(12000)
+        errors=[]
+        page.on("pageerror",lambda error: errors.append(str(error)))
+        observe(page)
+        page.goto(game)
+
+        def stand_at(label,stage=0,year=6):
+            page.evaluate("""([label,stage,year])=>{
+              const H=JohokuHall,service=Object.values(H.services).find(s=>s.label===label);
+              let hall={label};
+              if(service){
+                hall.label=H.floor(service.wing,service.floor).label;
+                const door=H.create(hall.label).doors.find(d=>d.label===label);
+                Object.assign(hall,H.inset(door,103));
+              }
+              const p=Object.assign(JohokuSchool.fresh(),{name:'佐藤',year,stage,
+                place:'corridor',hall,tidy:true,phone:'hidden'});
+              localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+            }""",[label,stage,year])
+            page.reload()
+            page.locator('#start').tap()
+            page.locator('#game[data-view=corridor][data-graphics="3d"]').wait_for()
+            page.wait_for_function("label=>frame3D.state?.hall?.near?.label===label",arg=label)
+            return page.evaluate("frame3D.people.filter(a=>a.pose==='sit').map(a=>[a.x,a.y,a.dir])")
+
+        for label in ["中1C組","中2E組","高2C組","高1D組"]:
+            before=stand_at(label)
+            assert len(before)==4,(label,before)
+            page.keyboard.press("e")
+            page.locator('#game[data-view=study]').wait_for()
+            page.wait_for_function("""()=>{
+              const {scene,state,people}=frame3D;
+              if(!state.inside)return false;
+              return people.filter(a=>a.pose==='sit').every(a=>Math.cos(a.dir+scene.turn)<-.9999);
+            }""")
+            after=page.evaluate("frame3D.people.filter(a=>a.pose==='sit').map(a=>[a.x,a.y,a.dir])")
+            assert after==before,(label,before,after)
+            assert page.evaluate("""() => {
+              const p=frame3D.screen({x:88,y:353}),q=frame3D.screen({x:776,y:353});
+              return p[0]<q[0] && frame3D.state.inside.desks.length===16;
+            }"""),label
+            page.keyboard.press("q")
+            page.locator('#game[data-view=corridor]').wait_for()
+
+        # The two pool labels differ. Both must step through the real hall
+        # door, and the nurse must retain her own E action at that doorway.
+        for label,year in [("保健室",6),("温水プール",6),("温水プール",2)]:
+            stand_at(label,year=year)
+            page.keyboard.press("e")
+            page.locator('#game[data-view=study]').wait_for()
+            distance=page.evaluate("""()=>{
+              const s=frame3D.state,q=JohokuScene3D.space(s).base;
+              const d=JohokuLocations3D.hall(s.hall.near);
+              return Math.hypot(q.x-d.x,q.y-d.y);
+            }""")
+            assert 0.4<distance<1.2,(label,year,distance)
+            if year==2:
+                page.locator('#game[data-combat]').wait_for()
+                continue
+            if label=="保健室":
+                page.get_by_role("button",name="養護の先生に相談",exact=True).wait_for()
+                page.keyboard.down("ArrowUp")
+                try:
+                    page.locator('#game[data-view=corridor]').wait_for()
+                finally:
+                    page.keyboard.up("ArrowUp")
+            else:
+                page.wait_for_timeout(500)
+                page.touchscreen.tap(*page.evaluate("frame3D.screen({x:802,y:148},1.75)"))
+                page.locator('#game[data-view=corridor]').wait_for()
+            page.wait_for_function("name=>frame3D.state.hall.near?.label===name",arg=label)
+
+        for width,height in [(1280,800),(390,844)]:
+            page.set_viewport_size({"width":width,"height":height})
+            # The portrait hall camera culls the students furthest inside.
+            stand_at("高3I組",2)
+            page.keyboard.press("e")
+            page.locator("#game[data-view=study][data-errand]").wait_for()
+            page.get_by_role("button",name="全景",exact=True).tap()
+            page.wait_for_function("frame3D.state.fullScene")
+            assert page.evaluate("frame3D.people.filter(a=>a.pose==='sit').length")==10
+            for name in ["ＭＤ再生","17番","６番","48番","49番"]:
+                page.wait_for_function("label=>frame3D.state.errand?.targets.some(t=>t.label===label&&t.active)",arg=name)
+                x,y,hit=page.evaluate("""() => {
+                  const t=frame3D.state.errand.targets.find(t=>t.active);
+                  const [x,y]=frame3D.screen(t);
+                  return [x,y,document.elementFromPoint(x,y)?.id];
+                }""")
+                assert hit=="field",(name,width,x,y,hit)
+                page.touchscreen.tap(x,y)
+            page.locator("#game:not([data-errand])").wait_for()
+            assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage===3")
+            assert not errors,errors
+        print("PASS",engine,"four physical approaches, left-facing seats, pool, nurse, MiniDisc replay and four desk targets",flush=True)
+        browser.close()

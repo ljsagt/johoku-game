@@ -159,3 +159,76 @@ test('the two second-floor entrances face each other across the landing, with ro
     assert.equal(through,'field');
   }
 });
+
+test('the physical school entrance, planters, signs and furniture keep clear paths to their named destinations',()=>{
+  const fixed=[
+    [322.4,539,'gate post'],[320,505,'tree'],[275,424,'bench'],
+    [277.14,413,'clock post'],[289,393,'high school board'],[326,450,'hall sign'],
+    [291,528.65,'visitor reception'],[296.4,395.55,'hedge'],[60+2.84/.29,206.66,'canopy column'],
+    [248.17,242.58,'landing support'],[118,145,'tennis net'],[330,540,'boundary']
+  ];
+  for(const [x,y,name] of fixed)assert.ok(!walkable(x,y),name);
+  for(const [x,y] of [[294.7,539],[313.3,539],[304,522],[281,413],[330,452],[266,242],[118,131]]){
+    assert.ok(walkable(x,y),'leave room to approach '+[x,y]);
+  }
+  const trip=create();
+  assert.equal(trip.pick(277.14,413).id,'clock');
+  assert.equal(trip.pick(289,393).id,'senior');
+  assert.equal(trip.pick(326,450).id,'hall');
+  const p=trip.pick(320,505);
+  assert.ok(!p.id&&walkable(p.x,p.y)&&Math.hypot(p.x-320,p.y-505)<6,'go to the shade, not through the trunk');
+  assert.ok(trip.go(p));
+});
+
+test('the white and charred cars share a rotated body, leaving the empty parking corners walkable',()=>{
+  for(const charred of [false,true]){
+    const trip=create(null,charred);
+    for(const [x,y] of [[284,513.5],[278,510],[290,517]]){
+      assert.equal(walkable(x,y),false,'body '+[x,y]);
+      assert.equal(trip.pick(x,y).id,'car');
+    }
+    for(const [x,y] of [[274,521],[294,506],[299,509]])assert.equal(walkable(x,y),true,'free pavement '+[x,y]);
+    assert.ok(trip.go(trip.pick(284,513.5)));
+  }
+});
+
+test('running cannot skip a narrow post, and planning takes a tangent around the same obstacle',()=>{
+  const trip=create({x:275,y:413});
+  trip.step(.05,{x:1,y:0,run:true});
+  assert.ok(trip.actor.x<277,'a long step cannot cross the clock');
+  assert.ok(trip.go({x:285,y:413}));
+  assert.ok(trip.path.length>1);
+  for(let i=0;i<25&&trip.goal;i++){
+    trip.step(.05,{x:0,y:0,run:true});
+    assert.ok(walkable(trip.actor.x,trip.actor.y));
+  }
+  assert.equal(trip.actor.x,285);
+});
+
+test('old saves newly covered by a fixture resume beside it, with the camera and field state preserved',()=>{
+  for(const [x,y] of [[320,505],[275,424],[289,393],[277.14,413],[330,542]]){
+    const trip=create({x,y,disengaged:true});
+    const d=Math.hypot(trip.actor.x-x,trip.actor.y-y);
+    assert.ok(d>0&&d*JohokuWalk.unit<4&&walkable(trip.actor.x,trip.actor.y),'restore within four metres '+[x,y]);
+    assert.equal(trip.goal,null);
+    assert.equal(trip.disengaged,true);
+    assert.ok(trip.go(spots.find(s=>s.id==='junior')));
+  }
+  assert.equal(create({x:50,y:300}).near.id,'gate','a genuine out-of-bounds save still resets');
+});
+
+test('walking right into the auditorium enters the hall, but walking past it or into a side wall does not',()=>{
+  const door=spots.find(s=>s.id==='hall');
+  for(const direction of [{x:1,y:0},{x:.952,y:-.305}]){
+    const trip=create(door);
+    let reached;
+    for(let i=0;i<15&&!reached;i++)reached=trip.step(1/60,direction);
+    assert.equal(reached,'hall');
+    assert.equal(trip.near.id,'hall');
+  }
+  const pass=create(door),side=create({x:door.x,y:door.y+19});
+  for(let i=0;i<15;i++){
+    assert.equal(pass.step(.02,{x:0,y:1}),undefined);
+    assert.equal(side.step(.02,{x:1,y:0}),undefined);
+  }
+});

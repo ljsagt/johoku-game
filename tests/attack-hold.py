@@ -1,5 +1,6 @@
 """A shot should appear on the counter in the same frame, even during a hold."""
 from pathlib import Path
+from projection import observe
 from playwright.sync_api import sync_playwright
 
 game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
@@ -9,6 +10,7 @@ with sync_playwright() as playwright:
     page.set_default_timeout(12500)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    observe(page)
     page.goto(game)
     page.evaluate("""() => {
         const pupil = JohokuSchool.fresh();
@@ -29,13 +31,13 @@ with sync_playwright() as playwright:
                     document.querySelector('#field').dataset.sixShots='yes';
                 options.onSound(cue, n);
             }});
-            const draw = battle.draw;
-            battle.draw = (...args) => {
+            frame3D.onFrame = ({state}) => {
+                if (state.fight!==battle) return;
                 const count = options.profile.chalk;
                 const label = document.querySelector('#detail').textContent;
                 if (battle.status === 'playing' && !label.endsWith('チョーク ' + count + '本'))
                     mismatch.push([count,label]);
-                draw(...args);
+                window.checked=(window.checked||0)+1;
             };
             return battle;
         };
@@ -49,7 +51,7 @@ with sync_playwright() as playwright:
     page.locator('#field[data-six-shots]').wait_for()
     page.mouse.up()
     released = page.evaluate("shots")
-    assert released >= 6
+    assert released >= 6 and page.evaluate("window.checked>0")
     page.wait_for_timeout(800)
     assert page.evaluate("shots") == released, "an extra shot was fired after release"
     delayed = page.evaluate("mismatch")

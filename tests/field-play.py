@@ -1,5 +1,6 @@
 """Approach the real field and an ordinary classroom. No second entrance, battle page or start prompt."""
 from pathlib import Path
+from projection import observe
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -13,6 +14,7 @@ with sync_playwright() as pw:
         errors = []
         page.on("pageerror",lambda err:errors.append(str(err)))
         page.set_default_timeout(12000)
+        observe(page)
         page.goto(url)
 
         def tap(name):
@@ -30,37 +32,32 @@ with sync_playwright() as pw:
             page.reload()
             page.evaluate("""() => {
               window.seen={walk:0,rooms:[],phases:[],desks:0};
-              for(const [api,method] of [[JohokuWalkArt,'draw'],[JohokuRooms,'draw'],[JohokuHallArt,'desk']]){
-                const f=api[method]; if(!f)continue;
-                api[method]=function(...args){
-                  if(api===JohokuWalkArt)seen.walk++;
-                  else if(api===JohokuRooms)seen.rooms.push(args[1]);
-                  else seen.desks++;
-                  return f.apply(this,args);
+              frame3D.onFrame=({people,state,screen})=>{
+                if(state.view==='walk')seen.walk++;
+                if(state.view==='study'&&state.inside){
+                  seen.desks=state.inside.desks.length;
+                  if(!seen.rooms.includes(state.inside.floor))seen.rooms.push(state.inside.floor);
                 }
-              }
+                for(const a of people){
+                  if(a.kind==='enemy'&&a.variant===1&&!state.fight){
+                    seen.rival=screen(JohokuLocations3D.plan(a),.8);
+                    field.dataset.rival='yes';
+                  }
+                  if(a.kind==='teacher'&&a.coach==='recruit'&&state.fight){
+                    const chief=state.fight.frame.people.find(p=>p.chief);
+                    if(chief){
+                      seen.coach=screen(chief.actor,.82);field.dataset.coach='recruit';
+                    }
+                  }
+                  if(a.kind==='hero'&&a.pose==='attack')field.dataset.hit='yes';
+                }
+              };
               const study=JohokuHall.study;
               JohokuHall.study=(...args)=>{
                 const room=study(...args),go=room.go;
                 seen.walkOrders=0;
                 room.go=(...args)=>{seen.walkOrders++;go(...args)};
                 return room;
-              };
-              const draw=JohokuPeople.draw;
-              JohokuPeople.draw=(g,x,y,o)=>{
-                if(o.kind==='enemy' && o.variant===1 && !game.hasAttribute('data-combat')){
-                  const z=new DOMPoint(x,y-32).matrixTransform(g.getTransform());
-                  const r=field.getBoundingClientRect();
-                  seen.rival=[r.x+z.x*r.width/field.width,r.y+z.y*r.height/field.height];
-                }
-                if(o.kind==='teacher'&&o.coach==='recruit'){
-                  const z=new DOMPoint(x,y-40).matrixTransform(g.getTransform());
-                  const r=field.getBoundingClientRect();
-                  seen.coach=[r.x+z.x*r.width/field.width,r.y+z.y*r.height/field.height];
-                  field.dataset.coach='recruit';
-                }
-                if(o.kind==='hero'&&o.pose==='attack')field.dataset.hit='yes';
-                return draw(g,x,y,o);
               };
               new MutationObserver(()=>seen.phases.push(game.dataset.view)).observe(game,{attributes:true,attributeFilter:['data-view']});
             }""")
@@ -121,7 +118,9 @@ with sync_playwright() as pw:
             assert page.evaluate("!seen.rooms.length")
         # A tap on a visible student should follow the target all the way
         # from free walking to a real first swing, without a second tap.
-        restore(4,0,{"x":310,"y":211})
+        # Start just outside the compact pitch, within view of the armband.
+        restore(4,0,{"x":305,"y":166})
+        page.locator('#field[data-rival]').wait_for()
         rival=page.evaluate("seen.rival")
         assert rival and not page.locator('[data-combat]').count(),rival
         page.touchscreen.tap(*rival) if touch else page.mouse.click(*rival)
@@ -132,7 +131,7 @@ with sync_playwright() as pw:
         restore(1,0,None)
         tap("中1A組に入る")
         active('study')
-        assert page.evaluate("seen.desks>=24 && seen.rooms.every(k=>k==='classroom')")
+        assert page.evaluate("seen.desks===16 && seen.rooms.length>0 && seen.rooms.every(k=>k==='classroom')")
         for w,h in [(320,568),(390,844),(667,375),(844,390),(1024,768),(1280,800)]:
             page.set_viewport_size({"width":w,"height":h})
             page.wait_for_timeout(120)

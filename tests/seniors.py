@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
+from projection import observe
 
 game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
 with sync_playwright() as pw:
@@ -11,6 +12,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(15000)
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
+        observe(page)
         page.goto(game)
         dialog = page.locator("dialog[open]")
         combat = page.locator("#game[data-view=study][data-combat]")
@@ -37,6 +39,18 @@ with sync_playwright() as pw:
                 localStorage.setItem('johoku.rokunen.v1', JSON.stringify(pupil));
             }""", [label, year, hp])
             page.reload()
+            # The Canvas renderer uses a different projection and viewport.
+            page.evaluate("""()=>{
+              const draw=JohokuHallArt.draw;
+              JohokuHallArt.draw=(g,w,height,h,...args)=>{
+                if(h.near){
+                  const p=JohokuHallArt.project(h,w,height,h.near.x,h.near.y);
+                  const r=field.getBoundingClientRect();
+                  window.canvasDoor=[r.x+p.x*r.width/w,r.y+p.y*r.height/height];
+                }
+                return draw(g,w,height,h,...args);
+              };
+            }""")
             tap("続きから")
             view("corridor")
             assert label in page.locator("#location").inner_text() and not dialog.count()
@@ -48,7 +62,7 @@ with sync_playwright() as pw:
             assert duty+"先輩" in speech.inner_text() and label in page.locator("#chapter").inner_text()
             for cmd in ("board", "object", "law"):
                 assert not page.locator(f"#dock [data-do={cmd}]").count(), cmd
-            for cmd in ("door", "area", "special", "fire"):
+            for cmd in ("door", "road", "area", "special", "fire"):
                 assert page.locator(f"#dock [data-do={cmd}]").is_enabled(), cmd
             assert page.locator("#dock [data-do=fire]").evaluate("""b => {
                 const r=b.getBoundingClientRect();
@@ -76,20 +90,21 @@ with sync_playwright() as pw:
 
         outside("中2D組")
         assert "上級生と戦闘" in page.locator("#detail").inner_text()
-        page.keyboard.down("ArrowRight")
+        # The lower arm of the junior U reads F, E, D from the left.
+        page.keyboard.down("ArrowLeft")
         try:
             page.get_by_role("button", name="中2E組に入る").wait_for()
         finally:
-            page.keyboard.up("ArrowRight")
+            page.keyboard.up("ArrowLeft")
         view("corridor")
         assert not dialog.count()
         first = saved()
         tap("中2E組に入る")
         challenge("中2E組")
         speech.tap()
-        assert "先輩に勝ってから黒板" in dialog.inner_text() and "坊主" in dialog.inner_text()
+        assert "先輩に勝ってから黒板" in dialog.inner_text() and "角か階段" in dialog.inner_text()
         tap("戻る")
-        for key in ("r", "q", "t", "e"):
+        for key in ("r", "t", "e"):
             page.keyboard.press(key)
         assert combat.count() and page.locator("#dock [data-do=door]").is_disabled()
         assert "チョーク 3本" in page.locator("#detail").text_content()
@@ -133,13 +148,37 @@ with sync_playwright() as pw:
             page.keyboard.up("ArrowUp")
         challenge("中2E組")
 
+        # Q leads to the door, not a free retreat. Continue running past
+        # the pursuers until the actual north stairs end the encounter.
+        outside("中2D組")
+        tap("中2D組に入る")
+        challenge("中2D組")
+        page.keyboard.press("q")
+        combat.locator("#dock [data-do=road]").wait_for(state="detached")
+        assert combat.count() and "角か階段" in page.locator("#location").inner_text()
+        page.keyboard.down("Shift")
+        page.keyboard.down("ArrowRight")
+        try:
+            view("corridor")
+        finally:
+            page.keyboard.up("ArrowRight")
+            page.keyboard.up("Shift")
+        assert not dialog.count() and saved()["chalk"] == 3 and saved()["hp"] <= 85
+        if page.evaluate("frame3D.scene.active"):
+            assert page.evaluate("frame3D.state.hall.onCorner(frame3D.state.hall.actor)")
+
         # A new-entrant senior can cause a real loss, but cannot confiscate weapons.
         outside("高1G組", 3, 1)
         assert "上級生と戦闘" in page.locator("#detail").inner_text()
         before = saved()
-        # A tap on the painted door follows the same rules as the button, E and ↑.
-        field = page.locator("#field").bounding_box()
-        page.touchscreen.tap(field["x"] + .37*field["width"], field["y"] + .32*field["height"])
+        # Hit the actual side-facing door. A fixed percentage of the old
+        # corridor camera would point at a different wall on this floor.
+        u,v=page.evaluate("""()=>{
+          const a=frame3D.state?.hall?.near;
+          return a?frame3D.screen(a,.97):canvasDoor;
+        }""")
+        assert page.evaluate("([u,v])=>document.elementFromPoint(u,v)?.id==='field'",[u,v])
+        page.touchscreen.tap(u,v)
         challenge("高1G組")
         view("nurse")
         assert "上級生" in dialog.inner_text()
@@ -161,4 +200,4 @@ with sync_playwright() as pw:
         page.close()
         assert not errors, errors
         browser.close()
-        print("PASS", engine, "45 classes × six grades, safe passing, forced visits, retry, win and loss", flush=True)
+        print("PASS", engine, "45 classes × six grades, safe passing, pursuit, retry, win and loss", flush=True)

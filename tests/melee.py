@@ -1,5 +1,6 @@
 """Switch weapons, run out of chalk and recover from a real PE defeat with no money."""
 from pathlib import Path
+from projection import observe
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -13,6 +14,7 @@ with sync_playwright() as playwright:
     page.set_default_timeout(14000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
+    observe(page)
     page.goto(game)
     page.evaluate("""() => {
         const pupil = JohokuSchool.fresh();
@@ -129,7 +131,10 @@ with sync_playwright() as playwright:
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
             const rect = id => document.getElementById(id).getBoundingClientRect();
             const keys = [...document.querySelectorAll('#dock button')];
-            return [new Set(keys.map(b=>b.offsetTop)).size, rect('dock').top >= rect('field').bottom,
+            const rendered=frame3D.state.fight.player;
+            const [x,y]=frame3D.screen(rendered);
+            const feetClear=rect('dock').top>y&&document.elementFromPoint(x,y)?.id==='field';
+            return [new Set(keys.map(b=>b.offsetTop)).size,feetClear,
                     keys.every(b => {
                         const r=b.getBoundingClientRect();
                         return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));

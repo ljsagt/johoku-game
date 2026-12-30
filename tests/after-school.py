@@ -27,6 +27,9 @@ with sync_playwright() as playwright:
         campus()
 
     def facility(kind):
+        if kind in ("junior","senior"):
+            page.get_by_role("button",name="中庭を調べる").wait_for(timeout=60000)
+            tap("中庭を調べる")
         page.locator(f"#game[data-view={kind}] dialog[open]").wait_for(timeout=60000)
 
     def data():
@@ -113,6 +116,7 @@ with sync_playwright() as playwright:
         tap("自販機で飲む")
         assert "自動販売機" in text() and "弁当" not in text()
         tap("缶のお茶",False)
+        tap("廊下へ")
         map_from_door(yard)
     assert data()["hp"]==70 and data()["treats"]==0
     hit(516,309)

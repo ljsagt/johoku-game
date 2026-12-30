@@ -1,5 +1,6 @@
 """Play the self-contained release from admission to graduation without injecting a save."""
 from pathlib import Path
+from projection import observe
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -18,33 +19,38 @@ with sync_playwright() as playwright:
     page.on("request", lambda req: outbound.append(req.url) if req.url.startswith("http") else None)
     # Keep random encounters out of this route. All movement, damage and saves run in real time.
     page.add_init_script("Math.random = () => 0.53")
+    observe(page)
     page.goto(game)
     dialog = page.locator("dialog[open]")
 
     def cast_check():
-        # Check the sprites that actually reach the canvas. A visitor on a
+        # Check the actors that actually reach each renderer. A visitor on a
         # normal school day or an incorrect coach should be visible to the test.
         page.evaluate("""() => {
             window.cast = {guests: [], staff: {}};
-            const study = JohokuHallArt.study;
-            JohokuHallArt.study = (g,room,...args) => {
-                cast.walk = [room.actor.x,room.actor.y];
-                return study(g,room,...args);
-            };
-            const create = JohokuErrands.create;
-            JohokuErrands.create = opts => {
-                const task = create(opts), draw = task.draw;
-                task.draw = (g,...args) => {
-                    const t = task.targets.find(t => t.active);
-                    cast.goal = null;
-                    if (t) {
-                        const pos = new DOMPoint(t.x,t.y).matrixTransform(g.getTransform());
-                        const r = field.getBoundingClientRect();
-                        cast.goal = [r.x+pos.x*r.width/field.width,r.y+pos.y*r.height/field.height,t.label];
+            frame3D.onFrame=({state,people,screen,graph})=>{
+                if(state.inside)cast.walk=[state.inside.actor.x,state.inside.actor.y];
+                const t=state.errand?.targets.find(t=>t.active);
+                cast.goal=t?[...screen(t),t.label]:null;
+                for(const actor of people){
+                    if(actor.kind==='visitor'&&!cast.guests.includes(state.view))cast.guests.push(state.view);
+                    if(actor.kind==='teacher'&&actor.coach){
+                        const role=['recruit','dojo','turf','physics'].indexOf(actor.coach);
+                        cast.staff.field=role;
+                        field.dataset.coach=role;
+                        // Read the actual skinned head UVs independently from the story role.
+                        const m=graph.children.find(o=>o.isSkinnedMesh&&o.visible&&
+                            Math.hypot(o.position.x-actor.x,o.position.z-actor.y)<.01);
+                        if(!m?.material.map||!m.skeleton.getBoneByName('head'))continue;
+                        const uv=m.geometry.getAttribute('uv');
+                        for(let i=0;i<uv.count;i++){
+                            const u=uv.getX(i),v=uv.getY(i);
+                            if(u===.875&&v===.125)continue;
+                            field.dataset.model=Math.floor(4*u)+4*Math.floor((1-v)*4)-10;
+                            break;
+                        }
                     }
-                    return draw(g,...args);
-                };
-                return task;
+                }
             };
             const paint = JohokuPeople.draw;
             JohokuPeople.draw = function(g,x,y,options) {
@@ -52,15 +58,9 @@ with sync_playwright() as playwright:
                     cast.guests.push(game.dataset.view);
                 return paint(g,x,y,options);
             };
-            const turns = new WeakSet([document.getElementById('headsArt')]);
+            // The illustrated science lesson still uses the original portrait.
             const draw = CanvasRenderingContext2D.prototype.drawImage;
             CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
-                // A bilinear browser can sample a smaller copy of the atlas.
-                if (turns.has(image)) {
-                    if (args.length===4) turns.add(this.canvas);
-                    else if (this.canvas.id==='field')
-                        this.canvas.dataset.model=Math.floor(args[1]/((image.naturalHeight||image.height)/4));
-                }
                 if (image.id === 'staffArt' || image.id === 'staffRightArt') {
                     const col = image.id === 'staffRightArt' ? 1 : 0;
                     cast.staff[this.canvas.id] = col+2*Math.floor(args[1]/image.naturalWidth);
@@ -241,7 +241,14 @@ with sync_playwright() as playwright:
                     page.keyboard.press("2")
             page.wait_for_timeout(320)
         else:
-            raise AssertionError((year,page.locator('#location').inner_text(),item,errors))
+            reached=page.evaluate("""() => {
+                const [x,y]=cast.goal||[];
+                return {actor:cast.walk,goal:frame3D.state.inside?.goal,frame:frame3D.count,
+                        focus:document.hasFocus(),hidden:document.hidden,
+                        overlay:document.querySelector('dialog[open] h2')?.textContent,
+                        hit:x!=null&&document.elementFromPoint(x,y)?.id};
+            }""")
+            raise AssertionError((year,page.locator('#location').inner_text(),item,reached,errors))
         assert save()["stage"] == 3 and save()["year"] == year
         assert not dialog.count()
         print("Done",year,save()["entries"][year-1],flush=True)
@@ -249,9 +256,8 @@ with sync_playwright() as playwright:
     def open_floor():
         # The board and door belong to classrooms. On the pool deck and
         # dojo mats, those same pixels must be ordinary walkable floor.
-        r=page.locator('#field').bounding_box()
         for x in (475,810):
-            page.mouse.click(r['x']+r['width']*x/960,r['y']+r['height']*130/600)
+            page.mouse.click(*page.evaluate("x=>frame3D.screen({x,y:142})",x))
             for _ in range(60):
                 assert not errors and not dialog.count(), errors
                 if page.evaluate('x=>cast.walk[1]<164 && Math.abs(cast.walk[0]-x)<4',x): break

@@ -686,10 +686,13 @@
     // Keep every cast shadow on the paving. A passer in front of another
     // walker should cover the far person's shoes, not cast a shadow on them.
     for (const u of group) groundShadow(u);
+    const fighter=group.find(u=>u.kind==='hero'&&u.pose);
     for (const u of group.sort((a,b)=>a.y-b.y)) {
       const {x,y}=u;
       stand(y);
       if(u.kind==='hero') marker(x,y);
+      if(fighter&&u!==fighter&&y>=fighter.y&&y-fighter.y<54&&
+          Math.abs(x-fighter.x+lean*(y-fighter.y))<19)c.globalAlpha=.46;
       globalThis.JohokuPeople.draw(c,x,y,u);
       if(u.snack) {
         const scale=globalThis.JohokuPeople.apparentHeight(u)/72;
@@ -969,29 +972,76 @@
       if(p.direction>0)person(group,332.7*X,730*Y,{kind:'teacher',dir:-2.2,variant:1});
     }
   }
+  // Keep combat in the walking camera. Project the actual locked charge
+  // line, including its clipped end at the kerb, onto the same paving.
+  function streetFight(group,hero) {
+    const {frame}=hero.fight;
+    function feet(actor) {
+      const pt=hero.encounter.toStreet(actor);
+      return [pt.x*X,pt.y*Y];
+    }
+    for(const {actor,appearance} of frame.people){
+      const [x,y]=feet(actor),cast=actor.cast;
+      person(group,x,y,appearance);
+      if(!actor.resolve)continue;
+      oval(x,y,17,10,'#bc231778');
+      if(cast?.type!=='dash')continue;
+      const dx=Math.cos(cast.dir),dy=Math.sin(cast.dir);
+      const edge=(u,v)=>feet({x:cast.x+dx*u-dy*v,y:cast.y+dy*u+dx*v});
+      const lane=[...edge(0,-44),...edge(cast.length,-44),...edge(cast.length,44),...edge(0,44),...edge(0,-44)];
+      line(lane,'#ad160cb0',0,true);line(lane,'#ffb087',1.5);
+      for(let i=8+(frame.time*90)%64;i<cast.length-14;i+=64)
+        line([...edge(i,-23),...edge(i+14,0),...edge(i,23)],'#ffdd9d',2);
+    }
+    drawPeople(group);
+    for(const {actor} of frame.people){
+      if(!actor.resolve)continue;
+      const [x,y]=feet(actor);
+      stand(y);
+      box(x-20,y-80,40,6,ink);box(x-19,y-79,38*actor.resolve/actor.max,4,'#ff6941');
+      c.restore();
+      if(actor.cast)bubble(x,y,actor.cast.text);
+    }
+    for(const effect of frame.effects){
+      const [x,y]=feet(effect);
+      c.save();c.globalAlpha=clamp(1-effect.age/effect.life,0,1);
+      if(effect.type==='trail'||effect.type==='skill'){
+        const [u,v]=feet({x:effect.tx,y:effect.ty});
+        line([x,y-23,u,v-23],effect.color||cream,3);
+      }
+      if(effect.type==='ring'||effect.type==='sweep'){
+        const [u]=feet({x:effect.x+effect.range,y:effect.y});
+        pool(x,y,u-x,(u-x)*Y/X,'#ffde91bd');
+      }
+      if(effect.text){
+        stand(y);
+        const top=y-54-30*effect.age;
+        label(effect.text,x+1,top+1,14,ink);label(effect.text,x,top,14,effect.color||cream);
+        c.restore();
+      }
+      c.restore();
+    }
+  }
   function pedestrians(p,here,hero,group) {
     const x=here.x*X,y=here.y*Y;
     const ax=132.5*X,ay=90.7*Y;
     const greeting=p.m<15&&p.year===1&&!hero.moving&&Math.abs(ax-x+lean*(ay-y))>36;
     if(greeting)person(group,ax,ay,{kind:'student',year:p.year,dir:2.9,variant:3});
-    // The two walking directions keep opposite sides. Space people around
-    // the whole loop, so wrapping never doubles the crowd near the station.
-    const count=120;
-    for(let i=0;i<count;i++) {
-      const dir=i%2?-1:1;
-      const distance=i*R.length/count+random(i)*3.5+time*(dir>0?1.64:-1.89);
-      const m=(distance%R.length+R.length)%R.length;
-      if(Math.abs(m-p.m)>95)continue;
-      const a=R.at(m), side=dir*(2.9+random(i-7)*.66);
-      const u=(a.x-a.dy*side)*X,v=(a.y+a.dx*side)*Y;
-      if(Math.abs(u-x+lean*(v-y))<29&&Math.abs(v-y)<63||m<26&&side<0)continue;
-      person(group,u,v,{dir:Math.atan2(dir*a.dy*Y,dir*a.dx*X),moving:true,
-        kind:i%3===1?'student':'passer',variant:i%3===1?Math.floor(i/3):i+Math.floor(i/2),phase:time*7.5+i});
+    const crowd=hero.crowd||globalThis.JohokuStreet.crowd();
+    for(const a of crowd.people){
+      if(Math.abs(a.m-p.m)>95)continue;
+      const {dir,moving,kind,year,variant,phase}=a;
+      person(group,a.x*X,a.y*Y,{dir,moving,kind,year,variant,phase});
     }
+    if(hero.fight&&hero.encounter)return streetFight(group,hero);
     if(p.threat!==null&&Math.abs(p.m-p.threat)<28){
-      const a=R.at(p.threat+p.direction*4);
-      for(const sign of [-1,1])person(group,(a.x+sign*1.5*a.dy)*X,(a.y-sign*1.5*a.dx)*Y,
-        {kind:'rival',year:Math.min(6,p.year+1),variant:sign+1,dir:Math.atan2(-p.direction*a.dy,-p.direction*a.dx)});
+      const a=R.at(p.threat),adult=p.rivalType==='adult',yielding=p.rivalType==='yield';
+      for(const [i,lane] of (adult?[0]:[-.85,.85]).entries()){
+        const spot=R.position({m:p.threat+p.direction*(2.8+i*.7),
+          side:yielding?Math.sign(lane)*3.77:clamp(p.side,-3,3)+lane});
+        person(group,spot.x*X,spot.y*Y,{kind:adult?'passer':'rival',year:Math.min(6,p.year+1),
+          variant:3+i,dir:Math.atan2(-p.direction*a.dy,-p.direction*a.dx)});
+      }
     }
     person(group,x,y,{kind:'hero',year:p.year,dir:hero.dir,phase:hero.phase,bald:p.bald,untidy:!p.tidy,
       moving:hero.moving,outfit:p.outfit,hasBag:!p.bag});
@@ -1113,7 +1163,7 @@
       c.save();c.transform(1,0,lean,1,0,0);c.translate(-cameraX,-cameraY);
       const group=[];
       scene(p,cameraY/Y,h/Y,group);
-      if(mode==='road')guide(p,hero);
+      if(mode==='road'&&!hero.fight)guide(p,hero);
       pedestrians(p,here,hero,group);
       c.restore();
     }

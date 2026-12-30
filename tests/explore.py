@@ -1,5 +1,6 @@
 """The gate is not a quest trigger. Walk up to a door before entering a lesson."""
 from pathlib import Path
+from projection import observe
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -13,8 +14,9 @@ with sync_playwright() as pw:
             page.set_default_timeout(12500)
             page.add_init_script("Math.random = () => 0.53")
             errors, external=[],[]
-            page.on("pageerror",lambda e: errors.append(str(e)))
+            page.on("pageerror",lambda e: (errors.append(str(e)),print(engine,"page error",e,flush=True)))
             page.on("request",lambda r: external.append(r.url) if r.url.startswith("http") else None)
+            observe(page)
             page.goto(game)
 
             def tap(label):
@@ -36,12 +38,26 @@ with sync_playwright() as pw:
                 # Small screens need a close view and a way to see the full room.
                 field=page.locator("#field")
                 page.get_by_role("button",name="全景",exact=True).wait_for()
+                # A viewport change is asynchronous. Compare zoom modes only once
+                # the field has been resized for the requested orientation.
+                page.wait_for_function("""({width,height}) => {
+                    const r=document.querySelector('#field').getBoundingClientRect();
+                    return Math.abs(r.width-width)<1 && Math.abs(r.height-height)<1;
+                }""",arg=page.viewport_size)
                 close=field.bounding_box()
                 assert close["height"]>close["width"]*.76, close
                 tap("全景")
+                page.wait_for_function("frame3D.state?.fullScene===true")
                 full=field.bounding_box()
-                assert abs(full["width"]/full["height"]-1.6)<.02,full
+                assert full==close and page.evaluate("""() => {
+                    const corners=[[76,170],[884,170],[884,528],[76,528]];
+                    return corners.every(([x,y])=>{
+                      const [u,v]=frame3D.screen({x,y});
+                      return document.elementFromPoint(u,v)?.id==='field';
+                    });
+                }"""),full
                 tap("追従")
+                page.wait_for_function("frame3D.state?.fullScene===false")
                 assert abs(field.bounding_box()["height"]-close["height"])<1
             def door(label):
                 corridor=page.locator("#game[data-view=corridor]:not([data-guiding]):not([data-stairs])")
@@ -84,10 +100,9 @@ with sync_playwright() as pw:
             tap("黒板を調べる")
             assert "中1B組" in page.locator("dialog").inner_text()
             page.keyboard.press("Escape")
-            # The quiet room opens on the right. In portrait its doorway moves
-            # to 71% screen width, while the board still lies to the left.
-            rect=page.locator("#field").bounding_box()
-            page.touchscreen.tap(rect["x"]+rect["width"]*(.71 if w<h else .84), rect["y"]+rect["height"]*.15)
+            # Tap the projected threshold after the camera has followed us in.
+            page.wait_for_timeout(500)
+            page.touchscreen.tap(*page.evaluate("frame3D.screen({x:158,y:568},.32)"))
             view("corridor")
             page.locator('#dock [data-do="guide"]').tap()
             page.locator("#game[data-view=corridor][data-guiding]").wait_for()
@@ -127,22 +142,19 @@ with sync_playwright() as pw:
                     return fight;
                 };
             }""")
-            floor=page.locator('#field').bounding_box()
-            page.touchscreen.tap(floor["x"]+floor["width"]*.45,floor["y"]+floor["height"]*.34)
+            page.wait_for_timeout(520)
+            page.touchscreen.tap(*page.evaluate("frame3D.screen(frame3D.state.hall.near,1)"))
             encounter()
             page.set_viewport_size({"width":390,"height":844})
             lens()
-            # The second aisle from the right stays clear of both desks and
-            # the pupil at the doorway. Account for the portrait camera crop.
-            rect=page.locator("#field").bounding_box()
+            # The new left-hand aisle is open from the sliding door to the board.
+            page.wait_for_timeout(520)
             doorway=page.evaluate("window.doorway")
-            assert doorway>716,doorway
-            width=rect["width"]*600/rect["height"]
-            left=min(doorway-width/2,960-width)
-            page.touchscreen.tap(rect["x"]+rect["width"]*(642-left)/width,rect["y"]+rect["height"]*.64)
+            assert 100<doorway<175,doorway
+            page.touchscreen.tap(*page.evaluate("frame3D.screen({x:129,y:365})"))
             page.locator('#field[data-aimed]').wait_for()
             point=page.evaluate("window.aimed")
-            assert abs(point["x"]-642)<3 and abs(point["y"]-384)<3,point
+            assert abs(point["x"]-129)<4 and abs(point["y"]-365)<3,point
             assert not errors and not external,(errors,external)
             print("PASS",engine,w,h,"gate, side room, guidance, reload, keyboard, tap re-entry, portrait camera and aim",flush=True)
             page.close()

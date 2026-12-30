@@ -143,7 +143,7 @@
     writing(rule[sport],480,102,15,160,'#ffa483');
   }
 
-  function board(kind, label, year, painted) {
+  function board(kind, label, year, painted, side=false) {
     if (painted) {
       g.save();
       g.translate(480,-26);
@@ -232,7 +232,7 @@
       if (painted) {
         writing(title,480,53,12,116,'#dfd1aa',true);
         g.restore();
-      } else {
+      } else if (!side) {
         box(416,4,128,25,'#59362d');
         box(419,7,122,19,'#ffedc0');
         writing(title,480,17,14,110,ink,true);
@@ -345,19 +345,21 @@
       g.drawImage(art,w*.804,h*.026,w*.089,h*.267,846,13,86,141);
       box(845,13,2,141,'#f1c484');
     } else if (!art) slidingDoor(open);
-    if (armed) {
-      g.save();
-      g.translate(808, 23);
-      g.rotate(.16);
-      box(-20, -10, 40, 21, ink);
-      box(-18, -8, 36, 8, '#ffb746');
-      box(-18, -8, 36, 2, '#fff5b2');
-      box(-17, 1, 34, 7, '#397c9b');
-      box(-5, -9, 10, 10, '#754239');
-      line('#ffed94', 2.5, -26, -7, -32, -13);
-      line('#ffed94', 2.5, 26, -5, 33, -9);
-      g.restore();
-    }
+    if (armed) eraser(808,23);
+  }
+
+  function eraser(x,y) {
+    g.save();
+    g.translate(x,y);
+    g.rotate(.16);
+    box(-20, -10, 40, 21, ink);
+    box(-18, -8, 36, 8, '#ffb746');
+    box(-18, -8, 36, 2, '#fff5b2');
+    box(-17, 1, 34, 7, '#397c9b');
+    box(-5, -9, 10, 10, '#754239');
+    line('#ffed94', 2.5, -26, -7, -32, -13);
+    line('#ffed94', 2.5, 26, -5, 33, -9);
+    g.restore();
   }
 
   function windowBay(x, w, room) {
@@ -603,6 +605,93 @@
     oval(x, y - 25, 6, 2, light ? '#abc5ac' : '#535662');
   }
 
+  function sideClassroom(art,label,year) {
+    const {board:chalk,door}=JohokuHall.seating;
+    // A row of aluminium sashes looks across the courtyard. Keep a whole
+    // window bay clear behind the pupils in the first file.
+    box(0,0,960,156,wash(0,156,'#9b8b71','#e1d7c1','#c1b29a'));
+    box(103,5,809,118,'#4d4439');
+    box(107,8,801,110,wash(8,118,'#a1becd','#f3f5e9','#ffefa7'));
+    for(let i=0;i<2;i++){
+      const y=62+i*31;
+      box(107,y,801,27,'#beb49d');
+      for(let x=109;x<895;x+=22){
+        box(x,y+3,19,18,wash(y+3,y+21,'#869b9c','#abc1c3'));
+        box(x,y+3,19,5,'#77878b');
+        box(x+9,y+3,1,18,'#d4d7ce');
+      }
+    }
+    for(let i=0;i<320;i++){
+      const x=111+rand(776),y=100+rand(17)-12*Math.cos(x/42);
+      oval(x,y,2+rand(8),2+rand(7),i%2?'#4953338a':'#827f4280');
+    }
+    box(107,8,801,110,wash(8,118,'#eaf5f7a8','#fffef078','#fff3cb40'));
+    for(let x=108;x<=908;x+=100){
+      box(x-3,7,7,113,'#655f52');
+      box(x-3,7,4,109,'#d4cbb2');
+      box(x-2,10,1,109,'#ffffeb');
+      poly('#ffffff1d',x+6,9,x+41,9,x-5,105,x-5,48);
+    }
+    for(const y of [3,37,115,147]){
+      box(99,y,819,7,'#584b3e');
+      box(99,y,819,3,'#c2b498');
+      box(99,y,819,1,'#fff5cf');
+    }
+    for(const x of [93,288,488,688,883]){
+      for(let i=0;i<4;i++){
+        const a=x+i*8;
+        poly(i%2?'#b29468':'#ebce94',a,1,a+10,1,a+12,133,a-2,136);
+        line('#fff5cfbc',2,a+4,1,a+2,130);
+      }
+    }
+    box(0,0,960,16,wash(0,16,'#473e38','#ac9d8b','#594e41'));
+    box(0,15,960,2,'#eadbc171');
+    for(const x of [132,438,740]){
+      box(x,3,139,9,'#756e62');
+      box(x+4,4,131,5,'#fffae5');
+    }
+
+    // Reuse the square parquet crop only, without the old north-facing wall.
+    if(art){
+      const w=art.naturalWidth,h=art.naturalHeight;
+      g.drawImage(art,w*.077,h*.3,w*.888,h*.7,0,154,960,446);
+    }else parquetFloor();
+    const light=wash(154,530,'#fff5c34a','#f9d58a2a','#ea9c4d00');
+    for(let x=112;x<902;x+=100){
+      poly(light,x,154,x+91,154,x-11,563,x-102,563);
+      line('#fffce71f',2,x+4,154,x-84,511);
+    }
+    box(0,154,960,23,wash(154,177,'#1b150b84','#22150c00'));
+    box(0,0,79,568,wash(0,568,'#655440','#bca883','#947955','#59422f'));
+    box(74,0,7,568,'#513a28');
+    box(79,0,1,568,'#bea471');
+    box(81,155,11,412,'#23170f43');
+    box(912,0,48,568,wash(0,568,'#685945','#b3a383','#957c5f','#644b35'));
+    box(905,0,8,568,'#483628');
+    box(908,0,2,568,'#b79667');
+    clock(40,54);
+    box(4,90,72,32,'#423124');
+    box(6,92,68,27,'#d3c9ad');
+    writing(label,40,106,18,64,'#2b2e2c',true);
+    g.save();
+    g.translate(chalk.x-38,chalk.y);
+    g.rotate(-Math.PI/2);
+    g.scale(.87,.61);
+    g.translate(-480,-92);
+    board('classroom',label,year,false,true);
+    g.restore();
+    for(let i=0;i<88;i++)oval(chalk.x-7+rand(16),chalk.y-151+rand(302),.45,rand(1.3),'#fff9d552');
+
+    // The corridor-side wall is cut down to the sill to leave the exit visible.
+    const {x,y}=door;
+    box(0,y,960,600-y,wash(y,600,'#b49d78','#655743','#423729'));
+    box(0,y,960,3,'#51402b');
+    box(0,y+3,960,2,'#dbbe87');
+    box(x-52,y,104,600-y,'#433426');
+    box(x-50,y+2,100,600-y-2,wash(y,600,'#ddb783','#957654'));
+    for(const side of [-1,1])box(x+side*53-3,y-6,6,40,'#453120');
+    writing('廊下',x,y+16,14,77,'#30251d');
+  }
   function classroom(art, label) {
     if (art) {
       // Anchor the baseboard to the collision plane, regardless of the image's aspect.
@@ -642,8 +731,7 @@
       poly('#eddbad',6,7,10,4,10,7);
       g.restore();
     }
-    // The six files of desks belong to the walker, including the wall seats.
-    // School bags along the back wall leave the rear cross-aisle open.
+    // Bags along the back wall in the dialogue stills.
     for (const x of [78,238,562,882]) satchel(x,545,rand()<.5);
     waterBottle(281,573,true);
     pencilCase(620,571,false);
@@ -1784,11 +1872,13 @@
     }
   }
 
-  function paintScene(kind, label, year, art, open) {
+  function paintScene(kind, label, year, art, open, seating) {
     seed = 1941;
     box(0,0,960,600,ink);
     const sport = kind === 'turf' && (year===3 ? 'soccer' : year===4 ? 'relay' : 'rugby');
-    if (sport) {
+    if (seating) {
+      sideClassroom(art,label,year);
+    } else if (sport) {
       turf(sport,art);
       scoreboard(label,sport);
     } else if (art && ['judo','kendo','shorinji'].includes(kind)) {
@@ -1834,7 +1924,7 @@
   }
 
   // Only cache one background. The door and reflections change every frame.
-  function draw(ctx, kind, { time = 0, year = 1, label, armed = false, open = false } = {}) {
+  function draw(ctx, kind, { time = 0, year = 1, label, armed = false, open = false, seating = false } = {}) {
     if (kind === 'soccer' || kind === 'relay') {
       year = kind === 'soccer' ? 3 : 4;
       kind = 'turf';
@@ -1844,7 +1934,8 @@
     const image = {classroom:'classroomArt',turf:'pitchArt',judo:'budoArt',kendo:'budoArt',shorinji:'clubsArt'}[kind];
     const plate = image && document.getElementById(image);
     const art = plate?.naturalWidth > 0 && plate.complete ? plate : null;
-    const scene = [kind,year,label,art?.naturalWidth,kind!=='classroom'&&open].join('/');
+    seating=kind==='classroom'&&seating;
+    const scene = [kind,year,label,art?.naturalWidth,kind!=='classroom'&&open,seating].join('/');
     if (!backdrop) {
       backdrop = document.createElement('canvas');
       backdrop.width = 1920;
@@ -1853,13 +1944,17 @@
     if (scene !== lastScene) {
       g = backdrop.getContext('2d');
       g.setTransform(2,0,0,2,0,0);
-      paintScene(kind,label,year,art,open);
+      paintScene(kind,label,year,art,open,seating);
       lastScene = scene;
     }
     g = ctx;
     g.save();
     g.drawImage(backdrop,0,0,960,600);
-    if (kind==='classroom') classroomDoor(armed,open,art);
+    if (seating) {
+      const {x,y}=JohokuHall.seating.door;
+      if(open)poly(wash(y-88,y,'#ffeaa200','#ffda847d'),x-61,y-88,x+44,y-88,x+49,y,x-49,y);
+      if(armed)eraser(x,y-12);
+    } else if (kind==='classroom') classroomDoor(armed,open,art);
     glints(kind, time);
     g.restore();
   }

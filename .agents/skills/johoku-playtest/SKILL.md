@@ -23,11 +23,14 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 上級生に絡まれる条件、選抜、勝利と再訪 | `python3 -B tests/seniors.py webkit chrome firefox` |
 | 素手、武器の持ち替え、没収と再調達 | `python3 -B tests/melee.py webkit` |
 | ワル度、食堂の見本、停学と保護者呼び出し | `python3 -B tests/mischief.py webkit` |
-| 上板橋、校門、校内、廊下と教室の人物の縮尺 | `python3 -B tests/street-scale.py webkit chrome firefox` |
+| 通学路で不良２人と大人に遭遇し、同じ場所で交戦・逃走・再開 | `python3 -B tests/street-play.py webkit chrome firefox` |
+| 表示切り替えの保存、教室・校庭・通学路の WebGL 2 中断と復帰 | `python3 -B tests/graphics.py chrome firefox webkit` |
+| 軽量表示での上板橋、校門、校内、廊下と教室の人物の縮尺 | `python3 -B tests/street-scale.py webkit chrome firefox` |
 | 自由探索、教室に入る判定、向きの切り替えと戦闘 | `python3 -B tests/explore.py webkit chrome firefox` |
 | 階段、ＰＣ室、案内中断、敗北とカバンの回収 | `python3 -B tests/stairs.py webkit chrome firefox` |
 | 校内図からの再開、吹き抜けの手動移動と案内 | `python3 -B tests/landing.py webkit chrome firefox` |
-| 教室の５通路、黒板と出口をスマホ幅とＰＣ幅で往復 | `python3 -B tests/aisles.py webkit chrome firefox` |
+| 廊下の４方向と左向きの16席、中央のＭＤから４席までをタップで回る | `python3 -B tests/rooms-3d.py webkit chrome firefox` |
+| 教室の横通路３本と中央の縦通路、黒板と出口をスマホ幅とＰＣ幅で往復 | `python3 -B tests/aisles.py webkit chrome firefox` |
 | 高3I組の見学、特別授業と再開、画面内の数式 | `python3 -B tests/lessons.py webkit chrome firefox` |
 | 習得条件、付け替え、再開、戦闘中の技と７画面サイズ | `python3 -B tests/techniques.py webkit chrome firefox` |
 | 金の家くん、小川、大村先輩の思い出、中断と再生 | `python3 -B tests/recollections.py webkit chrome firefox` |
@@ -39,6 +42,8 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 入学から卒業までの通しプレイ | `python3 -B tests/six-years.py webkit` |
 
 既定は WebKit。Chrome と Playwright 用 Firefox があれば `python3 -B tests/pause-menu.py webkit chrome firefox` で３種類を比較できる。画面外のボタンは自動スクロールで不具合が隠れるので、タップ前に画面上の中心を押せるか確認する。
+
+立体表示のテストには WebGL 2 を利用できる環境を使う。`projection.py` は実際に描画したフレーム上の位置を取得する補助。単独では実行しない。`graphics.py` ではブラウザの `WEBGL_lose_context` 拡張で中断を試す。軽量表示は散策中にメニューから切り替えられる。教室では４列×４段が左、黒板が左壁、引き戸が手前、窓が奥にあることを確認する。
 
 `accounts.py` は OpenSSL で一時証明書を作り、ローカルの HTTPS とメモリ内の保存先を使う。公開サイトの利用者の記録には触れない。
 

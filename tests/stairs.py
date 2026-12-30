@@ -2,6 +2,7 @@
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
+from projection import observe as observe_scene
 
 game=(Path(__file__).resolve().parents[1]/"johoku-game.html").as_uri()
 with sync_playwright() as pw:
@@ -11,6 +12,7 @@ with sync_playwright() as pw:
         page.set_default_timeout(14000)
         errors=[]
         page.on("pageerror",lambda err:errors.append(str(err)))
+        observe_scene(page)
         page.goto(game)
 
         def tap(name):
@@ -20,6 +22,30 @@ with sync_playwright() as pw:
             page.keyboard.down(key)
             try:
                 page.get_by_role("button",name=button,exact=True).wait_for()
+            finally:
+                page.keyboard.up(key)
+
+        # Read the live floor so browser speed does not decide when the pupil
+        # turns at a corner. Only the arrow keys move the pupil.
+        def observe():
+            page.evaluate("""()=>{
+                const create=JohokuHall.create;
+                JohokuHall.create=(...args)=>window.walkingHall=create(...args);
+            }""")
+
+        def turn(key,edge):
+            page.keyboard.down(key)
+            try:
+                assert page.evaluate("""async edge=>{
+                    const h=window.walkingHall;
+                    const axis=edge==='bottom'?'y':'x', side=edge==='left'?-1:1;
+                    const end=performance.now()+30000;
+                    do {
+                        if((h.layout[edge]-h.actor[axis])*side<55)return true;
+                        await new Promise(requestAnimationFrame);
+                    }while(performance.now()<end);
+                    return false;
+                }""",edge), (engine,key,edge,state()['hall'])
             finally:
                 page.keyboard.up(key)
 
@@ -35,6 +61,42 @@ with sync_playwright() as pw:
 
         stairs=page.locator("#game[data-view=corridor][data-stairs]")
         walking=page.locator("#game[data-view=walk]:not([data-guiding])")
+
+        def finish_flight(key,button):
+            stairs.wait_for()
+            if stairs.get_attribute("data-graphics")!="3d":
+                tap(button)
+                return
+            # Stop after passing the marker's world position. The moving
+            # camera must not turn a tap on that label into a U-turn.
+            page.keyboard.down(key)
+            try:
+                assert page.evaluate("""async ()=>{
+                    const end=performance.now()+10000;
+                    while(performance.now()<end){
+                        if(Math.abs(frame3D.state?.flight?.offset)>.76)return true;
+                        await new Promise(requestAnimationFrame);
+                    }
+                    return false;
+                }""")
+            finally:
+                page.keyboard.up(key)
+            point=page.evaluate("""async label=>{
+                const ctx=document.getElementById('field').getContext('2d'),draw=ctx.fillText;
+                let point;
+                ctx.fillText=function(text,x,y,...rest){
+                    draw.call(this,text,x,y,...rest);
+                    if(text===label)point=frame3D.client({x,y});
+                };
+                try{
+                    for(let i=0;i<5&&!point;i++)await new Promise(requestAnimationFrame);
+                    return point;
+                }finally{ctx.fillText=draw;}
+            }""",button[:3])
+            assert point,(engine,button)
+            page.touchscreen.tap(*point)
+            stairs.wait_for(state="hidden")
+            assert button[:2] in page.locator("#chapter").inner_text(),(engine,button,point,state()["hall"])
 
         # A record made with the previous release should still open on its map.
         page.evaluate("""() => {
@@ -53,7 +115,7 @@ with sync_playwright() as pw:
         assert "高校棟　1階" in page.locator("#chapter").inner_text()
         check("高校棟",4)
         assert "高2E組" in page.locator("#location").inner_text()
-        move("ArrowLeft","Ａ階段を使う")
+        move("ArrowDown","Ａ階段を使う")
         tap("Ａ階段を使う")
         stairs.wait_for()
         # Stop halfway up by releasing the key. A reload must restore the
@@ -72,6 +134,7 @@ with sync_playwright() as pw:
         finally:
             page.keyboard.up("ArrowUp")
         page.reload()
+        observe()
         tap("続きから")
         stairs.wait_for()
         saved=state()["hall"]["stair"]
@@ -82,20 +145,29 @@ with sync_playwright() as pw:
         assert "stair" not in state()["hall"]
         tap("Ａ階段を使う")
         stairs.wait_for()
-        tap("5階へ上がる")
+        finish_flight("ArrowUp","5階へ上がる")
         check("高校棟",5)
-        move("ArrowRight","ＰＣルームに入る")
+        # From the inside landing, turn twice around the courtyard to reach
+        # the PC room opposite. A straight walk would cut through its void.
+        turn("ArrowDown","bottom")
+        turn("ArrowRight","right")
+        move("ArrowUp","ＰＣルームに入る")
         tap("ＰＣルームに入る")
         page.get_by_text("49台目の幽霊",exact=True).wait_for()
         tap("廊下へ")
         check("高校棟",5)
         page.reload()
+        observe()
         tap("続きから")
         check("高校棟",5)
         assert "ＰＣルーム" in page.locator("#location").inner_text()
-        move("ArrowLeft","Ａ階段を使う")
+        turn("ArrowDown","bottom")
+        turn("ArrowLeft","left")
+        move("ArrowUp","Ａ階段を使う")
         tap("Ａ階段を使う")
-        tap("4階へ下りる")
+        page.set_viewport_size({"width":390,"height":844})
+        finish_flight("ArrowDown","4階へ下りる")
+        page.set_viewport_size({"width":1280,"height":800})
         check("高校棟",4)
         tap("屋外へ")
         page.locator("#game[data-guiding][data-stairs]").wait_for()

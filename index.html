@@ -12,7 +12,7 @@
 <body>
 <main id="game" data-view="title">
   <canvas id="ambience" width="240" height="150" aria-hidden="true"></canvas>
-  <div id="frame"><canvas id="field" aria-label="上板橋の通学路" tabindex="0"></canvas></div>
+  <div id="frame"><canvas id="world" aria-hidden="true" hidden></canvas><canvas id="field" aria-label="上板橋の通学路" tabindex="0"></canvas></div>
   <section id="titleScreen" aria-labelledby="gameTitle">
     <div class="masthead">
       <div class="emblem"><img id="crest" src="crest.png" alt="城北学園の校章" width="370" height="369"></div>
@@ -68,7 +68,7 @@
     </nav>
     <nav id="dock" aria-label="アクション"></nav>
   </footer>
-  <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
+  <div class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><a href="https://www.mlit.go.jp/plateau/open-data/" target="_blank" rel="noopener" id="plateauSource">国土交通省 PLATEAU 加工</a></div>
   <div id="cursor" hidden></div>
   <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
   <noscript>このゲームには JavaScript が必要です。</noscript>
@@ -121,6 +121,19 @@
 <script src="memories.js"></script>
 <script src="arcade.js"></script>
 <script src="sounds.js"></script>
+<script src="three.min.js"></script>
+<script src="plateau-data.js"></script>
+<script src="street.js"></script>
+<script src="locations-3d.js"></script>
+<script src="encounters.js"></script>
+<script src="world-3d.js"></script>
+<script src="people-3d.js"></script>
+<script src="town-3d.js"></script>
+<script src="campus-3d.js"></script>
+<script src="hall-3d.js"></script>
+<script src="rooms-3d.js"></script>
+<script src="combat-3d.js"></script>
+<script src="scene-3d.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
