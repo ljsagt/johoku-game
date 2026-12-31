@@ -140,14 +140,18 @@ test('parrying one incoming sheet reflects its nearby sender, while the upgraded
   }
 });
 
-test('a guard can expire, stop one hand or interrupt the announced second hand with a counter',()=>{
-  for(const [id,delay,count] of [['guard',0,2],['guard',.8,1],['counter',.8,0]]){
+test('guard can catch either instant hand and a counter interrupts the follow-up',()=>{
+  for(const [id,delay,hp] of [['guard',.4,84],['guard',1,87],['counter',.4,100]]){
     const d=encounter(id,{kind:'shorinjiMatch'});
     d.fight.step(delay);
     assert.ok(d.use());
-    d.fight.step(2.4-delay);
-    assert.equal(d.profile.hp,[100,84,71][count],id);
+    d.fight.step(2.15-delay);
+    assert.equal(d.profile.hp,hp,id+' at '+delay);
   }
+  const early=encounter('guard',{kind:'shorinjiMatch',items:{club:'hand'}});
+  assert.ok(early.use());
+  early.fight.step(4.1);
+  assert.equal(early.profile.hp,71,'the guard expires while the opponent is still silenced');
 });
 
 test('one piece splits into three diverging shots with travel time, one hit per student',()=>{
@@ -179,4 +183,31 @@ test('returning chalk turns at the classroom wall and stays in its original lane
   d.fight.step(.34,{x:1});
   assert.ok(d.fight.player.x>465);
   assert.equal(d.view().hits.length,2);
+});
+
+test('a throw stops the rest of a flurry but cannot recall chalk already in flight',()=>{
+  for(const id of ['combo','shorinji','return']){
+    const profile={...JohokuSchool.fresh(),year:2,level:6,membership:'shorinji',
+      learned:['combo','scatter','return'],technique:id==='shorinji'?'combo':id};
+    const f=JohokuCombat.create({kind:'dojo',year:2,profile});
+    const coach=f.frame.people.find(a=>a.chief).actor;
+    // Start a skill a fraction of a second before the coach's second throw.
+    f.step(1/60);
+    f.step(coach.wait-.07);
+    const before=coach.resolve;
+    assert.ok(f.act(id==='shorinji'?'special':'technique'),id);
+    const first=coach.resolve;
+    f.step(.35);
+    assert.ok(f.frame.people[0].appearance.thrown>0);
+    if(id==='return'){
+      assert.equal(first,before);
+      assert.ok(coach.resolve<first,'projectiles still travel independently');
+    }else{
+      assert.ok(first<before);
+      assert.equal(coach.resolve,first,'no more '+id+' hits in the air');
+      assert.ok((id==='combo'?f.techniqueWait:f.specialWait)>0,'interrupting is not a free recast');
+      f.step(.45);
+      assert.equal(coach.resolve,first,'no deferred hits on landing');
+    }
+  }
 });

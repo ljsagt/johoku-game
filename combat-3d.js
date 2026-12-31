@@ -151,6 +151,12 @@
       const kind=s.encounter?.street&&!hero&&!s.encounter.adult?'rival':appearance.kind;
       fighter(person,hero?'hero':'opponent'+a.slot,area.to,a,{...appearance,kind});
       if(hero||a===inspector||!a.resolve)continue;
+      if(fight.friendly){
+        ring(q,gold,.54);
+        const label=project(a,2.11);
+        bar(label,1,102,gold);words({x:label.x,y:label.y-16},leader,gold);
+        continue;
+      }
       const top=project(a,kind==='cartographer'?2.45:chief?2.11:1.97),color=a.weak>time?gold:red;
       if(!visible(q,70)){pointer(q,red,{x:a.x,y:a.y-23});continue;}
       ring(q,a===focus?'#fff0b8':color,chief?.54:.42);
@@ -159,6 +165,10 @@
       hit(project(a,.82),Math.max(43,scale*.97),Math.max(58,scale*1.68),{x:a.x,y:a.y-23},7);
     }
     for(const a of frame.shots){
+      if(a.type==='desk'){
+        JohokuCombat.drawDesk(g,a,project);
+        continue;
+      }
       const q=project(a,.94);
       const tail=project({x:a.x-a.vx*.057,y:a.y-a.vy*.057},.94);
       g.beginPath();g.moveTo(tail.x,tail.y);g.lineTo(q.x,q.y);g.lineWidth=4;g.strokeStyle='#e64220bf';g.stroke();

@@ -498,29 +498,47 @@
       });
     }
     const group=room(label),selected=group.tag==='選抜クラス';
+    // Both I groups share the same occupied desks as the boys move up a year.
+    const classI=label==='高2I組'||label==='高3I組',layoutYear=classI?6:group.year;
     const desks=[];
     for(const y of rows)for(const x of columns){
-      const i=desks.length,slot=(i*13+group.n*5+group.year*7)%16;
+      const i=desks.length,slot=(i*13+group.n*5+layoutYear*7)%16;
       const reader=selected?[5,6,5,4,6][slot%5]:4+slot%4;
       desks.push({x,y,tile:slot<(selected?10:4)?reader:(i+group.n)%4});
     }
     const space=Object.assign(walker(actor,classroom,240),{label,floor,desks,seating,entry:seating});
-    if(label==='高3I組')recess(space);
+    if(classI)recess(space,group.year);
     return space;
   }
 
-  function recess(space){
-    const boy=(id,name,variant)=>({id,name,variant,kind:'student',year:6,honors:true,hasBag:false,
+  function recess(space,year){
+    const boy=(id,name,variant)=>({id,name,variant,kind:'student',year,honors:true,hasBag:false,
       dir:0,moving:false,phase:0,pose:'idle'});
-    const seated=(id,name,variant,seat)=>{
+    const seated=(a,seat)=>{
       const {x,y}=space.desks[seat];
-      return {...boy(id,name,variant),seat,x:x-12,y,pose:id==='hata'?'sleep':'sit'};
+      return {...a,seat,x:x-12,y,pose:a.id==='hata'?'sleep':'sit'};
     };
-    const asako=boy('asako','朝子',4),tatsuya=boy('tatsuya','達也',1);
+    space.approachClassmate=a=>{
+      if(a.seat!==undefined)space.go(a.x,a.y,a);
+      else{
+        const spots=[[-62,0],[62,0],[0,-44],[0,44]].map(([x,y])=>({x:a.x+x,y:a.y+y}))
+          .filter(q=>space.walkable(q.x,q.y))
+          .sort((u,v)=>distance(u,space.actor)-distance(v,space.actor));
+        const near=spots[0];
+        space.go(near.x,near.y,a);
+      }
+    };
+    const asako=boy('asako','浅子',4);
+    const kuramitsu=seated(boy('kuramitsu','倉光',5),1),tamura=seated(boy('tamura','田村',0),11);
+    if(year===5){
+      space.classmates=[seated(asako,12),seated(boy('chinri','チンリー',2),6),tamura,kuramitsu];
+      space.moveClassmates=()=>{};
+      return;
+    }
+    const tatsuya=boy('tatsuya','達也',1);
     const calls=['','ウフー','ウフフー','アサコー！','',''];
     const fuku={...boy('fukushima','福島',3),x:490,y:463,dir:.86,robe:true,martial:'shorinji'};
-    space.classmates=[seated('hata','畑',2,12),seated('kuramitsu','倉光',5,1),
-      seated('tamura','田村',0,11),asako,tatsuya,fuku];
+    space.classmates=[seated(boy('hata','畑',2),12),kuramitsu,tamura,asako,tatsuya,fuku];
     // Follow the same four aisles, one second apart. Cutting the corners
     // toward the runner's current position would take Tatsuya through the desks.
     let progress=45,time=0;
@@ -549,16 +567,6 @@
       fuku.say=phase<.87?(kick?'力愛不二':'拳禅一如'):'';
     };
     space.moveClassmates(0);
-    space.approachClassmate=a=>{
-      if(a.seat!==undefined)space.go(a.x,a.y,a);
-      else{
-        const spots=[[-62,0],[62,0],[0,-44],[0,44]].map(([x,y])=>({x:a.x+x,y:a.y+y}))
-          .filter(q=>space.walkable(q.x,q.y))
-          .sort((u,v)=>distance(u,space.actor)-distance(v,space.actor));
-        const near=spots[0];
-        space.go(near.x,near.y,a);
-      }
-    };
   }
   globalThis.JohokuHall={create,study,seating,serviceEntry,room,duty,senior,wingName,stride,scale,inset,landing,fromEntrance,
     flight,floor,address,services,passage,nextDoor,floorSpace,walker};

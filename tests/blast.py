@@ -122,7 +122,15 @@ with sync_playwright() as pw:
             page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=30000)
         finally:
             page.keyboard.up("Space")
-        page.locator("#dock [data-do=guide]").filter(has_text="黒板の「糖」").tap()
+        page.locator("#dock [data-do=guide]").filter(has_text="高2I組").tap()
+        tap("高2I組に入る")
+        page.locator("#game[data-view=study][data-combat]").wait_for()
+        page.locator("#speech").tap()
+        page.locator("#speech").tap()
+        tap("約束の日へ")
+        tap("高2I組に戻る")
+        page.locator("#dock [data-do=guide]").filter(has_text="高2C組").tap()
+        tap("高2C組に入る")
         view("sugar")
         tap("凍に直す")
         assert not saved().get("charred"), "correcting the typo must leave the Pajero alone"

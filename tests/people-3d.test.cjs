@@ -144,11 +144,71 @@ test('Jami stands shorter and broader than a patrol teacher, including in profil
     assert.ok(Math.abs(bounds.min.y)<.015,'the shoes stay on the mat');
     return bounds.getSize(new THREE.Vector3());
   };
-  const patrol=measure(''),jami=measure('dojo');
-  assert.ok(jami.y<patrol.y*.95,'distinctly shorter at the same zoom');
+  const patrol=measure(''),jami=measure('math'),judo=measure('dojo');
+  assert.ok(jami.y<patrol.y*.95&&jami.y<judo.y*.95,'distinctly shorter at the same zoom');
   assert.ok(jami.x>patrol.x*1.1,'broad shoulders');
   assert.ok(jami.z>patrol.z*1.08,'stockier from the side too');
+  assert.ok(judo.x>patrol.x*1.1,'a broad shoulder line under the gi');
   people.dispose();
+});
+
+test('the maths teacher kicks along the aim line and both teachers follow through with a two-handed throw',t=>{
+  const {frame,bodies,bone,people}=crowd();
+  t.after(()=>people.dispose());
+  for(const dir of [0,Math.PI/2,Math.PI,-Math.PI/2])for(const punchSide of [-1,1]){
+    const forward=p=>(p.x-3)*Math.cos(dir)+(p.z-7)*Math.sin(dir);
+    const kick=swing=>{
+      const [tip]=frame({kind:'teacher',coach:'math',dir,pose:'kick',melee:'kick',punchSide,swing});
+      return {tip,heel:bone(punchSide===1?'left shoe':'right shoe'),support:bone(punchSide===1?'right shoe':'left shoe')};
+    };
+    const ready=kick(0),body=bodies()[0],strike=kick(.4),finish=kick(1);
+    assert.ok(forward(strike.heel)>.77&&strike.heel.y>.74);
+    assert.ok(strike.support.distanceTo(ready.support)<.001&&finish.heel.distanceTo(ready.heel)<.001);
+    assert.ok(Math.abs(strike.tip.lift-strike.heel.y)<.1,'kick contact belongs at the foot, not the guarding hand');
+    for(const coach of ['math','dojo']){
+      const move=swing=>{
+        frame({kind:'teacher',coach,dir,pose:'attack',melee:'throw',punchSide,swing});
+        return ['left','right'].map(side=>bone(side+' hand'));
+      };
+      const start=move(.12),release=move(.4),end=move(1);
+      if(coach==='math')assert.equal(bodies()[0],body,'changing attack keeps the same skin');
+      for(let i=0;i<2;i++){
+        assert.ok(forward(release[i])>forward(end[i])+.15,'both hands reach forward');
+        if(coach==='dojo')assert.ok(start[i].y>release[i].y+.28,'turn the grip down towards the tatami');
+        else assert.ok(start[i].y<release[i].y-.10,'lift the desk before letting go');
+      }
+    }
+  }
+});
+
+test('a judo throw rolls the same pupil over the shoulder, onto the mat and back into guard',t=>{
+  const {frame,bodies,bone,people}=crowd();
+  t.after(()=>people.dispose());
+  for(const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    const actor={kind:'hero',year:2,dir,pose:'guard',lift:1.8};
+    const at=thrown=>{
+      frame({...actor,thrown});
+      return {head:bone('head'),foot:bone('left shoe'),hip:bone('waist')};
+    };
+    const ready=at(),m=bodies()[0],up=at(.25),flip=at(.5),land=at(.75);
+    assert.ok(up.hip.y>ready.hip.y+.38,'lifted above the thrower’s shoulder');
+    assert.ok((up.head.x-up.hip.x)*Math.cos(dir)+(up.head.z-up.hip.z)*Math.sin(dir)>.32,'head leads');
+    assert.ok(flip.foot.y>flip.head.y+.6,'feet clear the shoulder');
+    assert.ok(land.hip.y<ready.hip.y-.32&&Math.abs(land.hip.y-land.head.y)<.19,'back on the tatami');
+    assert.deepEqual(at(1),ready);
+    assert.deepEqual(at(),ready,'the following frame has no residual spin');
+    assert.equal(bodies()[0],m,'same clothes and skin throughout');
+    if(dir===0)for(let i=0;i<=40;i++){
+      at(i/40);
+      const sole=new THREE.Box3().setFromObject(m,true).min.y-actor.lift;
+      assert.ok(sole>-.025,'above the local mat at frame '+i+': '+sole);
+    }
+    for(const melee of ['bag','broom','ruler','wipe']){
+      frame({...actor,melee,hasBag:false,thrown:.75});
+      const floor=new THREE.Box3().setFromObject(bodies()[0],true).min.y-actor.lift;
+      assert.ok(floor>-.025,melee+' stays in the raised hand above the mat: '+floor);
+    }
+  }
 });
 
 test('both fists reach full extension at combat contact, return to guard and keep a foot planted in eight directions',()=>{
@@ -173,7 +233,7 @@ test('both fists reach full extension at combat contact, return to guard and kee
 test('the four coaches have individually sculpted heads with depth, and every tool swings from the hand',()=>{
   const {frame,bodies,people}=crowd();
   const widths=new Set();
-  for(const coach of ['recruit','dojo','turf','physics']){
+  for(const coach of ['recruit','math','turf','physics']){
     frame({kind:'teacher',coach});
     const m=bodies()[0],{position,skinIndex}=m.geometry.attributes;
     const index=m.skeleton.bones.indexOf(m.skeleton.getBoneByName('head'));
@@ -197,7 +257,7 @@ test('the four coaches have individually sculpted heads with depth, and every to
 test('subject teachers keep their own faces and equipment on the moving rig',()=>{
   const {frame,bodies,people}=crowd();
   function teacher(coach,pose){
-    frame({kind:'teacher',coach,pose,swing:.5,dir:-1.7,variant:2});
+    frame({kind:'teacher',coach,pose,swing:.5,dir:-1.7,variant:2,martial:coach==='dojo'?'judo':''});
     const m=bodies()[0],{position,skinIndex,uv,color}=m.geometry.attributes;
     const face=new Set(),points=[];
     for(let i=0;i<position.count;i++){
@@ -208,6 +268,17 @@ test('subject teachers keep their own faces and equipment on the moving rig',()=
     }
     return {face:[...face],points};
   }
+  const literature=teacher('kuramoto','idle');
+  assert.deepEqual(literature.face,[40],'own portrait, separate from the other teachers');
+  const head=literature.points.filter(p=>p.part==='head');
+  assert.ok(head.some(p=>p.y>19&&p.r>.63&&p.b>.5)&&head.some(p=>p.y>19&&p.r<.15),'salt and pepper hair');
+  for(const side of [-1,1]){
+    const lens=head.filter(p=>p.x*side>1&&p.x*side<6&&p.z>9&&p.r<.15);
+    assert.ok(lens.some(p=>p.y>13.25)&&lens.some(p=>p.y<10.9),'small round spectacles');
+  }
+  assert.ok(literature.points.some(p=>p.part==='waist'&&p.r>.7&&p.g>.7&&p.b>.7),'white shirt');
+  assert.ok(literature.points.some(p=>p.part==='left sleeve'&&p.r>.05&&p.r<.16&&p.g*2<p.r&&p.b<p.g),'dark brown jacket');
+  assert.ok(literature.points.some(p=>p.part==='grip'&&p.r>.12&&p.r>p.g*5),'burgundy book cover');
   for(const pose of ['guard','attack','down']){
     const arts=teacher('artist',pose),english=teacher('english',pose),physics=teacher('physics',pose),master=teacher('kendo',pose);
     assert.equal(new Set([arts,english,physics,master].map(v=>v.face.join('/'))).size,4,'each teacher has his own face');
@@ -220,8 +291,30 @@ test('subject teachers keep their own faces and equipment on the moving rig',()=
     assert.ok(band.some(p=>p.z<-12&&p.y>16),'white headband visible around the back of the hair');
     assert.ok(band.every(p=>p.z<7||p.y>16),'keep his eyes clear');
     assert.ok(master.points.some(p=>p.part==='left shin'&&p.b>p.r*2&&Math.abs(p.x)>11),'long indigo hakama');
+    const coach=teacher('dojo',pose),math=teacher('math',pose);
+    assert.notDeepEqual(coach.face,math.face,'the maths teacher and judo coach have distinct portraits');
+    assert.ok(math.face.every(cell=>[38,39,46,47].includes(cell)),'Jami retains the second sculpted texture');
+    for(const part of ['waist','left sleeve','right sleeve','left thigh','right thigh'])
+      assert.ok(coach.points.some(p=>p.part===part&&Math.min(p.r,p.g,p.b)>.4),'white gi on '+part);
+    assert.ok(coach.points.some(p=>p.part==='waist'&&p.y>3&&p.y<11&&Math.abs(p.x)>16&&Math.max(p.r,p.g,p.b)<.03),
+      'a black belt wraps all the way around the waist');
   }
   people.dispose();
+});
+
+test('Kuramoto carries a schoolbook against his chest as he walks',t=>{
+  const {frame,bone,people}=crowd();
+  t.after(()=>people.dispose());
+  for(const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    for(const phase of [0,Math.PI/2,-Math.PI/2]){
+      const [hit]=frame({kind:'teacher',coach:'kuramoto',dir,moving:phase!==0,phase});
+      assert.equal(hit,undefined,'no attack');
+      const book=bone('grip'),waist=bone('waist');
+      assert.ok(book.distanceTo(bone('right hand'))<.1,'keep a hand wrapped around the cover');
+      assert.ok(book.y>waist.y+.16&&book.y<waist.y+.37,'book is held at chest height');
+      assert.ok((book.x-waist.x)*Math.cos(dir)+(book.z-waist.z)*Math.sin(dir)>.12,'book clears the shirt');
+    }
+  }
 });
 
 test('the soccer coach wears maroon and matches dialogue portrait 12, never the kendo master',()=>{
@@ -376,7 +469,7 @@ test('downed figures rest across the impact point, with no walking, attacks or f
   const {frame,bodies,people}=crowd();
   const lift=1.7;
   for(const actor of [
-    {kind:'enemy',year:1},{kind:'enemy',variant:5},{kind:'teacher',coach:'dojo'},
+    {kind:'enemy',year:1},{kind:'enemy',variant:5},{kind:'teacher',coach:'math'},{kind:'teacher',coach:'dojo',martial:'judo'},
     {kind:'passer',variant:1},{kind:'visitor'},{kind:'cartographer'},
     {kind:'enemy',martial:'kendo'},{kind:'enemy',sport:'archery'},{kind:'enemy',sport:'basket'}
   ]){

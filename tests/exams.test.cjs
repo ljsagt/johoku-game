@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 for(const file of ['school','campus','walk','hallway','combat','combat-3d'])require('../'+file+'.js');
 const subjects={
-  english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],
+  english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],math:[3,'ジャミ'],
   artist:[4,'ザビエル'],geography:[5,'ガンダム'],physics:[6,'ハッタリ先生']
 };
 
@@ -46,7 +46,7 @@ test('each scheduled practical starts with its instructor, never pupils or PE re
 });
 
 test('on entering a classroom the examiner starts in the open centre aisle, within sight on phones',()=>{
-  for(const exam of ['english','artist','geography','physics']){
+  for(const exam of ['english','math','artist','geography','physics']){
     const {fight,boss}=duel(exam);
     assert.ok(boss.x>468&&boss.x<554,exam+' must start clear of desk groups');
     assert.ok(Math.abs(boss.y-fight.player.y)<20,exam+' should not appear behind the top bar');
@@ -153,9 +153,15 @@ test('the mandatory geography duel still switches between a fixed rifle lane and
     const {boss,fight,tell}=duel('geography');
     assert.ok(boss);
     Object.assign(fight.player,{x:boss.x-range,y:boss.y});
-    const cast=tell();
-    assert.equal(cast.type,weapon);
-    assert.ok(cast.path.length>2);
+    if(weapon==='saber'){
+      fight.step(1.1);
+      assert.ok(!boss.cast);
+      assert.ok(fight.frame.effects.some(e=>e.type==='saber'&&e.path.length>2));
+    }else{
+      const cast=tell();
+      assert.equal(cast.type,weapon);
+      assert.ok(cast.path.length>2);
+    }
   }
   const {tell}=duel('kendo');
   const cast=tell();
@@ -167,19 +173,20 @@ test('both renderers show the actual danger lines, safe centre and released lett
   globalThis.JohokuRooms={draw(){}};
   globalThis.JohokuPeople={draw(){}};
   globalThis.JohokuHallArt={desk(){}};
-  for(const exam of ['english','physics','artist']){
+  for(const exam of ['english','physics','artist','math']){
     const {fight,space,tell}=duel(exam);
-    const cast=tell(),lines=[],labels=[];
+    const cast=tell(),lines=[],labels=[],timber=[];
     const g=new Proxy({
       measureText:s=>({width:s.length*12}),
       createLinearGradient:()=>({addColorStop(){}}),
       createRadialGradient:()=>({addColorStop(){}}),
+      fill(){if(this.fillStyle==='#dda666')timber.push(lines.at(-1));},
       fillText:s=>labels.push(s),
       lineTo:(x,y)=>lines.push({x,y}),
       ellipse:(x,y,r)=>lines.push({x:x+r,y})
     },{get:(o,k)=>o[k]??(()=>{})});
     function render(world){
-      lines.length=labels.length=0;
+      lines.length=labels.length=timber.length=0;
       if(world)JohokuCombat3D.draw({
         g,w:960,h:600,area:{to:p=>p},project:p=>p,scale:65,visible:()=>true,
         person(){},ring(){},tag(){},hit(){}
@@ -198,6 +205,11 @@ test('both renderers show the actual danger lines, safe centre and released lett
     for(const world of [false,true]){
       render(world);
       if(cast.glyph)assert.ok(labels.includes(cast.glyph));
+      if(exam==='math'){
+        const shot=fight.frame.shots[0];
+        assert.equal(timber.length,1,'a single wooden desk must be visible on its real flight path');
+        assert.ok(Math.hypot(timber[0].x-shot.x,timber[0].y-shot.y)<130);
+      }
     }
   }
 });
@@ -217,4 +229,91 @@ test('sidestepping after the tell avoids the first English and physics volleys, 
     assert.equal(outcomes[0],outcomes[1]);
     assert.equal(outcomes[0]===100,dodge,exam+' dodge');
   }
+});
+
+test('Jami kicks at contact without a forecast and throws one real desk down a locked line from farther away',()=>{
+  for(const sidestep of [true,false]){
+    const {boss,fight,profile}=duel('math');
+    assert.equal(fight.frame.leader,'ジャミ');
+    assert.equal(fight.frame.people[1].appearance.coach,'math');
+    assert.equal(fight.isTeacher,false,'no PE confiscation, objections or lawyer in maths');
+    Object.assign(boss,{x:507,y:353,wait:0});
+    Object.assign(fight.player,{x:594,y:353});
+    fight.step(1/60);
+    const pose=fight.frame.people[1].appearance;
+    assert.equal(pose.pose,'kick');
+    assert.equal(pose.melee,'kick');
+    assert.ok(!boss.cast && !fight.frame.shots.length);
+    assert.ok(profile.hp<100);
+    const hp=profile.hp;
+    fight.step(.7);
+    assert.equal(profile.hp,hp);
+    Object.assign(boss,{x:507,y:353,wait:0});
+    Object.assign(fight.player,{x:842,y:353});
+    fight.step(1/60);
+    const cast=boss.cast;
+    assert.equal(cast?.type,'desk');
+    assert.equal(cast.rays.length,1);
+    assert.match(cast.text,/机/);
+    assert.ok(cast.end-cast.start>.55);
+    const {dir}=cast.rays[0];
+    if(sidestep)fight.player.y-=140;
+    fight.step(cast.end-fight.frame.time+.08);
+    const desks=fight.frame.shots;
+    assert.equal(desks.length,1);
+    assert.equal(desks[0].type,'desk');
+    assert.equal(desks[0].dir,dir,'ducking does not cause the desk to change course');
+    assert.equal(profile.hp,hp,'no damage before the desk arrives');
+    fight.step(1.1);
+    assert.equal(fight.frame.shots.length,0);
+    assert.equal(profile.hp<hp,!sidestep);
+  }
+});
+
+test('Kuramoto and the pupil stay standing, unhurt and unarmed throughout the combat cut-in',()=>{
+  const lesson=JohokuSchool.stages[4].find(s=>s.exam==='literature');
+  for(const skip of [false,true]){
+    const space=JohokuHall.study(lesson.room,'classroom');
+    const profile={...JohokuSchool.fresh(),year:5,hp:4,club:'hand',weapon:1,owned:['wipe','chalk'],bad:100};
+    const saved=structuredClone(profile);
+    const f=JohokuCombat.create({...lesson,kind:'classroom',year:5,profile,space,armed:true});
+    const teacher=f.frame.people.find(a=>a.chief);
+    assert.equal(teacher.appearance.coach,'kuramoto');
+    const resolve=teacher.actor.resolve;
+    assert.ok(f.friendly&&!f.armed&&!f.isEnemy(teacher.actor.x,teacher.actor.y));
+    assert.match(f.objective,/国語/);
+    let heardReply=false;
+    for(let n=0;n<900&&f.status==='playing';n++){
+      for(const cmd of ['fire','secondary','area','door','eat','special','technique','lawyer','object'])
+        assert.equal(f.act(cmd,teacher.actor),false,cmd);
+      if(skip&&[10,35].includes(n))assert.ok(f.act('listen'));
+      f.step(1/60,{x:-1,fire:true,secondary:true,aim:teacher.actor});
+      heardReply ||= f.reply;
+      assert.ok(f.frame.people.every(a=>a.appearance.pose==='idle'&&!a.actor.cast&&!a.actor.retired));
+      assert.equal(f.frame.shots.length+f.frame.effects.length,0);
+      if(skip&&n===36)assert.fail('both lines were acknowledged');
+    }
+    assert.ok(heardReply);
+    assert.equal(f.status,'won');
+    assert.equal(teacher.actor.resolve,resolve);
+    assert.deepEqual(profile,saved,'books, bento, chalk and HP are untouched');
+  }
+});
+
+test('the 2D literature scene leaves the top of the phone screen to the dialogue',()=>{
+  globalThis.JohokuRooms={draw(){}};
+  globalThis.JohokuPeople={draw(){}};
+  globalThis.JohokuHallArt={desk(){}};
+  const space=JohokuHall.study('高2I組','classroom');
+  const profile={...JohokuSchool.fresh(),year:5,hp:1,club:'track'};
+  const lesson=JohokuCombat.create({exam:'literature',kind:'classroom',year:5,profile,space});
+  const lines=[];
+  let saves=0;
+  const ctx=new Proxy({
+    save(){saves++;},restore(){saves--;},fillText:s=>lines.push(s),
+    measureText:s=>({width:s.length*12}),createLinearGradient:()=>({addColorStop(){}})
+  },{get:(obj,k)=>obj[k]??(()=>{})});
+  lesson.draw(ctx,0,570);
+  assert.deepEqual(lines,['倉本先生'],'keep the name above him without the duplicate combat panel or assist tip');
+  assert.equal(saves,0,'the classroom camera should not move the next frame');
 });

@@ -7,21 +7,39 @@ require('../hallway.js');
 require('../icons.js');
 const {JohokuHall:H,JohokuSchool:S,JohokuCampus:C}=globalThis;
 
-test('the six boys belong to 高3I組, with three distinct desks and no extra seat in the aisles',()=>{
-  for(const {label} of C.classrooms){
+test('the four boys sit through 高2I組 Japanese class and the aisle chase belongs to 高3I組 only',()=>{
+  const rosters={
+    '高2I組':['浅子','チンリー','田村','倉光'],
+    '高3I組':['浅子','達也','福島','倉光','田村','畑']
+  };
+  for(const {label,year} of C.classrooms){
     const space=H.study(label);
-    if(label!=='高3I組'){assert.equal(space.classmates,undefined);continue;}
+    if(!rosters[label]){assert.equal(space.classmates,undefined);continue;}
     const boys=space.classmates;
-    assert.deepEqual(boys.map(a=>a.name).sort(),['朝子','達也','福島','倉光','田村','畑'].sort());
-    assert.ok(boys.every(a=>a.year===6&&a.kind==='student'&&a.honors));
+    assert.deepEqual(boys.map(a=>a.name).sort(),rosters[label].sort());
+    assert.ok(boys.every(a=>a.year===year&&a.kind==='student'&&a.honors));
     const seated=boys.filter(a=>a.seat!==undefined);
-    assert.equal(seated.length,3);
-    assert.equal(new Set(seated.map(a=>a.seat)).size,3);
+    assert.equal(seated.length,year===5?4:3);
+    assert.equal(new Set(seated.map(a=>a.seat)).size,seated.length);
     for(const a of seated){
       const d=space.desks[a.seat];
       assert.ok(d.tile>=4&&a.y===d.y&&Math.abs(a.x-d.x)<24);
       assert.equal(a.pose,a.name==='畑'?'sleep':'sit');
     }
+  }
+});
+
+test('the returning boys keep their faces and desks when they advance a year',()=>{
+  const juniors=H.study('高2I組'),seniors=H.study('高3I組');
+  const before=juniors.classmates.map(a=>({...a}));
+  juniors.moveClassmates(4);
+  assert.deepEqual(juniors.classmates,before,'no runners or practice bouts during Japanese class');
+  assert.equal(before.find(a=>a.id==='chinri').name,'チンリー');
+  for(const id of ['asako','tamura','kuramitsu']){
+    const a=before.find(b=>b.id===id),b=seniors.classmates.find(c=>c.id===id);
+    assert.equal(a.name,b.name);
+    assert.equal(a.variant,b.variant);
+    if(id!=='asako')assert.deepEqual([a.x,a.y],[b.x,b.y]);
   }
 });
 
@@ -51,8 +69,8 @@ test('the two runners follow the same clear loop while Fukushima alternates stri
   for(const key of ['run','attack:拳禅一如','kick:力愛不二'])assert.ok(seen.has(key),key);
 });
 
-test('a tap leads to each boy on foot and an interrupted approach never opens a dialogue',()=>{
-  const room=H.study('高3I組');
+for(const label of ['高2I組','高3I組'])test(label+' lets a tap lead to each boy on foot and cancels interrupted dialogue',()=>{
+  const room=H.study(label);
   for(const a of room.classmates){
     room.approachClassmate(a);
     let result;

@@ -309,6 +309,18 @@ test('the kendo adviser introduces his own club, leaving the senior as the pract
   assert.equal(S.martial.kendo.name,'剣道部');
 });
 
+test('the coach tips give no false promise of a floor warning at close range',()=>{
+  for(const style of ['judo','shorinji']){
+    assert.doesNotMatch(S.martial[style].hint,/赤い円/);
+    assert.match(S.martial[style].hint,/予告なし/);
+  }
+  for(const hint of [S.martial.kendo.hint,S.stages[1][3].hint,S.stages[4][3].hint]){
+    assert.match(hint,/予告なし/);
+    assert.match(hint,/帯/,'the distant lunge and rifle can still be sidestepped');
+  }
+  assert.equal(S.orders.math,undefined);
+});
+
 test('a first sparring win signs the club up early without advancing the year or repeating the prize', () => {
   const p=S.fresh();
   for (const id of ['judo','kendo','shorinji','basket','archery']) {

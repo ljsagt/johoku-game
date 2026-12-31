@@ -54,9 +54,9 @@ function staffScene() {
   };
 }
 
-test('three coaches turn with the body and lower their heads to charge, without flipping a flat portrait',()=>{
+test('the three teachers keep their own turntables and the judo coach never borrows Jami’s face',()=>{
   const {actor,images,photos}=staffScene();
-  for(const [row,coach] of ['recruit','dojo','turf'].entries()){
+  for(const [row,coach] of ['recruit','math','turf'].entries()){
     for(const pose of ['guard','attack']){
       for(let i=0;i<32;i++){
         const dir=Math.PI/2-i*Math.PI/16;
@@ -65,6 +65,7 @@ test('three coaches turn with the body and lower their heads to charge, without 
       }
     }
   }
+  actor({coach:'dojo',martial:'judo'});
   actor({coach:'soccer'});
   actor({coach:'turf',kind:'student'});
   images.headsArt.complete=false;
@@ -218,10 +219,11 @@ test('the lightweight subject teachers retain their classroom or dojo details as
   function clothes(coach,dir){
     const colors=new Set(),rings=[];
     const g=new Proxy({createLinearGradient:()=>({addColorStop(i,color){colors.add(color);}}),
+      fill(){colors.add(this.fillStyle);},
       ellipse(x,y,w,h){if(w>9&&y<-12&&h<6)rings.push([x,y,w,h]);},
       stroke(){colors.add(this.strokeStyle);}},
       {get:(target,k)=>target[k]??(()=>{})});
-    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach,dir,pose:'guard'});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach,dir,pose:'guard',martial:coach==='dojo'?'judo':''});
     return {colors,rings};
   }
   for(const dir of [Math.PI/2,-Math.PI/2,0]){
@@ -230,6 +232,30 @@ test('the lightweight subject teachers retain their classroom or dojo details as
     assert.ok(artist.colors.has('#14243d'),'navy quarter zip');
     assert.ok(english.colors.has('#745043'),'tweed jacket');
     assert.ok(master.colors.has('#d9994f'),'shinai');
+    const judo=clothes('dojo',dir);
+    assert.ok(judo.colors.has('#eae6da')&&judo.colors.has('#141318'),'white gi and black belt on both sides');
+    assert.ok(judo.colors.has('#535355'),'close-cropped grey hair');
+    assert.ok(!judo.colors.has('#d9994f'),'no bamboo sword in the dojo');
+  }
+});
+
+test('Kuramoto keeps his smile, wire glasses and schoolbook as he walks to class',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  for(const moving of [false,true]){
+    const colors=new Set(),lenses=[];
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(i,c){colors.add(c);}}),
+      fill(){colors.add(this.fillStyle);},stroke(){colors.add(this.strokeStyle);},
+      ellipse(x,y,w,h){if(w>1.9&&w<2.6&&h>1.5&&h<2&&y>1&&y<3)lenses.push(x);}},
+      {get:(o,k)=>o[k]??(()=>{})});
+    const hit=scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach:'kuramoto',
+      height:120,dir:Math.PI/2,moving,phase:1.45});
+    assert.equal(hit,undefined,'no attack');
+    assert.ok(colors.has('#51372b')&&colors.has('#eae6da'),'dark tweed, white shirt');
+    assert.ok(colors.has('#f4f0df')&&colors.has('#535355'),'white and charcoal strands');
+    assert.equal(lenses.length,2,'two small oval lenses');
+    assert.ok(colors.has('#62251c'),'a smile');
+    assert.ok(colors.has('#812a32')&&colors.has('#f0dca7'),'schoolbook cover and pages');
   }
 });
 
@@ -431,9 +457,48 @@ test('the lightweight models show growth and individual teacher builds, anchored
     assert.ok(last.shoulders>first.shoulders*1.1,'shoulders broaden relative to height');
     assert.ok(first.head>last.head*1.05,'head growth is slower than torso growth');
   }
-  const patrol=measure(2,{kind:'teacher'}),jami=measure(2,{kind:'teacher',coach:'dojo'});
-  assert.ok(jami.height<patrol.height*.95,'Jami is shorter on the same floor');
+  const patrol=measure(2,{kind:'teacher'}),jami=measure(3,{kind:'teacher',coach:'math'});
+  const judo=measure(2,{kind:'teacher',coach:'dojo',martial:'judo'});
+  assert.ok(jami.height<patrol.height*.95&&jami.height<judo.height*.95,'Jami is shorter on the same floor');
   assert.ok(jami.shoulders*jami.height>patrol.shoulders*patrol.height*1.1,'his jacket remains wider after scaling');
+  assert.ok(judo.shoulders>patrol.shoulders*1.1,'the judo coach fills out his gi');
+});
+
+test('Jami strikes with his foot and throws with both hands; the judo coach pulls down into the mat',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  const g=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+  for(const dir of [0,Math.PI])for(const punchSide of [-1,1]){
+    const move=(coach,melee,swing)=>scene.window.JohokuPeople.draw(g,0,0,
+      {kind:'teacher',coach,pose:melee==='kick'?'kick':'attack',punchSide,dir,height:120,melee,swing});
+    const kick=move('math','kick',.4),desk=move('math','throw',.4),toss=move('dojo','throw',.4);
+    assert.ok(kick.x*Math.cos(dir)>34&&kick.y<-45,'the raised foot reaches in front of him');
+    assert.ok(Math.abs(move('math','kick',1).x)<18,'the foot returns to guard');
+    assert.ok(desk.y<kick.y-12&&desk.x*Math.cos(dir)>32,'the desk leaves the hands at chest height');
+    assert.ok(toss.y>move('dojo','throw',.12).y+20,'the lapel grip is pulled down');
+  }
+});
+
+test('the lightweight throw rolls around the airborne hip, lands on the back and restores the guard',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function roll(dir,thrown){
+    const turns=[],moves=[];
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(){}}),
+      translate(x,y){moves.push([x,y]);},rotate(a){turns.push(a);}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(g,220,320,{kind:'hero',height:120,pose:'guard',dir,thrown});
+    assert.deepEqual(moves[0],[220,320]);
+    return {turn:turns[0],hip:-moves[1][1]};
+  }
+  for(const dir of [0,Math.PI]){
+    const start=roll(dir,0),lift=roll(dir,.25),flip=roll(dir,.5),land=roll(dir,.75);
+    assert.ok(lift.hip>85&&lift.turn*Math.cos(dir)>1,'rise towards the teacher');
+    assert.ok(Math.cos(flip.turn)<-.95&&flip.hip>78,'inverted above the mat');
+    assert.ok(land.hip>0&&land.hip<38&&Math.abs(Math.cos(land.turn))<.1);
+    assert.deepEqual(roll(dir,1),start);
+    assert.deepEqual(roll(dir),start);
+  }
 });
 
 test('the lightweight geography suit keeps the same size, muzzle and blade contact timing',()=>{
@@ -528,7 +593,7 @@ test('the lightweight down pose lies across the impact point and ignores lingeri
     assert.equal(stack.length,0);
     return points;
   }
-  for(const actor of [{kind:'enemy',year:1},{kind:'teacher',coach:'dojo'},{kind:'passer',variant:1},
+  for(const actor of [{kind:'enemy',year:1},{kind:'teacher',coach:'math'},{kind:'teacher',coach:'dojo',martial:'judo'},{kind:'passer',variant:1},
     {kind:'visitor'},{kind:'cartographer'},{kind:'enemy',martial:'kendo'},{kind:'enemy',sport:'archery'}]){
     const points=trace(actor),x=points.map(p=>p[0]);
     assert.ok(Math.min(...x)<-30&&Math.max(...x)>30,'full body centred over the floor');

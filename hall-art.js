@@ -424,7 +424,7 @@
     return cell;
   }
   function desk(g,u,mate){
-    const key=mate?.id??u.tile;
+    const key=mate?mate.year+'-'+mate.id:u.tile;
     let cell=seats[key];
     if(!cell){
       const art=document.getElementById('desksArt'),bags=document.getElementById('bagsArt');

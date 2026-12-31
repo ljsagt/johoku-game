@@ -66,6 +66,7 @@ with sync_playwright() as pw:
     for year,room,teacher,hint in [
         (1,"中1D組","サザエさん","We"),
         (2,"剣道場","ヒャックマン","踏み込み面"),
+        (3,"中3A組","ジャミ","机"),
         (4,"高1A組","ザビエル","金色の縁"),
         (5,"高2C組","ガンダム","ビームサーベル"),
         (6,"高3I組","ハッタリ先生","λ減衰波")
@@ -108,14 +109,15 @@ with sync_playwright() as pw:
         assert "弁当" in page.locator("dialog[open]").inner_text()
         button("戻る").click()
         if year==5:
-            assert "黒板の「糖」" in page.locator("#dock").inner_text()
+            assert "高2I組" in page.locator("#dock").inner_text()
+            assert "高2I組" in page.locator("#words").inner_text(), "the geography teacher must send the player to Japanese before the car"
         resume()
         assert stored()["stage"] == 4
         assert not errors, errors
         print(engine,year,room,teacher,"PASS")
     # A loss on the pitch must not turn the soccer coach into the kendo instructor.
     page.evaluate("""key=>{
-        const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year:3,stage:3,hp:1,
+        const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year:3,stage:4,hp:1,
             place:'walk',outside:{x:291,y:154},phone:'hidden'});
         localStorage.setItem(key,JSON.stringify(p));
     }""",key)

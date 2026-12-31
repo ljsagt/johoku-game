@@ -219,6 +219,7 @@ footer{bottom:var(--bottom);flex-direction:column;align-items:center;gap:8px}
 #game[data-combat] .key{font-size:13px;min-width:68px;padding:6px;gap:4px;touch-action:none}
 #game[data-combat] .key kbd{position:absolute;left:1px;top:0;padding:2px 3px}
 #game[data-combat] #dock{gap:5px;max-width:100%;flex-wrap:nowrap}
+#game[data-combat] #dock>.key:only-child{grid-column:1/-1}
 #game[data-combat] .key:disabled{color:#d5c6ae}
 #game[data-combat] .key:disabled :is(svg,.item){opacity:.52}
 #game[data-combat] .key :is(svg,.item){width:33px;height:33px}
@@ -242,6 +243,13 @@ dialog[open]{animation:rise .16s ease-out}
 dialog.notes[open]{display:flex;flex-direction:column;overflow:hidden}
 .notes :is(.sheetHead,.choices){flex:none}
 .notes .sheetText{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.reunionPage .reunion{display:block;width:100%;max-height:31vh;object-fit:cover;object-position:50% 60%;border:1px solid #765332;margin-bottom:10px}
+@media (orientation:landscape) and (max-height:560px){
+  dialog.reunionPage{width:min(862px,96vw)}
+  .reunionPage .sheetText{display:grid;grid-template-columns:36% 1fr;gap:12px;padding:8px 12px;line-height:1.42}
+  .reunionPage .reunion{height:100%;max-height:56vh;margin:0;object-position:57% center}
+  .reunionPage .sheetText p{margin:0 0 5px}
+}
 @keyframes rise{from{transform:translateY(10px);opacity:.5}to{transform:translateY(0);opacity:1}}
 dialog::backdrop{background:#0c09068c;backdrop-filter:blur(2px)}
 dialog.scene{margin:calc(var(--top) + 2px) auto auto;width:min(800px,calc(100vw - 34px))}

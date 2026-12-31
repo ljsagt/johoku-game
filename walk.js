@@ -213,21 +213,25 @@
   walls.push({edges:bend,minX:-Infinity,minY:-Infinity,maxX:Infinity,maxY:Infinity});
   const blocking=(x,y)=>walls.find(w=>x>=w.minX&&x<=w.maxX&&y>=w.minY&&y<=w.maxY&&inside(w.edges,x,y));
   const walkable=(x,y)=>inside(boundary,x,y)&&!blocking(x,y);
-  function clear(a,b) {
+  function crossedEdge(a,b) {
     const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
     for (const wall of walls) {
       if(x0>wall.maxX||x1<wall.minX||y0>wall.maxY||y1<wall.minY)continue;
-      let low=0,high=1;
-      for (const {nx,ny,c} of wall.edges) {
+      let low=0,high=1,entry=wall.edges[0];
+      for (const edge of wall.edges) {
+        const {nx,ny,c}=edge;
         const u=a.x*nx+a.y*ny-c,v=b.x*nx+b.y*ny-c;
         if(u<0&&v<0){low=2;break;}
-        if(u<0)low=Math.max(low,u/(u-v));
-        else if(v<0)high=Math.min(high,u/(u-v));
+        if(u<0){
+          const at=u/(u-v);
+          if(at>low){low=at;entry=edge;}
+        }else if(v<0)high=Math.min(high,u/(u-v));
       }
-      if(low<=high)return false;
+      if(low<=high)return entry;
     }
-    return true;
+    return null;
   }
+  const clear=(a,b)=>!crossedEdge(a,b);
 
   // Only the corners need to be considered when routing around buildings.
   const nodes=[{x:154,y:476}];
@@ -323,8 +327,18 @@
         }
         // Slide along a wall instead of locking both axes when one is blocked.
         const dx=actor.x+x*speed,dy=actor.y+y*speed;
-        const tx=walkable(dx,actor.y)&&clear(actor,{x:dx,y:actor.y})?dx:actor.x;
-        const ty=walkable(tx,dy)&&clear({x:tx,y:actor.y},{x:tx,y:dy})?dy:actor.y;
+        let tx=walkable(dx,actor.y)&&clear(actor,{x:dx,y:actor.y})?dx:actor.x;
+        let ty=walkable(tx,dy)&&clear({x:tx,y:actor.y},{x:tx,y:dy})?dy:actor.y;
+        if(tx===actor.x&&ty===actor.y){
+          // At a sloping corner both axis steps can be blocked. Keep only
+          // motion along the wall, checking the whole slide for a second wall.
+          const edge=crossedEdge(actor,{x:dx,y:dy});
+          if(edge?.nx&&edge.ny){
+            const {nx,ny}=edge,d=(x*nx+y*ny)/(nx*nx+ny*ny);
+            const slide={x:actor.x+(x-d*nx)*speed,y:actor.y+(y-d*ny)*speed};
+            if(walkable(slide.x,slide.y)&&clear(actor,slide)){tx=slide.x;ty=slide.y;}
+          }
+        }
         next={x:tx,y:ty};
         if(y<-.5)arrived=entrances.find(s=>Math.abs(tx-s.x)<8&&dy<=s.y-1.5&&actor.y>=s.y-7)?.id;
         const kendo=byId.kendo;

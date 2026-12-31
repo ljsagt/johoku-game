@@ -195,6 +195,22 @@ test('all three car finishes share a rotated body, leaving the empty parking cor
   }
 });
 
+test('holding up past the angled office corner clears the building at different frame rates',()=>{
+  const length=Math.hypot(.32,1);
+  const up={x:-.32/length,y:-1/length,run:true};
+  for(const fps of [24,30,45,60,61,72,90,120]){
+    const trip=create({x:276,y:496});
+    for(let i=0;i<fps;i++){
+      const {x,y}=trip.actor;
+      trip.step(JohokuWalk.unit/fps,up);
+      const dx=trip.actor.x-x,dy=trip.actor.y-y;
+      assert.ok(Math.hypot(dx,dy)<=94*JohokuWalk.unit/fps+1e-8,'sliding must not teleport');
+      for(let n=1;n<=10;n++)assert.ok(walkable(x+dx*n/10,y+dy*n/10),'never cut through the brick corner');
+    }
+    assert.ok(trip.actor.y<481,'the office should slide past at '+fps+' fps');
+  }
+});
+
 test('running cannot skip a narrow post, and planning takes a tangent around the same obstacle',()=>{
   const trip=create({x:275,y:413});
   trip.step(.05,{x:1,y:0,run:true});

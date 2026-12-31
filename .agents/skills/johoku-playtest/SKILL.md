@@ -21,7 +21,8 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 高２の魔法から車の外観維持・別の枠 | `python3 -B tests/blast.py webkit chrome firefox` |
 | 入学初日の名簿、説明、初戦開始と引き返し | `python3 -B tests/introduction.py webkit chrome firefox` |
 | 上級生に絡まれる条件、選抜、勝利と再訪 | `python3 -B tests/seniors.py webkit chrome firefox` |
-| 必須の先生戦５つの開始・作戦・再挑戦・勝利・保存とハルヲの敗北場面 | `python3 -B tests/exams.py webkit` |
+| 各学年の先生戦６つの開始・作戦・再挑戦・勝利・保存とハルヲの敗北場面 | `python3 -B tests/exams.py webkit` |
+| 柔道場の出迎えと本戦、高2I組で攻撃せず終わる国語、同級生４人と授業の再生 | `python3 -B tests/teachers.py webkit chrome firefox` |
 | 主人公の顔の選択、表示、変更とセーブ枠 | `python3 -B tests/portraits.py webkit` |
 | 左右の攻撃、持ち替え・歩行・小画面と再開 | `python3 -B tests/bindings.py webkit` |
 | Chrome で移動と左右の攻撃の同時タッチ、両ボタンとキー入力 | `python3 -B tests/controls.py` |

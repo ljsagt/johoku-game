@@ -61,9 +61,10 @@ test('all 45 numbered doorways use the same floor, lettering and order as the ma
                    ['中1E組','中1D組','中1C組','中1B組','中1A組']);
 });
 
-test('the lesson needs the exact classroom, including collecting the magic chalk and revisiting the 高2C組 blackboard', () => {
+test('each lesson leads to its classroom, including 高2I組 Japanese before returning to the 高2C組 chalkboard', () => {
   const actual=S.stages.flat().filter(s=>s.room).map(s=>s.room);
-  assert.deepEqual(actual,['中1A組','中1B組','中1D組','中3F組','中3F組','高1A組','高2C組','高2C組','高2C組','高2C組','高3I組','高3I組','高3I組']);
+  assert.deepEqual(actual,['中1A組','中1B組','中1D組','中3F組','中3F組','中3A組','高1A組',
+    '高2C組','高2C組','高2C組','高2I組','高2C組','高3I組','高3I組','高3I組']);
   for(const s of S.stages.flat()){
     if(s.room)assert.ok(C.classrooms.some(r=>r.label===s.room));
   }

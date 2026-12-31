@@ -163,7 +163,7 @@ with sync_playwright() as pw:
         panes=page.evaluate("panes")
         assert panes and all(blue>9 for y,blue in panes),(engine, "office glass disappeared", panes)
 
-        start("walk", year=3, stage=3, outside={"x": 310, "y": 211})
+        start("walk", year=3, stage=4, outside={"x": 310, "y": 211})
         page.keyboard.down("ArrowUp")
         page.locator("#game[data-view=walk][data-combat]").wait_for()
         page.keyboard.up("ArrowUp")

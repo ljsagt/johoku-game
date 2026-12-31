@@ -103,7 +103,7 @@ with sync_playwright() as pw:
         page.locator("#game[data-view=walk][data-errand]").wait_for()
 
         # Walk across a real boundary using the keyboard only. Guidance is not necessary.
-        for year,stage in [(3,3),(4,0),(6,4)]:
+        for year,stage in [(3,4),(4,0),(6,4)]:
             restore(year,stage,{"x":310,"y":211})
             frame=page.locator('#field').bounding_box()
             assert not page.locator('[data-combat]').count()

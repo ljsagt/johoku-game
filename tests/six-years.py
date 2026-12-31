@@ -64,7 +64,7 @@ with sync_playwright() as playwright:
                     if(actor.kind==='visitor'&&!cast.guests.includes(state.view))cast.guests.push(state.view);
                     // The gatekeeper has the same model as the final opponent.
                     if(state.fight&&actor.key!=='duty'&&actor.kind==='teacher'&&actor.coach){
-                        const role=['recruit','dojo','turf','physics'].indexOf(actor.coach);
+                        const role=['recruit','math','turf','physics'].indexOf(actor.coach);
                         cast.staff.field=role;
                         field.dataset.coach=role;
                         // Read the actual skinned head UVs independently from the story role.
@@ -86,7 +86,7 @@ with sync_playwright() as playwright:
                 if (options?.kind==='visitor' && !cast.guests.includes(game.dataset.view))
                     cast.guests.push(game.dataset.view);
                 if(g.canvas===field&&game.hasAttribute('data-combat')&&options?.kind==='teacher'&&options.coach){
-                    const role=['recruit','dojo','turf','physics'].indexOf(options.coach);
+                    const role=['recruit','math','turf','physics'].indexOf(options.coach);
                     cast.staff.field=role;
                     field.dataset.coach=role;
                 }
@@ -158,11 +158,11 @@ with sync_playwright() as playwright:
         view_before = page.locator("#game").get_attribute("data-view")
         page.locator("#dock [data-do=guide],#dock [data-do=venue]").click()
         room = stage.get("room")
-        if stage["kind"]=="dojo" or stage.get("spot")=="budo" and stage["kind"]=="errand":
+        if stage.get("spot")=="budo" and stage["kind"]=="errand":
             page.locator("#game[data-view=study]:not([data-errand]) #location").filter(has_text="柔道場").wait_for()
             assert not dialog.count(), "the dojo can be explored before accepting the tape assignment"
             page.locator("#dock [data-do=guide]").click()
-        if room and not (view_before == "study" and (stage["kind"] == "sugar" or stage.get("exam") in ("physics","geography"))):
+        if room and not (view_before == "study" and stage.get("exam") in ("physics","geography")):
             view("corridor")
             enter = page.get_by_role("button", name=room + "に入る", exact=True)
             enter.wait_for()
@@ -179,6 +179,8 @@ with sync_playwright() as playwright:
         if coach is not None:
             page.locator(f'#field[data-coach="{coach}"]').wait_for()
             page.locator(f'#field[data-model="{coach}"]').wait_for()
+        elif stage["kind"]=="dojo":
+            assert page.evaluate("cast.fight.frame.leader==='柔道部顧問' && cast.fight.frame.people.some(a=>a.chief&&a.appearance.martial==='judo')")
         elif stage["kind"] not in ("soccer","exam"):
             assert page.evaluate("cast.staff.field") is None
 
@@ -292,18 +294,17 @@ with sync_playwright() as playwright:
         assert save()["stage"] == 3 and save()["year"] == year
         assert not dialog.count()
         print("Done",year,save()["entries"][year-1],flush=True)
-        if year != 3:
-            start(coach=3 if year==6 else None)
-            expected={1:"サザエさん",2:"ヒャックマン",4:"ザビエル",5:"ガンダム",6:"ハッタリ先生"}
-            page.wait_for_function("name=>cast.fight?.frame.leader===name",arg=expected[year])
-            assert not page.locator("#dock [data-do=object], #dock [data-do=law]").count()
-            page.keyboard.press("0")
-            page.keyboard.down("Space")
-            try:
-                win()
-            finally:
-                page.keyboard.up("Space")
-            assert save()["stage"]==4
+        start(coach={3:1,6:3}.get(year))
+        expected={1:"サザエさん",2:"ヒャックマン",3:"ジャミ",4:"ザビエル",5:"ガンダム",6:"ハッタリ先生"}
+        page.wait_for_function("name=>cast.fight?.frame.leader===name",arg=expected[year])
+        assert not page.locator("#dock [data-do=object], #dock [data-do=law]").count()
+        page.keyboard.press("0")
+        page.keyboard.down("Space")
+        try:
+            win()
+        finally:
+            page.keyboard.up("Space")
+        assert save()["stage"]==4
 
     def open_floor():
         # The non-classroom back wall is walkable except at its actual exit (x=802).
@@ -395,9 +396,9 @@ with sync_playwright() as playwright:
     win()
     open_floor()
     rounds_and_errand(2)
-    start(coach=1)
+    start()
     page.keyboard.press("2")
-    object_to("返事も声", "止めたら", "廊下はあちら")
+    object_to("ここ、畳", "一本勝負で二本", "今の礼で終わり")
     open_floor()
 
     next_year(3)
@@ -445,6 +446,15 @@ with sync_playwright() as playwright:
     assert save()["owned"].count("disk") == 1 and save()["stage"] == 0
     battle(classroom=True)
     rounds_and_errand(5)
+    start()
+    assert page.evaluate("cast.fight.friendly && cast.fight.frame.leader==='倉本先生'")
+    assert "チンリー" in page.locator("#words").text_content()
+    page.locator("#speech").click()
+    assert "倉光" in page.locator("#words").text_content()
+    page.locator("#speech").click()
+    click("約束の日へ")
+    click("高2I組に戻る")
+    assert save()["stage"]==5 and save()["won"]==8
     arrive()
     click("「糖」に魔法の角砂糖をはめる")
     click("正門前に戻る")
@@ -517,6 +527,6 @@ with sync_playwright() as playwright:
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
     assert not errors, errors
     assert not outbound, outbound
-    print("PASS", engine, mode, "1999-04-01 to 2004-03, six grades, 28 stages, five teacher practicals, 12 notes, six field tasks, desktop quest, reload, one lawyer and diploma")
+    print("PASS", engine, mode, "1999-04-01 to 2004-03, six grades, 30 stages, six practicals, one friendly literature class, 12 notes, six field tasks, desktop quest, reload, one lawyer and diploma")
     page.close()
     browser.close()

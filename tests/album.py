@@ -35,9 +35,17 @@ with sync_playwright() as playwright:
     # The staff page dates the class in the Japanese calendar.
     page.evaluate("""() => {
         const paint = CanvasRenderingContext2D.prototype.fillText;
+        const portrait = CanvasRenderingContext2D.prototype.drawImage;
+        window.facultyPictures = new Set();
+        window.facultyNames = new Set();
+        CanvasRenderingContext2D.prototype.drawImage = function(image,...args){
+            if (this.canvas.id==='field' && image.id) facultyPictures.add(image.id);
+            return portrait.call(this,image,...args);
+        };
         CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
             if (text.includes('帰宅部の卒業アルバム')) window.albumCaption = text;
-            if (text === 'ジャミ') window.jamiCaption = true;
+            if (this.canvas.id==='field') facultyNames.add(text);
+            if (String(text).includes('点Ｐ')) window.mathCaption = true;
             return paint.call(this, text, ...args);
         };
     }""")
@@ -45,7 +53,9 @@ with sync_playwright() as playwright:
     location("先生たち")
     caption = page.evaluate("window.albumCaption")
     assert "平成十一年四月一日" in caption and "平成十六年三月" in caption, caption
-    assert page.evaluate("window.jamiCaption"), "the album should name the coach from the dojo fight"
+    assert page.evaluate("window.mathCaption"), "the album should identify Jami by his maths lesson"
+    assert page.evaluate("""['ジャミ','倉本先生','柔道部顧問','肉','ハッタリ','ニノキン'].every(n=>facultyNames.has(n))"""), "the teachers get separate entries"
+    assert page.evaluate("facultyPictures.has('kuramotoArt') && facultyPictures.has('judoCoachArt')"), "show the new portraits large, even before starting a save"
     assert covered()
     page.locator("#field").tap()
     assert "ドラッグ" in page.locator("#hint").inner_text()

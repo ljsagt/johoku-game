@@ -101,12 +101,28 @@ test('a cloud write from the original street converts both distances once, even 
   assert.deepEqual(stale.slot,again.slot);
 });
 
+test('an older browser cannot turn the new Haruo checkpoint into a completed third year',async()=>{
+  const {post}=testServer(),a=await post('register',alice),old=write(a);
+  Object.assign(old.profile,{curriculum:2,year:3,stage:3,place:'walk'});
+  const inserted=await post('write',old,a.cookie);
+  assert.equal(inserted.status,200);
+  const p=inserted.slot.profile;
+  assert.equal(JohokuSchool.nextStage(p).exam,'math');
+  JohokuSchool.win(p,'exam');
+  const current=await post('write',{...old,profile:p,version:1,nonce:randomUUID()},a.cookie);
+  assert.equal(current.status,200);
+  assert.equal(JohokuSchool.nextStage(current.slot.profile).kind,'soccer');
+  const stale=await post('write',{...old,profile:{...old.profile,stage:4},version:2,nonce:randomUUID()},a.cookie);
+  assert.equal(stale.status,409);
+  assert.deepEqual(stale.slot,current.slot);
+});
+
 test('an older browser reopening the latest save forks once instead of skipping the high-two sugar event',async()=>{
   const {post}=testServer(),a=await post('register',alice),first=write(a);
-  Object.assign(first.profile,{year:5,stage:4,place:'corridor',hall:{label:'高2C組'},face:3,
+  Object.assign(first.profile,{year:5,stage:5,place:'corridor',hall:{label:'高2C組'},face:3,
     m:JohokuRoute.shopTurn,threat:390,entries:[[],[],[],[],['car','west'],[]]});
   const original=(await post('write',first,a.cookie)).slot;
-  // It has the latest revision, but the older browser drops unknown fields.
+  // A client without the Japanese lesson treats the same stage as a finished year.
   const peer=await post('login',alice);
   const book=JohokuSaves.create(null,async(action,body)=>{
     const result=await post(action,body,peer.cookie);
@@ -115,7 +131,7 @@ test('an older browser reopening the latest save forks once instead of skipping 
   });
   await book.connect('session');
   const p=book.open(first.id);
-  delete p.curriculum;delete p.roadVersion;delete p.face;
+  p.curriculum=3;
   p.money--;book.save(p);
   assert.ok(await book.flush());
   assert.ok(book.forked,'the old client must keep its progress in a separate slot');

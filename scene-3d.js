@@ -258,13 +258,13 @@
       });
       if(inside.floor==='classroom'){
         const group=H.room(inside.label);
-        const classmates=!fight&&!errand&&inside.classmates;
+        const classmates=(!fight||fight.friendly)&&!errand&&inside.classmates;
         for(const [i,d] of inside.desks.entries())if(d.tile>=4){
           const actor=classmates&&classmates.find(a=>a.seat===i);
           person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),actor||{pose:'sit',year:group.year,variant:d.tile+i,
             honors:group.tag==='選抜クラス',hasBag:false},yaw);
         }
-        if(classmates&&!preview)for(const a of classmates){
+        if(classmates&&!preview&&!fight)for(const a of classmates){
           const seated=a.seat!==undefined;
           if(!seated)person(a.id,to(a),a,yaw+a.dir);
           const which={x:a.x,y:a.y,classmate:a};
