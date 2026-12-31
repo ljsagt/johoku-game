@@ -1145,7 +1145,7 @@
       ['junior','中学棟の中庭','自販機と十円玉','tea'],
       ['senior','高校棟の中庭','自販機と木陰のベンチ','sportsDrink'],
       ['computer','ＰＣルーム','高校棟５階　'+(p.owned.includes('disk')?'通信復旧済み':'49台目の幽霊'),'disk'],
-      ['geography','社会科の模擬戦',JohokuCombat.geographyRoom+'　地球儀とビーム攻撃','map'],
+      ['geography','社会科の模擬戦',JohokuCombat.geographyRoom+'　ガンダム（RX-78-2）','map'],
       ['archery','弓道部','弓道場　的当ての手合わせ','skill-archery'],
       ['shorinji','少林寺拳法部','高2D組　連撃の手合わせ','shorinji'],
       ['judo','柔道部','柔道場　投げの手合わせ','judoGi'],
@@ -2010,7 +2010,7 @@
   let checkpoint=null;
   function stageIntro(room=''){
     const lesson=room===JohokuCombat.geographyRoom?{kind:'classroom',name:'社会科　経線をよけろ',label:room,
-      line:'地球儀をかぶった社会科の先生、あだ名は「ガンダム」。「経線に立つなよ！」　ビームライフルは赤い帯の横へ、ビームサーベルは扇の外へ逃げよう。'}:
+      line:'社会科のガンダム（RX-78-2）「これが経線だ」　「先生、机まで切れてます！」　ビームライフルは赤い帯の横へ、ビームサーベルは扇の外へ。'}:
       room?{kind:'classroom',name:'放課後の模擬戦',label:room,
       line:'日直の'+H.duty(room)+'「巡回の顧問と腕章隊が来るぞ。黒板消しがあれば左手前の扉だ！」　模擬戦では本編は進まない。'}:S.nextStage(p);
     if(!lesson)return;
@@ -2404,15 +2404,15 @@
     const pre=how==='mind'?'「全員、自由に整列！　やっぱり整列は自由だ！　自由に……ええい、解散！」　自分の号令を自分で取り消した。<br>':
       how==='law'?'ヨウスケの親が書類を開いた。先生「全員参加というのはですね、全員が参加を自由に選べるという意味でして……」　指導命令が撤回された。<br>':'';
     const geography=practice===JohokuCombat.geographyRoom;
-    const line=pre+(geography?'社会科「地球を一周してここまで来たな。次はどの方角へ？」<br><span data-pupil></span>「駅です」':isPractice?label+'の日直、'+H.duty(label)+'と握手。「次は扉の上、見てから入るからな」':lines[k])+
+    const line=pre+(geography?'ガンダム「では、ここから駅までの最短経路を示せ」<br><span data-pupil></span>「実際に帰ってみせます」':isPractice?label+'の日直、'+H.duty(label)+'と握手。「次は扉の上、見てから入るからな」':lines[k])+
       (reward?'<br><strong>獲得　'+reward+'</strong>':'')+
       (!isPractice?'<br>お小遣い ＋100円　成長 ＋１点'+(S.unspent(p)?'<br>カバンの「技の習得」で新しい技を覚えよう。':''):'');
     if(inside)inside.armed=false;
     endAction();save();hud();
     const extra=!isPractice&&(k==='classroom'&&[1,3].includes(y)||k==='soccer'||k==='turf');
-    const voice=how==='law'?'yosuke':'hero';
+    const voice=geography?'cartographer':how==='law'?'yosuke':'hero';
     const report=()=>scene(banner,line,[[extra?'続きを見る':'戻る',extra?()=>afterBattle(k,y):leave,'primary']],voice,story);
-    const news=geography?'地球儀が止まった。「先生、次の目的地は駅です」':isPractice?label+'の日直と握手した。':lines[k].split('<br>')[0];
+    const news=geography?'ガンダム「帰宅部の実技、合格。……おい、本当に帰るのか」':isPractice?label+'の日直と握手した。':lines[k].split('<br>')[0];
     speak(reply?p.name+'「'+reply+'」　'+banner:banner+'　'+news,voice,report,12,'顛末');
     if(!isPractice&&S.unspent(p))tell('カバン → 技の習得　残り '+S.unspent(p)+' 点',4);
     else if(reward)tell('獲得　'+reward,3.5);

@@ -210,86 +210,171 @@
     }
 
     if(a.kind==='cartographer'){
-      // Brass globe stand, chalkboard enamel and a teacher's rolled map.
-      const enamel=0x245650,rim=0xe0a646,patina=0x173237,iron=0x283035;
-      const lamp=new THREE.Color(.28,3.2,3.6),core=new THREE.Color(4,2,.52);
-      const blade=bone('light blade');
-      sweep(torso,iron,[[-7,16,12],[5,18,13],[20,12,10]],12,.7);
-      for(const y of [1,8,15])sweep(torso,rim,[[y,17,13],[y+2,17,13]],12,.7);
-      sweep(torso,enamel,[[10,15,10],[19,21,14],[36,24,16],[43,21,14],[47,15,12]],16,.72);
-      sweep(torso,rim,[[39,23.2,15.5],[42,22.3,14.9]],16,.72);
-      sweep(torso,patina,[[47,16,12],[49,16,12],[51,14,11]],16);
-      // A compass rose on the front, a latitude chart strapped on the back.
-      cord(torso,brass,9,[0,29,13],[0,29,17],9,16);
-      cord(torso,iron,7.7,[0,29,17],[0,29,17.5],7.7,16);
-      for(const side of [-1,1])cord(torso,side<0?ivory:rim,3,[0,29,18],[side*3,29+side*6,18],.15);
-      ball(torso,lamp,0,29,19,1.8,1.8,1.3);
-      block(torso,0x844529,0,24,-15,29,31,10);
-      cord(torso,ivory,5,[-29,36,-20],[29,36,-20],5,12);
-      for(const s of [-1,1]){
-        cord(torso,0x754324,5.5,[s*9,36,-20],[s*13,36,-20],5.5,12);
-        cord(torso,rim,5.5,[s*27,36,-20],[s*30,36,-20],5.5,12);
-        block(torso,brass,s*11,20,-20,3,23,2);
+      // RX-78-2. The armour has planar faces and bevels, unlike the cloth
+      // sections above. Keep every plate and both weapons in one skinned mesh.
+      const blade=bone('light blade'),rifle=bone('rifle'),saber=bone('saber grip');
+      const shield=bone('shield'),stowed=bone('spare grip');
+      const white=0xf4f6f3,light=0xffffff,edge=0xb5c3cf,grey=0x8596a9,iron=0x475469,gun=0x354055;
+      const joint=0x202739,blue=0x1956c8,navy=0x122f77,red=0xf02332,ruby=0x9e1022;
+      const gold=0xffc21a,shine=new THREE.Color(2.7,1.65,.08);
+      function facePlate(j,c,points,value=1){
+        const start=position.length/3;
+        tint.set(c);
+        for(const [x,y,z] of points)vertex(j,x,y,z,value);
+        for(let k=2;k<points.length;k++)indices.push(start,start+k-1,start+k);
       }
-      for(const y of [13,19,25])block(torso,iron,0,y,-20,14,3,2);
+      // Same section units as sweep, with independent normals at each fold.
+      function armor(j,c,rows,b=1.3){
+        let prev;
+        for(const [y,w,d,z=0,x=0] of rows){
+          const k=Math.min(b,w*.75,d*.75);
+          const ring=(k?[
+            [-w+k,d],[w-k,d],[w,d-k],[w,-d+k],
+            [w-k,-d],[-w+k,-d],[-w,-d+k],[-w,d-k]
+          ]:[[-w,d],[w,d],[w,-d],[-w,-d]]).map(([u,v])=>[x+u,y,z+v]);
+          if(!prev)facePlate(j,c,[...ring].reverse(),.62);
+          else for(let i=0;i<ring.length;i++){
+            const n=(i+1)%ring.length;
+            facePlate(j,c,[prev[i],prev[n],ring[n],ring[i]],k&&i%2?1.10:1);
+          }
+          prev=ring;
+        }
+        facePlate(j,c,prev,1.06);
+      }
+      const slab=(j,c,x,y,z,w,h,d,b=0)=>armor(j,c,[[y-h/2,w/2,d/2,z,x],[y+h/2,w/2,d/2,z,x]],b);
+      // The waist emblem and the two red abdominal segments sit below the
+      // deep blue chest. The centre rib projects beyond the vent housings.
+      armor(torso,joint,[[-7,14,9],[14,14,10],[34,17,12]],3);
+      armor(torso,white,[[-6,19,12],[9,19,13],[14,16,12]],2);
+      armor(torso,red,[[12,14,10],[17,16,12],[23,16,12],[31,18,13]],2);
+      slab(torso,ruby,0,22,0,32.6,1.4,24.4,2);
+      armor(torso,blue,[[23,16,12],[30,21,14,1],[45,22,14,0],[50,18,12]],2.5);
+      armor(torso,navy,[[15,5,2,12],[31,6,3,14],[44,6,3,14]],.8);
+      armor(torso,blue,[[19,4,1,14],[31,6,2,16],[43,6,2,16],[48,4,2,12]],.8);
+      armor(torso,gold,[[48,14,10],[51,14,11],[54,12,10]],2);
+      slab(torso,iron,0,54,0,15,7,12,2);
+      armor(torso,white,[[-6,6,3,13],[11,5,3,13]],.9);
+      slab(torso,red,0,7,16.2,9.5,8.5,1);
+      for(const s of [-1,1])cord(torso,gold,1,[0,4,17],[s*4,10,17],.7,5);
 
-      // Screen space is tight. The equator and meridians wrap the sphere
-      // and stay visible even when the large glass eyepiece faces away.
-      sweep(head,0x126762,Array.from({length:13},(_,i)=>{
-        const t=i*pi/12,r=15.8*Math.sin(t);
-        return [-15.8*Math.cos(t),r,r];
-      }),24);
-      const band=(fn,color,r)=>piping(head,color,r,Array.from({length:21},(_,i)=>fn(i*tau/20)));
-      band(t=>[18.4*Math.sin(t),18.4*Math.cos(t),0],rim,1.65);
-      for(const lat of [-.69,0,.69]){
-        const r=15.94*Math.cos(lat);
-        band(t=>[r*Math.cos(t),15.94*Math.sin(lat),r*Math.sin(t)],brass,lat?.47:1);
-      }
-      for(const lon of [0,pi/3,-pi/3])band(t=>{
-        const r=15.91*Math.sin(t);
-        return [r*Math.cos(lon),15.91*Math.cos(t),r*Math.sin(lon)];
-      },brass,.55);
+      // Backpack, two propellant nozzles and paired over-shoulder sabers.
+      slab(torso,gun,0,34,-17.5,31,33,13,2);
+      slab(torso,iron,0,37,-24,18,23,4,1.7);
+      for(const y of [31,36,41])slab(torso,joint,0,y,-26,12,1.5,1);
       for(const s of [-1,1]){
-        cord(head,iron,4,[s*14,0,0],[s*19,0,0],4,10);
-        cord(head,brass,3,[s*19,0,0],[s*21,0,0],3,10);
+        armor(torso,white,[[-10,7.8,3.4,13,s*13],[7,7.4,3,12,s*12],[11,7,3,11,s*11]],1);
+        slab(torso,gold,s*12,5,16,10,10,4,1);
+        armor(torso,white,[[-7,4.5,11,0,s*19],[9,3.4,10,0,s*17]],1.4);
+        slab(torso,white,s*10,0,-12,14,19,6,1);
+        slab(torso,navy,s*13.2,36,14.7,14.4,13.4,3,.6);
+        slab(torso,joint,s*13.2,36,16.1,12.5,11.6,1);
+        for(const y of [31.8,35.8,39.8])slab(torso,gold,s*13.2,y,17.25,12.5,2.35,3.1,.5);
+
+        // Shoulder cowls remain level while the arms pivot underneath.
+        armor(torso,edge,[[33,8,9,0,s*30],[45,10.4,10,0,s*30]],2);
+        armor(torso,white,[[35,9,11,0,s*30],[48,11,11.5,0,s*30],[51,9.7,10,0,s*30]],1.4);
+        slab(torso,light,s*30,43,11.05,16,11,1.2,.5);
+        slab(torso,grey,s*40.32,44,0,1.2,1.3,15);
+        slab(torso,edge,s*30,40,-11.3,13,1,1);
+        slab(torso,iron,s*12,45,-18.5,9,18,12,1.4);
+        cord(torso,joint,4,[s*12,51,-18],[s*12.5,56,-18],3.4,10);
+        const mount=s<0?stowed:torso;
+        cord(mount,white,2.15,[s*12.5,54,-18],[s*16,77,-19],1.95,10);
+        cord(mount,grey,2.32,[s*15.4,73,-18.8],[s*15.6,74,-18.9],2.3,10);
+        cord(mount,light,2.42,[s*15.8,76,-19],[s*16,78,-19],2.35,10);
+        cord(torso,iron,3.5,[s*9,23,-18],[s*9,15,-20],6.2,10);
+        cord(torso,joint,5.5,[s*9,15,-20],[s*9,14.6,-20.1],5.5,10);
+        cord(torso,ruby,3.8,[s*9,15,-20],[s*9,14.2,-20.2],3.8,10);
       }
-      cord(head,patina,10,[0,1,11],[0,1,17],10,16);
-      cord(head,rim,10,[0,1,17],[0,1,19],9.5,16);
-      cord(head,black,8,[0,1,19],[0,1,20],8,16);
-      ball(head,lamp,0,1,20,6.5,6.5,2.5,16);
-      ball(head,0xffffff,-2,3.5,22.4,1.7,1.7,1,6);
+
+      // Helmet, recessed pair of eyes, slotted mask, chin and V-fin.
+      armor(head,edge,[[-11,11.9,9,-1],[-4,12,11],[3,12,11.6]],4);
+      armor(head,white,[[2,12.6,12],[7.4,11.4,11.4],[11.5,8,8],[13,4,5]],4.4);
+      slab(head,light,0,9,0,7.6,11,20,1.1);
+      slab(head,gun,0,10,10.3,6.1,5,1);
+      slab(head,new THREE.Color(.05,2,.84),0,10.3,10.9,4.8,2.7,.6);
+      slab(head,red,0,8.4,-10,5.5,4,2.8);
+      slab(head,joint,0,8.5,-11.6,4,2,.6);
+      armor(head,joint,[[-5,6.4,1.8,10.8],[2.4,10,2.6,10.9],[4.2,9.6,2,10.5]],1);
+      armor(head,light,[[-10.6,4.7,1,12.2],[-5.5,7.3,2.1,12.6],[.4,1.6,1.4,12.5]],1);
+      armor(head,red,[[-13.5,2.4,1.6,11.5],[-9.5,3.8,2.2,12.6],[-7.7,3.4,2,12.7]],.6);
+      for(const y of [-4,-6])slab(head,black,0,y,14.76,5.6,.78,.75);
+      for(const s of [-1,1]){
+        armor(head,white,[[-11,2.6,6.3,3,s*9.4],[-4,2.7,7.6,3,s*10.1],[4,2,6,2,s*10.1]],1);
+        slab(head,edge,s*12.25,-4,0,3.7,12,11,.9);
+        for(const y of [-7,-4,-1])slab(head,gun,14.18*s,y,1,.5,1,6);
+        cord(head,gold,1.5,[s*9,5,5],[s*10,5.4,11],1.34,9);
+        cord(head,joint,.81,[s*10,5.4,11],[s*10,5.4,11.4],.75,8);
+        armor(head,shine,[[-1,1.1,.6,13.25,s*3.6],[.8,3.3,.65,13.22,s*4.9],[2.2,.9,.6,13.2,s*7.1]],0);
+        armor(head,light,[[1.8,1.8,1,12.55,s*2.6],[3.6,5.4,1.3,12.3,s*5.7],[5.7,4.5,1.6,10.7,s*5.2]],0);
+        armor(head,light,[[2.5,1.6,1.2,14,s*2.7],[7,3.7,1.1,14,s*7.1],[15.8,.2,.28,11,s*22]],0);
+      }
+      armor(head,red,[[.5,1.6,1,14],[4.7,3.7,1.8,14],[8.2,3.4,1,13]],.7);
+
       for(const side of [-1,1]){
         const [thigh,shin,shoe,sleeve,cuff,hand]=sides.slice(side<0?0:6);
-        sweep(thigh,iron,[[-41,7.3,7.5],[-5,8.7,8.8],[2,8,8]]);
-        sweep(thigh,patina,[[-32,8.5,9],[-10,9.5,10]],10,.56);
-        ball(shin,iron,0,0,0,9,9,9);
-        cord(shin,rim,5,[0,0,0],[side*10,0,0]);
-        sweep(shin,enamel,[[-39,8.1,8.5],[-27,10,11],[-7,9,10],[2,7,8]],12,.68);
-        cord(shin,iron,6.8,[0,-6,8],[0,-6,11],6.5,10);
-        cord(shin,rim,4.4,[0,-6,11],[0,-6,12],4.4,10);
-        block(shin,steel,0,-19,10.7,2,10,1.1);
-        sweep(shin,brass,[[-31,9.7,10.5],[-28,10.4,11.5]],12,.68);
-        block(shoe,black,0,-4,4,17,6,30);
-        sweep(shoe,patina,[[-2,8.6,15,4],[3,8.5,14,4],[7,7.4,9]],12,.44);
-        block(shoe,rim,0,1,18,12,3,2.6);
-        sweep(sleeve,iron,[[-31,6.4,6.4],[-5,7,7]]);
-        ball(sleeve,enamel,0,-1.5,0,12,12,12,12);
-        sweep(sleeve,rim,[[-5,12.1,12.1],[-2,12.2,12.2]],12);
-        ball(cuff,rim,0,0,0,7,7,7);
-        sweep(cuff,patina,[[-26,6.6,7],[-22,8.7,9],[-6,9.4,9.6],[-3,8,8]],10,.7);
-        sweep(cuff,rim,[[-24,8.4,8.7],[-21,9,9.2]],10,.7);
-        block(hand,iron,0,-4,0,12,12,12);
-        for(const n of [-3,0,3])block(hand,rim,side*5,n-4,1,4,2.4,8);
+        // Knee pivots, raised knee guards and the flared plate over the ankle.
+        armor(thigh,white,[[-37,7,7.1],[-31,8.1,8.6],[-7,8.6,8.7],[1,7.5,7.2]],2.5);
+        slab(thigh,edge,0,-32,-1,14.5,1.4,16,2);
+        cord(shin,joint,7.5,[-8,0,0],[8,0,0],7.5,12);
+        cord(shin,grey,5.5,[side*8,0,0],[side*9.6,0,0],5.4,12);
+        cord(shin,edge,3.7,[side*9.6,0,0],[side*10.2,0,0],3.7,10);
+        armor(shin,white,[[-39,7.1,7.2],[-27,6.8,7.2],[-18,9.4,10.6,-2],[-10,9.7,10.5,-1],[-3,7.8,7.9]],3);
+        armor(shin,light,[[-18,3.8,2,7],[-4,6.6,3.9,9],[4,6.1,3.5,8.5],[6.2,5.5,3,7.5]],1.4);
+        slab(shin,grey,0,-12,10.65,1.5,8,1.2);
+        armor(shin,white,[[-40,10,10.3,1],[-36,10,10.2,1],[-32,7.5,8,0]],1.6);
+        cord(shin,grey,3.6,[side*8,-36,1],[side*10.9,-36,1],3.7,10);
+        cord(shin,edge,2.6,[side*10.9,-36,1],[side*11.4,-36,1],2.56,10);
+        slab(shoe,ruby,0,-5.7,4,18,2.6,31,1.5);
+        armor(shoe,red,[[-5,9.2,16.2,4],[0,9.2,16.2,4],[3,8.1,13,3]],1.8);
+        armor(shoe,white,[[.5,9,11.5,1.5],[4.5,8.7,10,1.5],[7,7.2,7]],1.6);
+
+        // Segmented upper arm, dark elbow, gauntlet and five-finger glove.
+        armor(sleeve,white,[[-26,6.2,6.2],[-21,6.8,7.3],[-4,7,7],[-1,6,6]],1.5);
+        slab(sleeve,edge,0,-17,0,13.7,1.1,14.6,1.5);
+        cord(cuff,gun,6.7,[-7,0,0],[7,0,0],6.7,10);
+        cord(cuff,grey,4.1,[side*7,0,0],[side*7.6,0,0],4,10);
+        armor(cuff,white,[[-23,6.1,6.2],[-9,7.8,8.1],[-4,7.5,7.5]],1.9);
+        slab(cuff,edge,side*6.5,-13,0,2.6,12,9,1);
+        slab(cuff,iron,side*7.9,-13,0,.5,5,3);
+        slab(cuff,joint,0,-23,0,11,5,10,1.3);
+        slab(hand,gun,0,-2,0,11.7,11,12,1.5);
+        for(const y of [-6,-3,0,3])slab(hand,iron,0,y,5,10,2.4,4,.65);
+        slab(hand,grey,-side*5,-1,3,4,5,8,1);
       }
-      // Telescope on the right gauntlet. The blade slides into its barrel.
-      const tube=(c,r,z,end)=>cord(handTool,c,r,[0,0,z],[0,0,end],r,12);
-      tube(iron,8,-12,26);
-      tube(rim,6.4,26,50);
-      for(const z of [-9,2,19])tube(brass,8.5,z,z+3);
-      for(const s of [-1,1])cord(handTool,lamp,1.1,[s*8,0,5],[s*8,0,19]);
-      tube(patina,8,42,52);tube(brass,8.4,48,51);tube(lamp,6.5,52,54);
-      cord(blade,new THREE.Color(2.9,.39,.026),4,[0,0,0],[0,0,bladeLength],1.6,10);
-      for(const s of [-1,1])cord(blade,core,1.75,[0,s*3.3,0],[0,s*1.3,bladeLength],.87,6);
+
+      // Shield, with a pale rim, viewing port and tapered cross on its face.
+      armor(shield,white,[[-45,11,2.3],[-33,18,3],[32,18,3],[43,11.5,2.6]],1.05);
+      armor(shield,red,[[-42,10,.9,2.4],[-32,15.3,1.1,3],[31,15.3,1.1,3],[40,10,1,2.8]],.4);
+      slab(shield,edge,0,29,4,23,9,2.2,.8);
+      slab(shield,joint,0,29,5.1,20,6,1.1,.55);
+      slab(shield,grey,0,30.5,5.7,17,1.5,.3);
+      armor(shield,gold,[[-40,.1,.4,4.4],[-7,2.6,.65,4.7],[20,.1,.4,4.45]],0);
+      armor(shield,gold,[[-10,.1,.55,4.9],[-7,14,.6,4.7],[-4,.1,.55,4.9]],0);
+      slab(shield,grey,0,0,-3.1,24,63,1,1);
+      for(const y of [-12,10])slab(shield,iron,0,y,-5,16,4,6);
+      slab(shield,joint,0,-1,-8,3.7,24,3.7);
+
+      // Rifle and hilt occupy the same right-hand socket at different times.
+      // The muzzle is at local Z=54. The pink blade starts at Z=12 instead.
+      slab(rifle,gun,0,2,6,11,13,36,1.6);
+      slab(rifle,iron,0,8,7,10,3,27,1.1);
+      slab(rifle,gun,0,-5,11,8,12,8,.8);
+      slab(rifle,joint,0,-10,5,6,3,18,.8);
+      for(const side of [-1,1]){
+        slab(rifle,grey,side*5.5,3,7,1.1,6,18);
+        for(const z of [1,5,9,13])slab(rifle,gun,side*6.1,3,z,.6,5,1.9);
+      }
+      const tube=(c,r,z,end,y=0)=>cord(rifle,c,r,[0,y,z],[0,y,end],r,10);
+      tube(iron,5.2,20,28);tube(gun,2.8,27,53);
+      tube(iron,3.4,45,53.8);tube(black,2.1,53.8,54);
+      slab(rifle,gun,0,10,15,5,10,5);
+      tube(joint,6.4,9,19,15);tube(gold,5.7,18,20,15);tube(shine,4.3,20,20.5,15);
+      cord(rifle,gun,2.4,[0,0,19],[15,0,19],2.4,9);
+      cord(saber,white,2.8,[0,0,-11],[0,0,12],2.8,10);
+      for(const z of [-11,7,10])cord(saber,edge,3.4,[0,0,z],[0,0,z+1.5],3.4,10);
+      cord(blade,new THREE.Color(3.7,.1,.96),3.7,[0,0,0],[0,0,bladeLength],1.5,10);
+      for(const s of [-1,1])cord(blade,new THREE.Color(4,2.5,3.6),1.42,[0,s*3.4,0],[0,s*1.42,bladeLength],.8,6);
       return rig();
     }
 
@@ -704,23 +789,31 @@
       waist.rotation.set(bow?.93:.06+.09*wind-.14*recoil-.045*kick,.12*step+.44*arc+.14*wind,0,'YXZ');
       const anchor=(x,y,z)=>new THREE.Vector3(x,y,z).applyQuaternion(waist.quaternion).add(waist.position);
       head.position.copy(anchor(0,65,1));
-      head.rotation.set(bow?1.11:-.15+.08*wind-.08*kick,.08*step+.12*arc,.30+.04*Math.sin(2*t),'YXZ');
+      head.rotation.set(bow?1.11:-.19+.08*wind-.08*kick,.08*step+.12*arc,0,'YXZ');
       for(const s of [-1,1]){
         const [thigh,shin,shoe,sleeve,cuff,hand]=bones.slice(s<0?2:8);
         const up=moving&&!bow?Math.max(0,s*Math.cos(phase)):0;
         shoe.position.set(s*15,7+up*9,s*(step*20-9));
         shoe.rotation.set(.26*up,s*.21,0);
         limb(thigh,shin,anchor(s*11,0,0),shoe.position,new THREE.Vector3(s*.09,0,1),41,41.4);
-        const shoulder=anchor(s*23,40,0);
+        const shoulder=anchor(s*28,42,0);
         if(s<0)hand.position.set(x,y,z);
-        else hand.position.copy(anchor(25-17*wind,5+19*wind,18+step*14+wind*10));
-        limb(sleeve,cuff,shoulder,hand.position,new THREE.Vector3(s*.71,-1,-.72),30,26);
+        else hand.position.copy(anchor(32,13+6*wind,14+step*10+(blade?-13:4)*wind));
+        limb(sleeve,cuff,shoulder,hand.position,new THREE.Vector3(s*.46,-1,-.64),30,26);
         hand.quaternion.copy(cuff.quaternion);
       }
       grip.position.set(x,y,z);grip.rotation.set(tilt,yaw,0,'YXZ');
-      const light=bones[15];
-      light.position.fromArray(rig.point(54));light.quaternion.copy(grip.quaternion);
-      if(blade)light.scale.set(1,1,blade/bladeLength);
+      const [,light,rifle,saber,shield,stowed]=bones.slice(14);
+      // Keep the shield out of the blade's arc and the yellow sight above the barrel.
+      shield.rotation.set(-.12,.69+.12*step+.26*arc,-.06+.09*wind,'YXZ');
+      shield.position.set(0,0,10).applyQuaternion(shield.quaternion).add(bones[13].position);
+      stowed.position.copy(waist.position);stowed.quaternion.copy(waist.quaternion);
+      const held=blade?saber:rifle;
+      held.position.copy(grip.position);held.quaternion.copy(grip.quaternion);
+      (blade?rifle:saber).scale.setScalar(.0001);
+      if(blade)stowed.scale.setScalar(.0001);
+      light.position.fromArray(rig.point(12));light.quaternion.copy(grip.quaternion);
+      if(blade)light.scale.set(1,1,(blade+42)/bladeLength);
       else light.scale.setScalar(.0001);
       const tip=new THREE.Vector3().fromArray(rig.point(54+blade)).multiplyScalar(scale)
         .applyQuaternion(mesh.quaternion).add(mesh.position);

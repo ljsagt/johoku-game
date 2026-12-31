@@ -211,11 +211,10 @@
         e.dir=angle(e,player);
       });
     } else if (practical) {
-      // A teacher at the far end of the blackboard starts behind the HUD on a phone.
-      // Use the central aisle, or a side aisle if the pupil is already in the middle.
-      const middle=510;
-      const aisle=Math.abs(player.x-middle)>185?middle:player.x<middle?board.x:threshold.x;
-      const point=exam&&seating?{x:aisle,y:player.y}:seating?(distance(player,boardEntry)>154?boardEntry:doorEntry):{x:820,y:327};
+      // Both side aisles can be off screen on a phone. If the pupil has already
+      // walked to the middle, use the length of the clear aisle for dodging room.
+      const point=seating?{x:510,y:player.y}:{x:820,y:327};
+      if(seating&&Math.abs(player.x-point.x)<190)point.y+=player.y>board.y?-160:160;
       boss=opponent(point.x,point.y,geography?'cartographer':'teacher',0,216+year*20,1.05);
       boss.dir=angle(boss,player);
       openingAssist();
@@ -1095,7 +1094,7 @@
       foe.counter = counter(foe,cast,time);
       if (foe.counter) foe.attack = foe.counter.start+foe.counter.life;
       if (cast.path) {
-        const color=type==='rifle'?'#53f8f3':type==='saber'?'#ff9336':'#ffd57d';
+        const color=type==='rifle'?'#ff94c6':type==='saber'?'#ff5da7':'#ffd57d';
         effects.push({...cast,age:0,life:type==='arrow'?.19:.3,color});
         onSound(type==='saber'?'dust':'chalk');
         if(inOutline(cast.path,player))hit(type==='saber'?23:type==='arrow'?17:18,false,foe);

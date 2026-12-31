@@ -98,7 +98,7 @@
       const progress=Math.min(1,(time-start)/(end-start));
       const edge=progress>.8?'#ffebae':red;
       if(a.path){
-        const tint=type==='rifle'?'#8effff':type==='arrow'?gold:'#ffaf56';
+        const tint=type==='rifle'?'#ffe0ee':type==='arrow'?gold:'#ff90c0';
         shape(a.path,edge,'#e22c1c45',2.4);
         shape(a.path.map(p=>({x:a.x+progress*(p.x-a.x),y:a.y+progress*(p.y-a.y)})),tint,'#da342137',1.8);
       }else if(a.rays){
@@ -187,7 +187,7 @@
         const saber=fx.type==='saber',rifle=fx.type==='rifle';
         const stroke=saber?fx.path.slice(1):[rifle?fx.muzzle:fx,fx.target];
         const z=saber?1.05:1.335;
-        if(saber)shape(fx.path,null,'#ff8c314d',1,z);
+        if(saber)shape(fx.path,null,color+'4d',1,z);
         g.globalCompositeOperation='lighter';
         const size=(rifle?1:.65)*(1-t*.7);
         shape(stroke,color+'47',null,20*size,z);

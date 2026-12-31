@@ -54,6 +54,21 @@ test('on entering a classroom the examiner starts in the open centre aisle, with
   }
 });
 
+test('a first-year geography spar starts in view just like the later exam, even after exploring the room',()=>{
+  const label=JohokuCombat.geographyRoom;
+  for(const [x,y] of [[158,490],[872,353],[360,353],[647,353],[510,190],[510,353],[510,480]]){
+    const space=JohokuHall.study(label);
+    Object.assign(space.actor,{x,y});
+    const fight=JohokuCombat.create({kind:'classroom',practice:true,year:1,label,space,profile:JohokuSchool.fresh()});
+    const boss=fight.frame.people.find(p=>p.chief).actor;
+    assert.equal(boss.kind,'cartographer');
+    assert.ok(space.walkable(boss.x,boss.y),'no desk under the teacher');
+    const left=Math.max(0,Math.min(x-300,360)); // narrowest 2D view follows the pupil
+    assert.ok(boss.x-left>45&&boss.x-left<555,'teacher and label in the phone viewport');
+    assert.ok(Math.hypot((boss.x-x)/96,(boss.y-y)/50)>1.95,'start outside the saber arc');
+  }
+});
+
 test('a pupil with no gear, chalk or club can finish each practical with his fists',()=>{
   for(const exam of Object.keys(subjects)){
     const {fight,profile}=duel(exam,{weapons:[],weapon:0,chalk:0,bento:0,bad:100});
@@ -130,6 +145,10 @@ test('physics marks three rays, slows each wave exponentially and clears it at t
 });
 
 test('the mandatory geography duel still switches between a fixed rifle lane and saber arc',()=>{
+  const lesson=JohokuSchool.stages[4].find(s=>s.exam==='geography');
+  assert.match(lesson.line,/RX-78-2/);
+  assert.match(lesson.line,/ガンダム/);
+  assert.doesNotMatch(lesson.line+lesson.ending,/地球儀/);
   for(const [weapon,range] of [['rifle',405],['saber',110]]){
     const {boss,fight,tell}=duel('geography');
     assert.ok(boss);

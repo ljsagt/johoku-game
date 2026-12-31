@@ -293,6 +293,43 @@ test('practice partners keep their kit on the same rig and release only one ball
   people.dispose();
 });
 
+test('RX-78-2 keeps its white V, chest vents and shield while the right hand changes weapons',()=>{
+  const {frame,bodies,people}=crowd();
+  const draw=beam=>frame({kind:'cartographer',beam,charge:1});
+  draw('rifle');
+  const [model]=bodies();
+  const {position,color,skinIndex}=model.geometry.attributes;
+  // Inspect the painted parts on the rig rather than the teacher's display name.
+  function points(part,filter=()=>true){
+    const joint=model.skeleton.bones.indexOf(model.skeleton.getBoneByName(part));
+    const bounds=new THREE.Box3();
+    for(let i=0;i<position.count;i++){
+      if(skinIndex.getX(i)===joint&&filter(color.getX(i),color.getY(i),color.getZ(i)))
+        bounds.expandByPoint(model.getVertexPosition(i,new THREE.Vector3()));
+    }
+    assert.ok(!bounds.isEmpty(),part);
+    return bounds;
+  }
+  const white=(r,g,b)=>Math.min(r,g,b)>.49,red=(r,g,b)=>r>.46&&r>g*4&&r>b*3;
+  const yellow=(r,g,b)=>r>.54&&g>.29&&b<.11;
+  const width=b=>b.max.x-b.min.x, span=b=>b.max.distanceTo(b.min);
+  assert.ok(width(points('head',white))>34,'white antennae must extend past both temples');
+  assert.ok(points('head',red).min.y<150,'red chin');
+  assert.ok(width(points('waist',yellow))>27,'paired chest vents');
+  assert.ok(width(points('waist',(r,g,b)=>b>.35&&b>r*4&&b>g*2))>33,'blue breastplate');
+  for(const leg of ['left','right'])assert.ok(points(leg+' shoe',red).max.y<=10,'red toes and soles below the ankle');
+  for(const weapon of ['rifle','saber','rifle']){
+    draw(weapon);
+    assert.equal(bodies()[0],model);
+    const shield=points('shield',red),cross=points('shield',yellow);
+    assert.ok(shield.min.x>0&&shield.max.y-shield.min.y>63&&width(cross)>12);
+    assert.equal(span(points('rifle'))>50,weapon==='rifle','the rifle cannot protrude through the sword');
+    assert.equal(span(points('light blade'))>95,weapon==='saber');
+    assert.equal(span(points('saber grip'))>15,weapon==='saber');
+  }
+  people.dispose();
+});
+
 test('the geography teacher towers just above a senior and carries both tools on one animated rig',()=>{
   const {frame,bone,bodies,people}=crowd();
   const size=()=>new THREE.Box3().setFromObject(bodies()[0],true);
@@ -326,7 +363,8 @@ test('the geography teacher towers just above a senior and carries both tools on
   for(let i=0;i<position.count;i++)if(skinIndex.getX(i)===blade){
     points.expandByPoint(robot.localToWorld(robot.getVertexPosition(i,new THREE.Vector3())));
   }
-  assert.ok(Math.abs(points.min.z-8.05)<.02&&Math.abs(points.max.z-tip.y)<.02);
+  // The blade starts at the hilt and reaches the same tip used by the attack effect.
+  assert.ok(Math.abs(points.min.z-bone('grip').z-.138)<.02&&Math.abs(points.max.z-tip.y)<.02);
   render({moving:true,phase:Math.PI});
   assert.ok(bone('right shoe').y>bone('left shoe').y+.06);
   render({pose:'bow'});

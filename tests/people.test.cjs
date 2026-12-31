@@ -452,6 +452,36 @@ test('the lightweight geography suit keeps the same size, muzzle and blade conta
   }
 });
 
+test('the RX-78 keeps its armour and V-fin portrait when the beam rifle gives way to the saber',()=>{
+  const {draw}=host.window.JohokuPeople;
+  function paint(id,beam,pose='attack'){
+    const paints=[],beams=[];
+    let start,end;
+    const ctx=new Proxy({
+      canvas:{id,width:102,height:124},createLinearGradient:()=>({addColorStop(){}}),
+      moveTo(x){start=end=x;},lineTo(x){end=x;},
+      fill(){paints.push(this.fillStyle);},
+      stroke(){
+        if(this.strokeStyle==='#ff5da7')beams.push([start,end]);
+      }
+    },{get:(o,k)=>o[k]??(()=>{})});
+    draw(ctx,0,0,{kind:'cartographer',height:85,pose,dir:0,beam,swing:.32});
+    const colours=paints.filter(c=>/^#[a-f\d]{6}$/i.test(c)).map(c=>c.slice(1).match(/../g).map(n=>parseInt(n,16)));
+    for(const [name,test] of [
+      ['white helmet',(r,g,b)=>Math.min(r,g,b)>225],
+      ['red crest',(r,g,b)=>r>175&&g<90&&b<90],
+      ['gold eyes',(r,g,b)=>r>225&&g>158&&b<100],
+      ['blue chest',(r,g,b)=>r<76&&b>140&&b>g*1.4]
+    ])assert.ok(colours.some(rgb=>test(...rgb)),name+' on '+(id||beam));
+    return beams;
+  }
+  for(const id of ['speaker','actor'])assert.deepEqual(paint(id,'saber'),[],'clear the face crop of both weapons');
+  assert.deepEqual(paint('','rifle'),[]);
+  const [[base,tip]]=paint('','saber');
+  assert.ok(base<56&&tip>162,'the blade extends from the hand to its full reach');
+  assert.deepEqual(paint('','saber','down'),[],'deactivate the blade on defeat');
+});
+
 test('the lightweight club partner carries a long curved bow or one regulation-sized basketball',()=>{
   const scene={window:{},Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);

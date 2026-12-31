@@ -1,7 +1,8 @@
-"""The classroom door is open in earlier years. Calculus is reserved for seniors."""
+"""Calculus waits until 高３. The optional geography duel is visible from day one."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
+from projection import observe
 
 game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
 with sync_playwright() as pw:
@@ -108,20 +109,46 @@ with sync_playwright() as pw:
                 && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='rounds,errand,exam,turf';
         }""")
         # The first-year practice is optional. The required demonstration is in 高２.
+        page.set_viewport_size({"width":390,"height":844})
+        observe(page)
         page.evaluate("""()=>{
           const p=Object.assign(JohokuSchool.fresh(),{name:'北野',place:'corridor',hall:{label:'中1C組'}});
           localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
         }""")
         page.reload()
+        page.evaluate("""()=>{
+            const draw=JohokuPeople.draw;
+            window.portraits=[];
+            JohokuPeople.draw=(g,x,y,a)=>{
+                if(a.kind==='cartographer'){
+                    if(g.canvas===field){
+                        const m=g.getTransform(),p=m.transformPoint({x,y});
+                        window.aisleMargin=Math.min(p.x,field.width-p.x)/Math.hypot(m.a,m.b);
+                    }else portraits.push(g.canvas.id);
+                }
+                return draw(g,x,y,a);
+            };
+        }""")
         tap("続きから")
         tap("中1C組に入る")
         page.locator("#game[data-view=study]:not([data-combat])").wait_for()
         tap("社会科の模擬戦")
         page.locator("#game[data-view=study][data-combat]").wait_for()
-        assert "ガンダム" in page.locator("#words").inner_text()
+        assert all(s in page.locator("#words").inner_text() for s in ("RX-78-2","ガンダム"))
         page.locator("#speech").tap()
         assert all(w in page.locator("dialog[open]").inner_text() for w in ("ビームライフル","ビームサーベル","経線"))
         tap("戻る")
+        assert page.evaluate("portraits.includes('speaker')&&portraits.includes('actor')"), "the HUD and the notes need the same suit"
+        page.wait_for_function("()=>frame3D.people.some(p=>p.kind==='cartographer')")
+        assert page.evaluate("""()=>{
+            const boss=frame3D.state.fight.frame.people.find(p=>p.chief).actor;
+            const [x,y]=frame3D.screen(boss,2.11);
+            return x>40&&x<innerWidth-40&&y>mission.getBoundingClientRect().bottom;
+        }"""), "the teacher must appear on the phone before the first shot"
+        tap("メニュー")
+        tap("軽量表示にする")
+        page.wait_for_function("()=>window.aisleMargin!=null")
+        assert page.evaluate("aisleMargin")>45, "2D must show the same opponent in portrait"
         assert "口答え" not in page.locator("#dock").inner_text()
         assert page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1')).stage") == 0
         assert not errors, errors

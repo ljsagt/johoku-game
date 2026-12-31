@@ -114,7 +114,7 @@ with sync_playwright() as pw:
             assert not current.count(), (engine, wave)
         page.locator("#dock [data-do=guide]").tap()
         page.locator("#game[data-view=study][data-combat]").wait_for()
-        assert "地球儀" in page.locator("#words").text_content()
+        assert "RX-78-2" in page.locator("#words").text_content()
         # The geography practical must finish before the sugar becomes usable.
         assert "黒板の「糖」" not in page.locator("#dock").inner_text()
         page.keyboard.down("Space")

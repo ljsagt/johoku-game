@@ -129,7 +129,7 @@
     return {left:[13,y,z],right:[-13,y-1,z],high,ball:!charge&&!released?[0,y,35]:null};
   }
 
-  // The surveyor's telescope and the blade share a handle. Both renderers
+  // The rifle and the saber use one animated grip. Both renderers
   // follow these local centimetres, so the beam leaves the muzzle at contact.
   function cartographer({beam,charge=0,pose,swing=0,phase=0,moving,recoil=0,t=0}){
     const saber=beam==='saber',bow=pose==='bow',attack=pose==='attack';
@@ -155,7 +155,7 @@
     variant=0,face:portrait=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
     melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport=''
   }={}) {
-    const bust=g.canvas?.id==='actor'||g.canvas?.id==='face';
+    const bust=g.canvas?.id==='actor'||g.canvas?.id==='face'||kind==='cartographer'&&g.canvas?.id==='speaker';
     const down=!bust&&(pose==='down'||pose==='defeat');
     if(down){
       moving=false;
@@ -203,7 +203,10 @@
       style%3===1?['#532c25','#a66245','#df9f6b','#ffdb99']:['#64352b','#b66f51','#edb47f','#ffe6af'];
     const age=!bust&&(boy||rival)&&growth[year];
     if(!bust)height=apparentHeight({kind,height,year,variant,coach});
-    const turn=bust||down?Math.PI*.4:dir;
+    // At a classroom door the view is exactly side-on. Stagger the suit's
+    // stance to clear the shield, while the weapon tracks the real heading.
+    const aim=kind==='cartographer'?Math.cos(dir):0;
+    const turn=bust||down?Math.PI*.4:dir+aim*(.54-.2*aim);
     const fx=Math.cos(turn), fz=Math.sin(turn), side=Math.abs(fx), back=fz<-.28;
     const near=fx>=0?-1:1;
     const leadHand=boxing?punchSide:heldBag?-1:near;
@@ -284,8 +287,8 @@
     }
     // Local left/right and forwards are projected separately. A step towards
     // the viewer comes down the screen and raises the opposite knee.
-    function joint(lateral,forward,up){
-      return [lateral*fz+forward*fx,(forward*fz-lateral*fx)*.32-up];
+    function joint(lateral,forward,up,dx=fx,dz=fz){
+      return [lateral*dz+forward*dx,(forward*dz-lateral*dx)*.32-up];
     }
 
     // Keep the hips at the impact point. The floor foreshortens the width
@@ -299,86 +302,275 @@
     if(kind==='cartographer'){
       const rig=cartographer({beam,charge,pose,swing,phase,moving,recoil,t});
       const {step,wind,blade}=rig,scale=height/170;
-      const lean=bow?30:4-recoil*8;
+      const lean=bow?31:4+4*wind-8*recoil;
       const waist=86-3*step*step,top=waist+(bow?44:65);
-      const gold='#f3c675',metal='#345754',dark='#152e30',lamp='#58fcf5';
-      const shell=(p,w,h)=>grad(p[0]-w,p[1]-h,p[0]+w,p[1]+h,'#94b6a6',metal,dark,'#081619');
-      const swivel=(p,r)=>{oval(ink,...p,r+1,r+1);stud(...p,r);oval(dark,...p,r*.58,r*.58);};
-      function strut(a,b,w){
-        line(ink,w+2,...a,...b);line(metal,w,...a,...b);line('#67918a',w*.26,a[0]-2,a[1]-2,b[0]-2,b[1]-2);
+      const white=['#f1f3f1','#9daec1','#fffff9'],red=['#de302d','#982133','#ff6454'];
+      const blue=['#1b55bb','#172e73','#579df4'],grey=['#505d70','#283347','#8493a1'];
+      const gold='#ffcd28',light='#fff89d',edgeInk='#192033';
+      const aimZ=Math.sin(dir);
+      const at=d=>{const [x,y,z]=rig.point(d);return joint(x,z,y,aim,aimZ);};
+
+      // Each plate has a lit top and a cool return. Project the corners so
+      // that the front and side exchange width continuously on a turn.
+      function panel(c,...corners){points(corners);fill(c,edgeInk,1.15);}
+      function box(col,x,z,y,w,d,h){
+        const end=fz<0?-1:1;
+        const pt=(s,f,u)=>joint(x+s*w/2,z+f*d/2,y+u*h);
+        const a=pt(near,end,0),b=pt(near,end,1),c=pt(-near,end,1),e=pt(near,-end,1);
+        panel(col[1],...a,...pt(near,-end,0),...e,...b);
+        panel(col[0],...a,...b,...c,...pt(-near,end,0));
+        panel(col[2],...b,...e,...pt(-near,-end,1),...c);
+      }
+      function casing(a,b,w,v){
+        const dx=b[0]-a[0],dy=b[1]-a[1],h=Math.hypot(dx,dy);
+        g.save();g.translate(...a);g.rotate(Math.atan2(-dx,dy));
+        panel(white[0],-w,2,-w+2,-1,w-2,-1,w,2,v,h-3,v-2,h,-v+2,h,-v,h-3);
+        patch(white[1],w*.43,0,w-.5,2,v-.5,h-3,v-2,h-.5,-v+2,h-.5,v*.48,h-3);
+        line(white[2],1.5,-w+1.7,2,-v+1.7,h-4);
+        g.restore();
       }
       function leg(s){
-        const h=joint(s*11,0,waist),k=joint(s*14,10+s*step*12,waist*.53);
-        if(down)k[0]+=s<0?-5:17;
-        const z=s*(20*step-9),u=7+(moving?Math.max(0,s*pass)*9:0);
-        const foot=joint(s*15,z,u);
-        if(down&&s>0)foot[1]-=13;
-        strut(h,k,16);strut(k,foot,18);swivel(k,8);
-        line(brass,3,...joint(s*15,z,u+10),...joint(s*15,z+3,u+10));
-        line(ink,15,...foot,...joint(s*15,z+13,u));
-        line(brass,4,...joint(s*15,z,u+1),...joint(s*15,z+13,u+1));
+        const hip=joint(s*11,0,waist-4),kneeZ=8+s*step*12,h=waist*.51;
+        const knee=joint(s*14,kneeZ,h);
+        const x=s*16,z=s*(20*step-9),u=down&&s>0?13:moving?Math.max(0,s*pass)*9:0;
+        const foot=joint(x,z,u+10);
+        if(down)knee[0]+=s<0?-5:17;
+        casing(hip,knee,8,7);
+        oval(grey[1],...knee,8.1,7.8);
+        oval(grey[2],...knee,5.5,5.5);
+        oval(grey[0],...knee,3.8,3.8);
+
+        // Flared calf, recessed ankle, then the raised knee plate. Keep the
+        // little black shin vent on the forward face as the leg swings.
+        const dx=foot[0]-knee[0],dy=foot[1]-knee[1],len=Math.hypot(dx,dy);
+        g.save();g.translate(...knee);g.rotate(Math.atan2(-dx,dy));g.scale(1,len/34);
+        panel(white[0],-7,3,7,3,10,10,10,16,7,26,9,35,-9,35,-7,26,-11,14);
+        patch(white[1],3,4,6.5,4,9.5,10,9.5,16,6.5,26,8.5,34,-8,34,4,30,6,14);
+        line(white[2],2,-6,5,-9,14,-5.6,24);
+        if(back)line(grey[2],1,-8,16,0,17,8,16);
+        else{
+          g.scale(fx<0?-1:1,1);
+          g.translate(side*6,0);
+          panel(white[0],-6,-5,4,-6,7,-3,6,8,3,14,-3,14,-6,10);
+          patch(white[1],4,-5,6,-3,5.3,8,2,13,-2,13,3,9);
+          line(white[2],1.5,-5,-3,4,-4);
+          line(grey[1],2,-3,7,4,6);
+        }
+        g.restore();
+
+        // Red sole and toe turn with the stance, independently of the calf.
+        const b=(i,f,y)=>joint(x+i+s*f*.13,z+f,u+y);
+        const outer=near*10,inner=-outer;
+        panel(red[1],...b(outer,-11,0),...b(outer,-11,10),...b(outer,13,9),
+          ...b(outer,21,6),...b(outer,23,0));
+        panel(red[2],...b(outer,13,9),...b(inner,13,9),...b(inner,21,6),...b(outer,21,6));
+        const front=back?-11:23;
+        panel(red[0],...b(outer,front,0),...b(inner,front,0),...b(inner,back?-11:21,back?10:6),
+          ...b(outer,back?-11:21,back?10:6));
+        panel(white[1],...b(outer,-11,10),...b(outer*.8,-9,16),...b(outer*.8,7,16),...b(outer,13,9));
+        const toe=back?-11:13;
+        panel(white[0],...b(outer,toe,9),...b(inner,toe,9),...b(inner*.8,toe*.54,16),...b(outer*.8,toe*.54,16));
+        line(white[2],1,...b(outer*.75,toe*.54,15.5),...b(inner*.75,toe*.54,15.5));
+        if(s===near||side<.25){
+          const pin=b(s*8.5,1,14);
+          oval(edgeInk,...pin,4,4);oval(white[1],...pin,3,3);oval(white[0],...pin,1.7,1.7);
+        }
+      }
+      function pack(){
+        for(const s of [-1,1])if(!blade||s>0||down||bust){
+          const a=joint(12*s,-18,waist+40),b=joint(18*s,-19,waist+73);
+          line(edgeInk,6,...a,...b);line(white[0],4,...a,...b);
+          line(white[1],1,...a,...b);
+          line(grey[2],1.4,...joint(15.6*s,-19,waist+68),...joint(18.8*s,-19,waist+68));
+        }
+        box(grey,0,-16,waist+13,32,12,31);
+        for(const s of [-1,1]){
+          box(grey,11*s,-21,waist+17,9,10,28);
+          if(back){
+            const nozzle=joint(s*8,-23,waist+13);
+            oval(edgeInk,...nozzle,6,6);oval(grey[2],...nozzle,4,4);oval(ink,...nozzle,3,3);
+          }
+        }
+      }
+      function body(){
+        box(white,0,0,waist-10,40,26,17);
+        for(const s of [-1,1]){
+          const p=(x,y,z)=>joint(x*s,z,waist+y);
+          if(s===near)panel(white[1],...p(18,7,-13),...p(18,7,13),...p(24,-11,13),...p(24,-11,-13));
+          if(back)panel(white[0],...p(1,6,-14),...p(18,6,-14),...p(24,-11,-14),...p(1,-11,-14));
+        }
+        box(red,0,lean*.3,waist+7,30,24,16);
+        const h=waist+(bow?11:20),z=lean*.78;
+        box(blue,0,z,h,44,27,23);
+        line(edgeInk,18,...joint(0,lean,h+20),...joint(0,lean+1,top-7));
+        box(grey,0,lean,h+22,22,16,5);
+        if(!back){
+          const p=(x,y,d)=>joint(x,z+d,h+y);
+          panel(blue[1],...p(-8,-2,14),...p(-8,16,20),...p(8,16,20),...p(8,-2,14));
+          panel(blue[0],...p(-7,0,16),...p(-7,16,20),...p(7,16,20),...p(7,0,16));
+          panel(blue[2],...p(-9,23,8),...p(9,23,8),...p(8,16,20),...p(-8,16,20));
+          line(red[1],1,...joint(-13,14,waist+12),...joint(13,14,waist+12));
+        }
+        panel(gold,...joint(-14,lean+12,h+22),...joint(14,lean+12,h+22),
+          ...joint(12,lean+10,h+26),...joint(-12,lean+10,h+26));
+        if(!back){
+          for(const s of [-1,1]){
+            const vent=(x,y)=>joint(s*x,z+14,h+y);
+            panel(gold,...vent(8,16),...vent(21,16),...vent(20,5),...vent(8,5));
+            for(const y of [8,12])line('#8a4612',1.4,...vent(9,y),...vent(19,y));
+            const waistPlate=(x,y)=>joint(s*x,15,waist+y);
+            panel(white[0],...waistPlate(5,8),...waistPlate(18,8),...waistPlate(21,-11),...waistPlate(6,-11));
+            panel(gold,...waistPlate(8,6),...waistPlate(17,6),...waistPlate(17,-2),...waistPlate(8,-2));
+          }
+          box(red,0,15,waist-9,11,5,13);
+          line(gold,2,...joint(-4,18,waist+1),...joint(0,18,waist-5),...joint(4,18,waist+1));
+        }
       }
       function arm(s){
-        const shoulder=joint(s*23,lean,waist+(bow?24:40));
-        const elbow=down?[s*43,-103]:joint(s*32,lean+(s===1?-2+step*10:5),waist+12);
-        const hand=down?[s*34,-79]:s===1?joint(25-17*wind,lean+20+step*14+10*wind,waist+6+19*wind):joint(rig.x,rig.z,rig.y);
-        strut(shoulder,elbow,15);strut(elbow,hand,15);swivel(elbow,7);
-        oval(shell(shoulder,13,13),...shoulder,13,13);edge(brass,2);stud(...shoulder,4);
-        oval(ink,...hand,8,8);
+        const shoulder=joint(s*27,lean,waist+(bow?25:39));
+        const hand=down?[s*36,-78]:s>0?joint(31,18+step*6+wind*5,waist+9+wind*7):at(0);
+        const reach=Math.hypot(hand[0]-shoulder[0],hand[1]-shoulder[1]);
+        const bend=Math.sqrt(Math.max(0,28*28-.25*reach*reach));
+        const elbow=down?[s*43,-103]:s>0?joint(32,lean+step*9,waist+12):
+          [(shoulder[0]+hand[0])*.5-.42*fz*bend,(shoulder[1]+hand[1])*.5+.84*bend];
+        casing(shoulder,elbow,6,6);oval(grey[1],...elbow,7,7);
+        casing(elbow,hand,8,6);
+        // The shoulder armour is fixed to the torso. An angled cap clears
+        // the elbow when raising the rifle or sweeping the beam saber.
+        const p=(x,z,h)=>joint(s*x,lean+z,waist+(bow?18:31)+h);
+        const f=back?-11:11;
+        panel(white[1],...p(37,f,1),...p(37,-f,1),...p(36,-f,13),...p(36,f,13));
+        panel(white[0],...p(18,f,0),...p(37,f,1),...p(36,f,13),...p(31,f,19),...p(18,f,19));
+        panel(white[1],...p(36,f,13),...p(36,-f,13),...p(31,-f,19),...p(31,f,19));
+        panel(white[2],...p(18,f,19),...p(31,f,19),...p(31,-f,19),...p(18,-f,19));
+        line(grey[2],1,...p(19,f,3),...p(34,f,4));
+        if(s===1)line(grey[1],7,...hand,...shieldCenter);
+        oval(edgeInk,...hand,7,7);oval(grey[0],hand[0]-1,hand[1]-1,5,5);
       }
-      function lance(){
-        const at=d=>{const [x,y,z]=rig.point(d);return joint(x,z,y);};
-        strut(at(-8),at(32),15);line(brass,10,...at(24),...at(54));
-        line(ivory,3,...at(24),...at(52));
-        for(const d of [1,17,34,50])swivel(at(d),d===50?7:5);
-        const end=at(54),tip=at(54+blade);
-        if(blade){
-          line('#ff701368',15,...end,...tip);line('#ff7220',8,...end,...tip);
-          line('#fff6b4',3.2,...end,...tip);
+      function helmet(){
+        g.save();g.translate(...joint(0,lean+1,top));
+        g.scale(fx<0?-1:1,1);
+        // Paint the far side of the V-fin before the helmet. Only its tips
+        // should break the silhouette from behind.
+        const v=side*11;
+        function fin(){
+          for(const s of [-1,1]){
+            const w=s*(18-10*side*side);
+            panel(white[2],v+s,-4,v+w,-17,v+w*.58+s*3.2,-9,v+s*2.6,-.5);
+          }
+        }
+        if(back)fin();
+        // Crown, ear guards and the two striped cheek vents.
+        panel(white[0],-14,1,-12,-7,-7,-12,3,-14,10,-10,14,-4,14,8,7,13,-11,10);
+        patch(white[1],-13,0,-5,-8,3,-12,-3,-7,-4,1,3,9,-11,9);
+        panel(white[1],-13,-1,-8,-2,-6,2,-6,11,-14,9);
+        for(const y of [2,5,8])line(grey[1],1,-12,y,-9,y-.5);
+        if(!back){
+          g.save();g.translate(side*9.7,0);g.scale(1-.5*side*side,1);
+          panel(white[0],-9,-2,10,-2,9,7,5,12,-5,12,-10,7);
+          panel(ink,-10,-3,10,-3,8,2,3,4,0,2,-3,4,-8,2);
+          for(const s of [-1,1]){
+            patch(gold,s,-.8,9*s,-2,7*s,1,2*s,2);
+            line(light,1,2*s,.5,7*s,-.5);
+            patch(white[1],s,3,8*s,7,5*s,11,2*s,9);
+          }
+          panel(white[2],0,1,6,7,3,11,-3,11,-6,7);
+          for(const y of [6,8])line(edgeInk,1,-2.3,y,2.3,y);
+          panel(red[0],-3,9,3,9,3,13,0,15,-3,13);
+          g.restore();
         }else{
-          oval('#6fffee68',...end,7+wind*6,7+wind*6);
-          oval(lamp,...end,4+wind*2,4+wind*2);oval(ivory,...end,2.5,2.5);
+          panel(white[1],-13,5,1,7,13,4,12,10,5,13,-10,10);
+        }
+        const dx=side*10*(back?-1:1);
+        panel(white[2],dx-4,-4,dx-4,-14,dx,-16,dx+4,-14,dx+4,-4);
+        panel(edgeInk,dx-3,-12,dx+3,-12,dx+3,-8,dx-3,-8);
+        patch('#72f9bd',dx-2,-11,dx+2,-11,dx+2,-9,dx-2,-9);
+        if(!back){
+          fin();panel(red[0],v-4,-7,v+4,-7,v+3,-2,v,0,v-3,-2);
+        }
+        g.restore();
+      }
+      const normal=.72*fz-.69*fx;
+      const shieldCenter=joint(41,down?0:20-11*side+wind*2,waist+(down?0:14)+step*4+wind*7);
+      function shield(){
+        g.save();g.translate(...shieldCenter);g.rotate(down?.2:.06*fx-.09*wind);
+        g.scale(Math.max(.2,Math.abs(normal)),1);
+        panel(white[0],-18,-31,-8,-44,8,-44,18,-31,18,31,8,44,-8,44,-18,31);
+        panel(normal>0?red[0]:grey[0],-15,-30,-7,-41,7,-41,15,-30,15,30,7,41,-7,41,-15,30);
+        if(normal>0){
+          patch(red[1],1,-40,7,-40,14,-30,14,30,7,40,1,40);
+          patch(gold,-2,2,0,-23,2,2,14,4,2,6,0,38,-2,6,-14,4);
+          line(light,1,0,-16,0,4,-11,4);
+        }else{
+          for(const y of [-15,14])line(grey[1],4,-10,y,10,y);
+          line(ink,6,0,-16,0,16);
+        }
+        panel(white[1],-10,-34,10,-34,10,-27,-10,-27);
+        patch(ink,-8,-32,8,-32,8,-29,-8,-29);
+        g.restore();
+      }
+      function weapon(){
+        if(blade){
+          line(edgeInk,7,...at(-8),...at(12));
+          line(white[0],4,...at(-8),...at(12));
+          line(grey[1],8,...at(8),...at(12));line(white[2],5,...at(8),...at(12));
+          const span=[...at(12),...at(54+blade)];
+          line('#ff3a9f48',15,...span);line('#ff5da7',8,...span);line('#fff9fc',3.6,...span);
+          return;
+        }
+        // The sight sits over the receiver. Both ends use the same moving
+        // grip as the attack forecast, even when aiming straight at the camera.
+        const muzzle=at(54),grip=at(0);
+        const above=(d,h)=>{const [x,y]=at(d);return [x,y-h];};
+        function barrel(){
+          line(ink,6,...at(19),...muzzle);line(grey[2],3,...at(19),...muzzle);
+          line(grey[1],7,...at(47),...muzzle);oval(ink,...muzzle,2.7,2.7);
+        }
+        if(back)barrel();
+        line(grey[1],12,...at(-8),...at(23));
+        panel(grey[0],...above(-11,5),...above(20,6),...above(27,3),...above(27,-4),
+          ...above(10,-5),...above(7,-8),...above(-2,-8),...above(-6,-4),...above(-11,-4));
+        line(grey[2],1.7,...above(-10,4),...above(20,5));
+        line(grey[1],3,...above(-9,0),...above(8,0));
+        line(edgeInk,6,...above(23,-3),...above(21,-11));
+        line(grey[2],2,...above(22,-4),...above(20,-10));
+        if(!back)barrel();
+        line(edgeInk,10,...above(9,9),...above(17,9));
+        line(grey[0],7,...above(9,9),...above(17,9));
+        const sight=above(18,9);
+        oval(edgeInk,...sight,5.5,5.5);
+        oval(back?grey[2]:gold,...sight,4,4);
+        oval(back?grey[0]:light,sight[0]-1,sight[1]-1,2,2);
+        // Trigger hand rests below the receiver.
+        oval(edgeInk,grip[0],grip[1]+6,5,4);
+        line(grey[2],1.5,grip[0]-3,grip[1]+6,grip[0]+3,grip[1]+6);
+        if(wind){
+          oval('#ff94c63f',...muzzle,6+wind*6,6+wind*6);
+          oval('#ff94c6',...muzzle,3+wind*2,3+wind*2);oval(white[2],...muzzle,2,2);
         }
       }
+
       g.scale(120/170,120/170);
-      if(!down)oval('#100e144c',0,0,31,8);
-      leg(-near);leg(near);
-      const chest=joint(0,lean*.5,waist+19);
-      function roll(){
-        const p=s=>joint(s,lean-20,waist+(bow?14:33));
-        line(ink,12,...p(-29),...p(29));line(ivory,9,...p(-29),...p(29));
-        for(const side of [-1,1]){
-          line('#72462d',11,...p(side*11),...p(side*12));
-          stud(...p(side*28),5.5);
-        }
+      if(!bust){
+        if(!down)oval('#100e144c',0,0,31,8);
+        leg(-near);leg(near);
       }
-      if(!back)roll();
-      if(back||side>.5)arm(-near);
-      if(back)lance();
-      oval(shell(chest,24,28),...chest,24,28);edge(brass,2);
-      const sign=joint(0,lean+13,waist+24);
-      if(!back){
-        swivel(sign,10);
-        line(gold,3,sign[0]-3,sign[1]+5,sign[0]+3,sign[1]-5);
-      }else roll();
-      if(!back&&side<=.5)arm(-near);
-      if(near===1||back)arm(near);
-      const globe=joint(0,lean+1,top);
-      g.save();g.translate(...globe);
-      oval(shell([0,0],14,16),0,0,16,16);edge(ink,1);
-      oval('#00000000',0,0,18,18);edge(gold,2);
-      oval('#00000000',0,0,8,16,-.36);edge(brass,1);
-      oval('#00000000',0,0,16,5,-.36);edge(brass,1);
-      if(!back){
-        const lens=[fx*12,2+fz*3];
-        swivel(lens,10);oval(lamp,...lens,6,6);oval('#f7ffff',lens[0]-1.6,lens[1]-1.5,2.7,2.7);
-      }
-      g.restore();
-      if(near===-1&&!back)arm(near);
-      if(!back&&!bust&&!down)lance();
+      const covered=normal<0&&!down,armed=!bust&&!down&&!bow;
+      if(covered&&!bust)shield();
+      if(!back&&!bust)pack();
+      if(fz<.4)arm(-near);
+      if(back&&armed)weapon();
+      body();
+      if(back)pack();
+      if(fz>=.4)arm(-near);
+      arm(near);
+      if(!covered&&!bust&&near<0)shield();
+      if(!back&&armed)weapon();
+      if(!covered&&!bust&&near>0)shield();
+      helmet();
       g.restore();
       if(down)return;
-      const [tx,ty,tz]=rig.point(54+blade),tip=joint(tx,tz,ty);
+      const tip=at(54+blade);
       return {x:x+tip[0]*scale,y:y+tip[1]*scale};
     }
 
