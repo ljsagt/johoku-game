@@ -85,7 +85,7 @@
       for(let i=0;i<4;i++)ellipse(g,'#ffe1a3',Math.sin(i*Math.PI/2)*27,1+Math.cos(i*Math.PI/2)*12,2,2);
     }
     JohokuPeople.draw(g,0,0,{...u,kind:lead?'hero':u.kind||'student',height:size,year:lead?p.year:u.year,t:time,
-      variant:u.variant||0,honors:!lead&&honors,face:lead?p.face:undefined,bald:lead&&p.bald,hasBag:lead?!p.bag:u.hasBag!==false,outfit:lead?p.outfit:'standard'});
+      variant:u.variant||0,honors:!lead&&honors,face:lead?p.face:undefined,makeover:lead&&p.makeover,bald:lead&&p.bald,hasBag:lead?!p.bag:u.hasBag!==false,outfit:lead?p.outfit:'standard'});
     g.restore();
   }
   function dust(g,w,h,time){
@@ -334,7 +334,7 @@
   // Only the book and desk top turn in the plane. Legs, readers and chair
   // backs rise vertically from their own footprints in the side view.
   const seats=Object.create(null);
-  function sideDesk(tile,art,bags,mate){
+  function sideDesk({tile,studio,lab},art,bags,mate){
     const cell=document.createElement('canvas');
     cell.width=300;cell.height=244;
     const g=cell.getContext('2d'),reader=mate||tile>=4,asleep=mate?.pose==='sleep';
@@ -392,13 +392,53 @@
     rect(g,'#807568',-45,-18,38,12);
     rect(g,'#382013',-52,-61,50,55);
     rect(g,'#9d6335',-52,-12,50,4);
-    g.save();g.translate(-27,-37);g.scale(-1,1);g.rotate(Math.PI/2);
-    rect(g,'#b4763b',-25,-24,50,48);
-    if(scale){
+    rect(g,lab?'#233233':'#b4763b',-51,-62,48,50);
+    if(studio){
+      // A watercolour in progress, a small tin of paints and a wet brush.
+      const sky=['#678899','#293c6a','#e2a077','#535788'][tile%4];
+      g.save();
+      g.translate(-28,-31);
+      g.rotate((tile%3-1)*.082);
+      g.translate(28,31);
+      rect(g,'#e9dbb8',-48,-46,40,31);
+      rect(g,sky,-45,-44,34,26);
+      if(tile%4!==1)ellipse(g,tile%2?'#f3c955':'#ffe4c1',-36,tile%3?-26:-36,4,4);
+      stroke(tile%2?'#18213c':'#36544b',6,-16,-41,-22,-35,-17,-30,-20,-21);
+      for(let i=0;i<5;i++)ellipse(g,'#ffe6b3',-15-i%3,-41+i*5,.7,.84);
+      g.restore();
+      rect(g,'#252f35',-44,-59,32,10);
+      for(const [i,c] of ['#bd4539','#f8ac37','#edd978','#61a582','#4375a5','#f2f1e8'].entries())
+        rect(g,c,-43+i*5,-58,4,7);
+      stroke('#ac7136',1.7,-5,-48,-13,-23);
+      stroke('#eee6cc',2,-12,-26,-14,-21);
+      stroke('#33241c',2.3,-14,-21,-15,-17);
+    }else if(lab){
+      rect(g,'#657574',-51,-13,48,2);
+      if(tile%2){
+        rect(g,'#ccd7cd',-44,-36,33,19);
+        rect(g,'#17272c',-42,-34,29,15);
+        rect(g,'#42585e',-41,-31,27,11);
+        ellipse(g,'#b0b9b5',-30,-24,2.6,2.6);
+        stroke('#8b9a9a',4,-47,-25,-47,-44,-36,-40,-36,-33);
+        stroke('#eef3df',1,-46,-25,-46,-44,-35,-40,-35,-33);
+      }else{
+        rect(g,'#e9e3d2',-45,-34,34,16);
+        for(let i=0;i<6;i++)stroke('#a19381',.6,-37+i*3.5,-31,-37+i*3.5,-21);
+      }
+      rect(g,'#ae7439',-38,-53,31,11);
+      for(let i=0;i<4;i++){
+        const x=-33+i*7;
+        stroke('#d8eae8',4,x,-47,x,-63);
+        stroke(['#477da2','#47a686','#dfac40','#a06075'][i],3,x,-47,x,-55);
+        ellipse(g,'#99bdbf',x,-63,2.8,1.1);
+      }
+      rect(g,'#c18b49',-38,-52,31,2);
+    }else if(scale){
+      g.save();g.translate(-27,-37);g.scale(-1,1);g.rotate(Math.PI/2);
       const col=reader?0:tile;
       g.drawImage(art,(240*col+48)*scale,17*scale,155*scale,89*scale,-26,-25,52,50);
+      g.restore();
     }
-    g.restore();
     if(asleep){
       // Hata's arms and head rest on the desktop, not behind it.
       g.save();g.translate(14,0);g.scale(-1,1);
@@ -424,11 +464,11 @@
     return cell;
   }
   function desk(g,u,mate){
-    const key=mate?mate.year+'-'+mate.id:u.tile;
+    const key=mate?mate.year+'-'+mate.id:u.studio?'art'+u.tile:u.lab?'lab'+u.tile:u.tile;
     let cell=seats[key];
     if(!cell){
       const art=document.getElementById('desksArt'),bags=document.getElementById('bagsArt');
-      cell=sideDesk(u.tile,art,bags,mate);
+      cell=sideDesk(u,art,bags,mate);
       if(art.naturalWidth&&bags.naturalWidth)seats[key]=cell;
     }
     g.drawImage(cell,u.x-73,u.y-84,150,122);
@@ -457,7 +497,7 @@
     const a=inside.actor;
     const idle={x:493,y:183,variant:3,dir:.86,phase:0,moving:false};
     const other={x:531,y:222,variant:1,dir:-2.3,phase:0,moving:false};
-    const classmates=inside.classmates;
+    const classmates=inside.classmates||inside.readers;
     const people=classmates?classmates.filter(n=>n.seat===undefined):
       [idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48).map(n=>({...n,year:room.year}));
     // Draw at floor depth so a pupil crossing an aisle passes behind the next desk.
@@ -508,7 +548,7 @@
     ellipse(g,'#1c1913a3',u.x,u.y,17*shadow,4*shadow);
     JohokuPeople.draw(g,u.x,u.y,{kind:'hero',year:p.year,dir:u.down?1.49:-1.49,
       height:147*shadow,phase:u.phase*Math.PI*(u.down?-1:1),moving:!!flight.velocity,
-      t:time,face:p.face,outfit:p.outfit,bald:p.bald,hasBag:!p.bag,climbing:true});
+      t:time,face:p.face,makeover:p.makeover,outfit:p.outfit,bald:p.bald,hasBag:!p.bag,climbing:true});
     g.restore();
     const shade=g.createRadialGradient(w*.44,h*.5,Math.min(w,h)*.14,w*.46,h*.51,Math.hypot(w,h)*.59);
     shade.addColorStop(0,'#05030100');shade.addColorStop(.6,'#100b0422');shade.addColorStop(1,'#0b0806ec');

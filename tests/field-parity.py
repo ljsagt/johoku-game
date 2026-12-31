@@ -95,7 +95,7 @@ def exercise(browser, engine, mode):
     assert not page.evaluate('seen.covered'), 'the field sign covered an armband'
     tap(page.evaluate('seen.rival'))
     page.wait_for_function('()=>!!seen.fight && !!seen.swung')
-    assert page.evaluate('seen.walkOnly && seen.fight.frame.leader==="久保先生"')
+    assert page.evaluate('seen.walkOnly && seen.fight.frame.leader==="根上先生"')
     shot('fight')
     # Flee through the handball end of the pitch, going past the old boundary.
     page.keyboard.down('ArrowDown')
@@ -141,7 +141,7 @@ def exercise(browser, engine, mode):
         if legacy:
             resume(296.5,151,legacy=True)
         assert page.evaluate('seen.walkOnly && !seen.fight && seen.stage===1')
-        assert "高1A組" in page.locator("#dock [data-do=guide]").inner_text()
+        assert "美術室" in page.locator("#dock [data-do=guide]").inner_text()
         assert "改札" not in page.locator("#location").inner_text()
     assert not page.locator('dialog[open]').count()
     assert not errors,errors

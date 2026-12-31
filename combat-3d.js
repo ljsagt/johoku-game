@@ -43,6 +43,22 @@
     g.lineJoin=g.lineCap='round';
     const frame=fight.frame;
     const {people,leader,time,focus,mastery,technique,entrance,trap}=frame;
+    // Both field views use this pass. The damage numbers and warning lines
+    // return on the first live frame instead of obscuring the jacket.
+    if(frame.makeover){
+      for(const {actor:a,appearance,chief} of people){
+        fighter(person,a===hero?'hero':'opponent'+a.slot,area.to,a,appearance);
+        if(chief){
+          ring(project(a),gold,.62);
+          const q=project(a,2.4),pupil=project(hero,2.1);
+          const overlaps=Math.abs(q.x-pupil.x)<90&&Math.abs(q.y-pupil.y)<110;
+          const y=overlaps?Math.min(q.y,pupil.y):q.y;
+          words({x:q.x,y:y-20},leader+'　速さ1.5倍',gold,19);
+        }
+      }
+      g.restore();
+      return;
+    }
     if(frame.hurt){
       const stain=g.createRadialGradient(w*.5,h*.5,0,w*.5,h*.5,Math.hypot(w,h)*.5);
       stain.addColorStop(0,'#ad160000');stain.addColorStop(.61,'#ad160000');stain.addColorStop(1,'#ad16009c');
@@ -97,7 +113,7 @@
       ring(project(item),item.color);words(q,item.title,item.color,15);hit(q,71,42,item,1);
     }
     const pupilHead=project(hero,2.04),pupilFeet=project(hero);
-    for(const {actor:a,appearance,chief} of people){
+    for(const {actor:a,appearance,chief,call} of people){
       const hero=a===fight.player,q=project(a);
       const kind=s.encounter?.street&&!hero&&!s.encounter.adult?'rival':appearance.kind;
       fighter(person,hero?'hero':'opponent'+a.slot,area.to,a,{...appearance,kind});
@@ -116,11 +132,11 @@
       const top=overlaps?{x:head.x,y:pupilHead.y}:head;
       ring(q,a===focus?'#fff0b8':color,chief?.54:.42);
       bar(top,a.resolve/a.max,chief?102:46,a.weak>time?'#d9a84b':'#e53d26');
-      if(a.cast||chief)words({x:top.x,y:top.y-16},a.cast?.text||leader,a.cast?gold:'#fff3d1');
+      if(a.cast||chief)words({x:top.x,y:top.y-16},a.cast?.text||call||leader,a.cast||call?gold:'#fff3d1');
       hit(project(a,.82),Math.max(43,scale*.97),Math.max(58,scale*1.68),{x:a.x,y:a.y-23},7);
     }
     const size=Math.min(1.45,Math.max(.72,scale/77));
-    for(const {actor:a} of people)if(a.cast?.from)JohokuCombat.drawShot(g,a.cast,project,time,size);
+    for(const {actor:a} of people)if(a.cast?.from||a.cast?.type==='ball')JohokuCombat.drawShot(g,a.cast,project,time,size);
     for(const a of frame.shots)JohokuCombat.drawShot(g,a,project,time,size);
     for(const a of mastery?.rays||[])if(!a.spent){
       dot(project(a,.87),5,a.color||mint);

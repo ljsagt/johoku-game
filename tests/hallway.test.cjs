@@ -61,12 +61,25 @@ test('all 45 numbered doorways use the same floor, lettering and order as the ma
                    ['中1E組','中1D組','中1C組','中1B組','中1A組']);
 });
 
-test('each lesson leads to its classroom, including 高2I組 Japanese before returning to the 高2C組 chalkboard', () => {
+test('the art teacher and chemistry supplies each have a real classroom off a fifth-floor hall', () => {
   const actual=S.stages.flat().filter(s=>s.room).map(s=>s.room);
-  assert.deepEqual(actual,['中1A組','中1B組','中1D組','中3F組','中3A組','高1A組',
-    '高2C組','高2C組','高2I組','高2C組','高3I組','高3I組']);
+  assert.deepEqual(actual,['中1A組','中1B組','中1D組','中3F組','中3A組','美術室',
+    '高2C組','第1化学室','高2C組','高2I組','高3I組','高3I組']);
   for(const s of S.stages.flat()){
-    if(s.room)assert.ok(C.classrooms.some(r=>r.label===s.room));
+    if(s.room)assert.ok(H.room(s.room),s.room);
+  }
+  for(const [label,wing,marker] of [['美術室','common','studio'],['中学美術室','common','studio'],['第1化学室','senior','lab']]){
+    const d=H.room(label);
+    assert.equal(d.wing,wing);
+    assert.equal(d.floor,5);
+    assert.equal(H.duty(label),'');
+    assert.equal(H.senior(d,1),false,'an art or science club is not an upper-class homeroom');
+    assert.ok(C.diagram({wing,floor:5}).includes('>'+label+'<'));
+    const h=H.create(label);
+    assert.equal(h.near.label,label);
+    assert.equal(H.nextDoor(h,d).door.label,label);
+    assert.ok(H.study(label).desks.every(s=>s[marker]));
+    assert.deepEqual(S.restore({...S.fresh(),place:'corridor',hall:h.position}).hall,h.position);
   }
 });
 
@@ -153,13 +166,13 @@ test('each step raises the feet in perspective, and climbing back down follows t
 
 test('the computer room is the door between staircase A and 高3H組, with no new homeroom', () => {
   const h=JohokuHall.create('高3I組');
-  assert.deepEqual(h.doors.filter(d=>d.year||d.link==='computer').map(d=>d.label),['ＰＣルーム','高3H組','高3I組']);
+  assert.deepEqual(h.doors.filter(d=>d.year&&!d.special||d.link==='computer').map(d=>d.label),['ＰＣルーム','高3H組','高3I組']);
   assert.equal(h.doors[1].link,'computer');
   assert.equal(JohokuHall.create('中1A組').approach('別室',true),false);
 });
 
 test('all three buildings start at the front door, use real landings and keep the same stair end',()=>{
-  for(const [wing,top] of [['junior',3],['common',3],['senior',5]]){
+  for(const [wing,top] of [['junior',3],['common',5],['senior',5]]){
     let h=H.fromEntrance(wing);
     assert.equal(h.near.link,'exit');
     assert.equal(h.anchor.floor,1);
@@ -262,7 +275,7 @@ test('guidance walks through each intervening floor and leaves the last classroo
   p.hall={label:'共通棟2階',x:0,y:119,stair:.42};
   assert.deepEqual(S.restore(p).hall,p.hall);
   assert.equal(S.restore({...p,hall:{...p.hall,stair:4}}).hall.stair,undefined);
-  assert.equal(S.restore({...p,hall:{...p.hall,label:'共通棟5階'}}).hall,undefined);
+  assert.equal(S.restore({...p,hall:{...p.hall,label:'共通棟6階'}}).hall,undefined);
 });
 
 test('the junior third floor follows the two bends past the south and north stairs, never across the open courtyard',()=>{
@@ -290,7 +303,7 @@ test('the junior third floor follows the two bends past the south and north stai
 });
 
 test('corridor classmates keep the same year and stay on concrete, including in the turn beside a stair',()=>{
-  for(const wing of ['junior','senior','common'])for(let n=1;n<=(wing==='senior'?5:3);n++){
+  for(const wing of ['junior','senior','common'])for(let n=1;n<=(wing==='junior'?3:5);n++){
     const h=H.create(H.floor(wing,n).label);
     const cast=h.pupils().map(a=>({...a}));
     assert.ok(cast.length,wing+n);
@@ -390,7 +403,7 @@ test('old unrolled saves at a door or in a staircase migrate to the actual wall,
 });
 
 test('all floor routes, including side-facing doors, avoid cutting across the courtyard, and screen-independent picking uses the threshold',()=>{
-  for(const wing of ['junior','common','senior'])for(let n=1;n<=(wing==='senior'?5:3);n++){
+  for(const wing of ['junior','common','senior'])for(let n=1;n<=(wing==='junior'?3:5);n++){
     const h=H.create(H.floor(wing,n).label);
     for(const d of h.doors.filter(d=>d.year||d.link)){
       assert.equal(h.pick(d.x,d.y),d);
@@ -408,7 +421,7 @@ test('all floor routes, including side-facing doors, avoid cutting across the co
 });
 
 test('every doorway belongs to one wall, with solid corridor floor up to the sill in both renderers',()=>{
-  for(const wing of ['junior','senior','common'])for(let n=1;n<=(wing==='senior'?5:3);n++){
+  for(const wing of ['junior','senior','common'])for(let n=1;n<=(wing==='junior'?3:5);n++){
     const h=H.create(H.floor(wing,n).label);
     for(const d of h.doors){
       const walls=h.walls.filter(w=>w.doors.includes(d));
@@ -619,5 +632,21 @@ test('winning a bout frees the waiting spot until the training partner stands up
     inside.setPartner(true);
     assert.equal(inside.partner,partner);
     assert.equal(clear(),false);
+  }
+});
+
+test('take the shortest total walk to the science lab and back, including the corridor after the stairs',()=>{
+  // B is closer on the 3rd floor and D on the 5th, but both require a
+  // needless lap around the courtyard on the other floor.
+  for(const [start,end] of [['高2C組','第1化学室'],['第1化学室','高2C組']]){
+    let h=H.create(start);
+    const stop=H.room(end);
+    while(h.anchor.floor!==stop.floor){
+      const {door,delta}=H.nextDoor(h,stop);
+      assert.equal(door.label,'Ａ階段');
+      const pos=H.landing(door,delta);
+      h=H.create(pos.label,pos);
+    }
+    assert.equal(H.nextDoor(h,stop).door.label,end);
   }
 });

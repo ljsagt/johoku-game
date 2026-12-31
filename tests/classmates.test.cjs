@@ -9,13 +9,13 @@ const {JohokuHall:H,JohokuSchool:S,JohokuCampus:C}=globalThis;
 
 test('the four boys sit through 高2I組 Japanese class and the aisle chase belongs to 高3I組 only',()=>{
   const rosters={
-    '高2I組':['浅子','チンリー','田村','倉光'],
-    '高3I組':['浅子','達也','福島','倉光','田村','畑']
+    '高2I組':['A子','チンリー','T村','K光'],
+    '高3I組':['A子','達也','F島','K光','T村','畑']
   };
   for(const {label,year} of C.classrooms){
     const space=H.study(label);
-    if(!rosters[label]){assert.equal(space.classmates,undefined);continue;}
-    const boys=space.classmates;
+    const boys=space.classmates||space.readers;
+    if(!rosters[label]){assert.equal(boys,undefined);continue;}
     assert.deepEqual(boys.map(a=>a.name).sort(),rosters[label].sort());
     assert.ok(boys.every(a=>a.year===year&&a.kind==='student'&&a.honors));
     const seated=boys.filter(a=>a.seat!==undefined);
@@ -31,9 +31,7 @@ test('the four boys sit through 高2I組 Japanese class and the aisle chase belo
 
 test('the returning boys keep their faces and desks when they advance a year',()=>{
   const juniors=H.study('高2I組'),seniors=H.study('高3I組');
-  const before=juniors.classmates.map(a=>({...a}));
-  juniors.moveClassmates(4);
-  assert.deepEqual(juniors.classmates,before,'no runners or practice bouts during Japanese class');
+  const before=juniors.readers;
   assert.equal(before.find(a=>a.id==='chinri').name,'チンリー');
   for(const id of ['asako','tamura','kuramitsu']){
     const a=before.find(b=>b.id===id),b=seniors.classmates.find(c=>c.id===id);
@@ -64,13 +62,25 @@ test('the two runners follow the same clear loop while Fukushima alternates stri
     if(i>120)assert.ok(trace.slice(-120,-10).some(q=>Math.hypot(q.x-s.x,q.y-s.y)<6),
       'Tatsuya follows the route Asako just ran');
   }
-  const lap=['ウフー','ウフフー','アサコー！','しつこい！'];
+  const lap=['ウフー','ウフフー','A子ー！','しつこい！'];
   assert.deepEqual(calls.slice(0,8),[...lap,...lap],'the three short calls and Asako’s reply repeat in order');
   for(const key of ['run','attack:拳禅一如','kick:力愛不二'])assert.ok(seen.has(key),key);
 });
 
-for(const label of ['高2I組','高3I組'])test(label+' lets a tap lead to each boy on foot and cancels interrupted dialogue',()=>{
-  const room=H.study(label);
+test('高2I組 has seated readers but no classmate prompts or conversations at their desks',()=>{
+  const room=H.study('高2I組');
+  assert.equal(room.classmates,undefined);
+  assert.equal(room.approachClassmate,undefined);
+  assert.equal(room.moveClassmates,undefined);
+  for(const a of room.readers){
+    room.go(a.x,a.y);
+    for(let i=0;i<330&&room.goal;i++)assert.equal(room.step(1/60,{run:true}),undefined);
+    assert.ok(!room.goal);
+  }
+});
+
+test('高3I組 lets a tap lead to each boy on foot and cancels interrupted dialogue',()=>{
+  const room=H.study('高3I組');
   for(const a of room.classmates){
     room.approachClassmate(a);
     let result;

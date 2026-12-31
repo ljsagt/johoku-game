@@ -799,7 +799,7 @@
         poly('#1a181778',x-10,y-3,x+8,y-2,x-35,y+31,x-64,y+30);
         oval('#180e0ba8',x,y,18,4);
         const lead=kind==='hero';
-        JohokuPeople.draw(g,x,y,{kind,dir,height:99,t:time,face:lead?pupil.face:undefined,
+        JohokuPeople.draw(g,x,y,{kind,dir,height:99,t:time,face:lead?pupil.face:undefined,makeover:lead&&pupil.makeover,
           bald:lead&&pupil.bald,outfit:lead?pupil.outfit:undefined});
       }
     }else if(kind==='passage'){

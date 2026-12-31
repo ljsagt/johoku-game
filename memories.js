@@ -405,7 +405,7 @@
       }
       g.restore();
     }
-    actor(827+16*stop,442,{kind:'hero',face:p.face,year:p.year,height:185,dir:-2.59,hasBag:!p.bag,bald:p.bald,outfit:p.outfit,t});
+    actor(827+16*stop,442,{kind:'hero',face:p.face,makeover:p.makeover,year:p.year,height:185,dir:-2.59,hasBag:!p.bag,bald:p.bald,outfit:p.outfit,t});
   }
 
   function shops(){
@@ -508,7 +508,7 @@
     const hit=move?ease(t,.45,.6)-ease(t,.72,1.1):0;
     const x=222+132*step+reach*(dodge?-42:punch?58:28)-hit*54;
     actor(x,473+(dodge?reach*38:0),{
-      kind:'hero',face:p.face,height:339,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:!move,t,
+      kind:'hero',face:p.face,makeover:p.makeover,height:339,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:!move,t,
       moving:step>0&&step<1||dodge&&reach>0,phase:step*tau+reach*Math.PI,
       melee:move?'fists':'',pose:punch?'attack':move==='block'?'guard':'idle',
       swing:punch?part(t,.08,.61):0,recoil:hit
@@ -534,6 +534,11 @@
         const w=painting.naturalWidth,h=painting.naturalHeight;
         const scale=Math.max(960/w,600/h);
         g.drawImage(painting,(960-w*scale)/2,0,w*scale,h*scale);
+        if(chalk){
+          // Keep the bridge on his nose as the painting is scaled and centred.
+          const unit=w*scale/1586;
+          JohokuPeople.englishFrames(g,(960-w*scale)/2+448*unit,297*unit,1.46*unit,.31);
+        }
       }else{
         box(0,0,960,600,'#3d3025');box(62,46,836,358,chalk?'#203e37':'#e9d9b9');
         label(chalk?'イギリス最高':'フランシスコ・ザビエル',480,200,chalk?72:58,chalk?cream:ink,758);

@@ -14,7 +14,7 @@ function staffScene() {
   const scene = {window:{}, Path2D:class {}};
   for(const file of ['people.js','scenery.js'])
     runInNewContext(readFileSync(join(__dirname, '..', file),'utf8'), scene);
-  const photos = [], images = {}, board = [];
+  const photos = [], images = {}, board = [], lenses=[];
   images.headsArt={id:'headsArt',complete:true,naturalWidth:1536,naturalHeight:1536};
   images.lessonArt={id:'lessonArt',complete:true,naturalWidth:1586,naturalHeight:992};
   images.facesArt={id:'facesArt',complete:true,naturalWidth:960,naturalHeight:960};
@@ -24,6 +24,7 @@ function staffScene() {
   const g = new Proxy({
     canvas:{ownerDocument:doc}, imageSmoothingQuality:'low', createLinearGradient:gradient, createRadialGradient:gradient,
     fillText(text,x,y) { board.push({text,x,y}); },
+    roundRect(x,y,w,h,r){lenses.push({x,y,w,h,r});},
     drawImage(img,x,y,w,h) {
       if (img===images.lessonArt) {
         assert.ok(img.complete && img.naturalWidth);
@@ -48,7 +49,7 @@ function staffScene() {
       photos.push([img.id,Math.floor(y/570)]);
     }
   },{get:(target,key)=>target[key]??(()=>{})});
-  return {images,photos,board,
+  return {images,photos,board,lenses,
     actor:options=>scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',...options}),
     lesson:(kind,step)=>scene.window.JohokuScenery.draw(g,kind,0,false,step)
   };
@@ -65,6 +66,8 @@ test('the three teachers keep their own turntables and the judo coach never borr
       }
     }
   }
+  actor({coach:'turf',dir:Math.PI/2,pose:'attack',melee:'press',swing:.54,outfit:'stylish'});
+  assert.deepEqual(photos.pop(),['headsArt',160],'the makeover keeps the same expression and viewing angle');
   actor({coach:'dojo',martial:'judo'});
   actor({coach:'soccer'});
   actor({coach:'turf',kind:'student'});
@@ -123,6 +126,22 @@ test('both boards use the exact physics dialogue portrait even if it loads after
   lesson('science');
   lesson('english');
   assert.deepEqual(photos,[['staffRightArt',1],['staffRightArt',1],['facesArt',14]],'three-dimensional combat faces must not replace the lecturer at either board');
+});
+
+test('the English lesson and album place two small rectangular lenses over Sazae’s eyes even before the portrait loads',()=>{
+  const {images,lenses,lesson}=staffScene();
+  lesson('physics');
+  assert.equal(lenses.length,0,'leave the painted physics teacher alone');
+  images.facesArt.complete=false;
+  for(const ready of [false,true]){
+    images.facesArt.complete=ready;
+    lesson('english');
+    lesson('english');
+    assert.equal(lenses.length,2,'one pair on each newly painted board');
+    const [left,right]=lenses.splice(0);
+    assert.ok(left.x+left.w<0&&right.x>0,'the bridge stays between the lenses');
+    for(const {w,h,r} of [left,right])assert.ok(w>h&&r<h/4,'small square corners');
+  }
 });
 
 test('a small moving face does not sample the full-size sheet on browsers with only bilinear filtering',()=>{
@@ -210,6 +229,27 @@ test('only hostile school uniforms carry the broad chevron, including a visible 
   }
 });
 
+test('perched PE teachers leave their shoes dangling above the floor and follow the player with just their heads',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  for(const coach of ['mentor','pool','soccer','dojo','kendo','relay','pe','turf']){
+    const offsets=[],colors=new Set();
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(i,color){colors.add(color);}}),
+      translate(x,y){offsets.push([x,y]);},
+      fill(){colors.add(this.fillStyle);},stroke(){colors.add(this.strokeStyle);}},
+      {get:(target,k)=>target[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',height:120,coach,dir:Math.PI/2,pose:'perched'});
+    for(const s of [-1,1]){
+      assert.ok(offsets.some(([x,y])=>x*s>8&&x*s<20&&y<-16&&y>-29),coach+' has two suspended shoes');
+    }
+    assert.ok(!colors.has('#d9994f'),'the shinai stays out of the office');
+  }
+  const {actor,photos}=staffScene();
+  for(const gaze of [-1,1])actor({coach:'turf',pose:'perched',dir:Math.PI/2,gaze});
+  assert.equal(photos.length,2);
+  assert.notEqual(photos[0][1],photos[1][1],'the portrait follows the player across the row');
+});
+
 test('the lightweight subject teachers retain their classroom or dojo details as they turn',()=>{
   const {actor,photos}=staffScene();
   actor({coach:'physics',dir:Math.PI/2,pose:'attack'});
@@ -242,17 +282,17 @@ test('the lightweight subject teachers retain their classroom or dojo details as
 test('new instructors keep their own kit when turning, attacking and falling',()=>{
   const scene={window:{},Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
-  function outfit(coach,dir,pose='guard'){
+  function outfit(coach,dir,pose='guard',outfit='standard',melee='fists'){
     const colors=new Set();
     const g=new Proxy({createLinearGradient:()=>({addColorStop(i,c){colors.add(c);}}),
       fill(){colors.add(this.fillStyle);},stroke(){colors.add(this.strokeStyle);}},
       {get:(o,k)=>o[k]??(()=>{})});
-    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach,dir,pose,melee:'fists',swing:.32});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach,dir,pose,melee,swing:.32,outfit});
     return colors;
   }
   for(const [coach,details] of Object.entries({
     pool:['#14243d','#3ad7d2'],pe:['#1e674e'],proof:['#65233d','#eae6da'],
-    mentor:['#14243d','#ffce1b'],relay:['#ca4728','#535355']
+    mentor:['#14243d','#f7e8bf','#bf4d38'],relay:['#14243d','#ffce1b']
   })){
     for(const colors of [outfit(coach,-Math.PI/2),outfit(coach,0),outfit(coach,0,'down'),
       outfit(coach,0,'attack')])
@@ -261,6 +301,15 @@ test('new instructors keep their own kit when turning, attacking and falling',()
   assert.ok(outfit('pool',Math.PI/2).has('#146899'),'tinted goggles');
   assert.ok(outfit('mentor',Math.PI/2).has('#62251c'),'a smile at the pupil');
   assert.ok(outfit('proof',Math.PI/2).has('#17181d'),'square frames');
+  for(const pose of ['guard','attack'])
+    assert.ok(outfit('english',Math.PI/2,pose).has('#17181d'),'Sazae keeps his dark square frames in combat');
+  for(const [dir,pose] of [[Math.PI/2,'guard'],[0,'attack'],[-Math.PI/2,'down']]){
+    const colors=outfit('turf',dir,pose,'stylish','press');
+    assert.ok(colors.has('#e7d7b6')&&colors.has('#14243d'),'ivory jacket and navy slacks survive the press and fall');
+    assert.ok(colors.has('#65233d'),'burgundy shirt');
+  }
+  assert.ok(!outfit('turf',0).has('#e7d7b6'),'the opening phase keeps the dark tracksuit');
+  assert.ok(!outfit('math',0,'guard','stylish').has('#e7d7b6'),'only the rugby coach changes clothes');
 });
 
 test('Kuramoto keeps his smile, wire glasses and schoolbook as he walks to class',()=>{
@@ -435,12 +484,12 @@ test('the same boy grows through six grades, with small, stable differences betw
 test('the five lightweight hero designs keep their own glasses and lose only their hair when shaved',()=>{
   const scene={window:{},Path2D:class {constructor(d){this.d=d;}}};
   runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
-  const draw=(face,bald=false,kind='hero')=>{
+  const draw=(face,bald=false,kind='hero',makeover=false)=>{
     const shapes=[],fills=[];
     const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),
       fill(path){if(path)shapes.push(path.d);fills.push(this.fillStyle);}
     },{get:(o,k)=>o[k]??(()=>{})});
-    scene.window.JohokuPeople.draw(ctx,100,220,{kind,year:3,height:195,face,bald,dir:Math.PI/2});
+    scene.window.JohokuPeople.draw(ctx,100,220,{kind,year:5,height:195,face,bald,makeover,dir:Math.PI/2});
     return {outline:shapes.join('/'),lenses:fills.filter(c=>c==='#75969f74').length};
   };
   const choices=[0,1,2,3,4];
@@ -448,6 +497,10 @@ test('the five lightweight hero designs keep their own glasses and lose only the
   for(const face of choices){
     for(const bald of [false,true])assert.equal(draw(face,bald).lenses,[0,3].includes(face)?2:0);
     assert.notEqual(draw(face).outline,draw(face,true).outline);
+    const after=draw(face,false,'hero',true);
+    assert.equal(after.lenses,0);
+    assert.notEqual(after.outline,draw(face).outline,'the same boy now has a different hairstyle');
+    assert.deepEqual(draw(face,true,'hero',true),draw(face,true),'a shave lasts even after a makeover');
   }
   assert.deepEqual(draw(),draw(0),'a legacy pupil keeps his original hair and glasses');
   assert.deepEqual(draw(4,false,'student'),draw(0,false,'student'));
@@ -572,31 +625,41 @@ test('the lightweight geography suit keeps the same size, muzzle and blade conta
   }
 });
 
-test('the RX-78 keeps its armour and V-fin portrait when the beam rifle gives way to the saber',()=>{
-  const {draw}=host.window.JohokuPeople;
-  function paint(id,beam,pose='attack'){
-    const paints=[],beams=[];
+test('the geography teacher keeps her own face above the armour as the rifle gives way to the saber',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  const {draw}=scene.window.JohokuPeople;
+  const portrait={complete:true,naturalWidth:512,naturalHeight:512};
+  const ownerDocument={getElementById:id=>id==='geographyArt'?portrait:null};
+  function paint(id,beam,pose='attack',dir=0){
+    const paints=[],beams=[],heads=[];
     let start,end;
     const ctx=new Proxy({
-      canvas:{id,width:102,height:124},createLinearGradient:()=>({addColorStop(){}}),
+      canvas:{id,width:102,height:124,ownerDocument},imageSmoothingQuality:'low',
+      drawImage(img,...args){heads.push({img,end:args.length===8?args[0]+args[2]:img.naturalWidth});},
+      createLinearGradient:()=>({addColorStop(){}}),
       moveTo(x){start=end=x;},lineTo(x){end=x;},
       fill(){paints.push(this.fillStyle);},
       stroke(){
         if(this.strokeStyle==='#ff5da7')beams.push([start,end]);
       }
     },{get:(o,k)=>o[k]??(()=>{})});
-    draw(ctx,0,0,{kind:'cartographer',height:85,pose,dir:0,beam,swing:.32});
+    draw(ctx,0,0,{kind:'cartographer',height:85,pose,dir,beam,swing:.32});
+    if(dir===-Math.PI/2)assert.deepEqual(heads,[],'view the bob from behind');
+    else assert.ok(heads.length&&heads.every(h=>h.img===portrait),'the only visible face is the teacher');
+    if(!id&&dir===0&&pose!=='down')assert.ok(heads.every(h=>h.end<335),'the far cheek turns out of sight in profile');
     const colours=paints.filter(c=>/^#[a-f\d]{6}$/i.test(c)).map(c=>c.slice(1).match(/../g).map(n=>parseInt(n,16)));
     for(const [name,test] of [
-      ['white helmet',(r,g,b)=>Math.min(r,g,b)>225],
-      ['red crest',(r,g,b)=>r>175&&g<90&&b<90],
-      ['gold eyes',(r,g,b)=>r>225&&g>158&&b<100],
+      ['white shoulders',(r,g,b)=>Math.min(r,g,b)>225],
+      ['red armour',(r,g,b)=>r>175&&g<90&&b<90],
+      ['gold collar',(r,g,b)=>r>225&&g>158&&b<100],
       ['blue chest',(r,g,b)=>r<76&&b>140&&b>g*1.4]
     ])assert.ok(colours.some(rgb=>test(...rgb)),name+' on '+(id||beam));
     return beams;
   }
   for(const id of ['speaker','actor'])assert.deepEqual(paint(id,'saber'),[],'clear the face crop of both weapons');
   assert.deepEqual(paint('','rifle'),[]);
+  for(const dir of [Math.PI/2,Math.PI,-Math.PI/2])paint('','rifle','guard',dir);
   const [[base,tip]]=paint('','saber');
   assert.ok(base<56&&tip>162,'the blade extends from the hand to its full reach');
   assert.deepEqual(paint('','saber','down'),[],'deactivate the blade on defeat');

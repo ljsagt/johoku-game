@@ -5,7 +5,7 @@
   const L=JohokuLocations3D,W=JohokuWorld3D,M=JohokuRooms3D,H=JohokuHall,R=JohokuRoute;
   const pi=Math.PI,clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),identity=a=>a;
   const gold='#ffdc8c',ivory='#fff2cc',mint='#91e3ba',red='#ffa185';
-  const places=['road','walk','north','sweets','corridor','study'];
+  const places=['road','walk','north','sweets','corridor','study','office'];
 
   function space({view,trip,hall,inside,p,flight,encounter,fight}){
     if(flight)return {to:identity,from:identity,turn:0,base:M.stepPoint(flight.offset)};
@@ -58,7 +58,7 @@
       marks.push({x:q.x,y:q.y,w:w/2,h:h/2,value,priority});
     }
     function point(x,y){
-      if(state.flight)return {x,y};
+      if(state.flight||state.office)return {x,y};
       let best,weight=-Infinity;
       for(const m of marks){
         const u=Math.abs(x-m.x)/m.w,v=Math.abs(y-m.y)/m.h;
@@ -177,7 +177,7 @@
     }
     function student(actor){
       const {p}=state;
-      return {...actor,kind:'hero',face:p.face,year:p.year,bald:p.bald,outfit:p.outfit,untidy:p.tidy===false,hasBag:true};
+      return {...actor,kind:'hero',face:p.face,makeover:p.makeover,year:p.year,bald:p.bald,outfit:p.outfit,untidy:p.tidy===false,hasBag:true};
     }
     function campusPins(){
       const {trip,objective,rivals,now,p,fight}=state;
@@ -258,13 +258,13 @@
       });
       if(inside.floor==='classroom'){
         const group=H.room(inside.label);
-        const classmates=(!fight||fight.friendly)&&inside.classmates;
+        const readers=(!fight||fight.friendly)&&(inside.classmates||inside.readers);
         for(const [i,d] of inside.desks.entries())if(d.tile>=4){
-          const actor=classmates&&classmates.find(a=>a.seat===i);
+          const actor=readers&&readers.find(a=>a.seat===i);
           person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),actor||{pose:'sit',year:group.year,variant:d.tile+i,
             honors:group.tag==='選抜クラス',hasBag:false},yaw);
         }
-        if(classmates&&!preview&&!fight)for(const a of classmates){
+        if(inside.classmates&&!preview&&!fight)for(const a of inside.classmates){
           const seated=a.seat!==undefined;
           if(!seated)person(a.id,to(a),a,yaw+a.dir);
           const which={x:a.x,y:a.y,classmate:a};
@@ -359,6 +359,11 @@
       const {view,p,flight,fight,trip,hall,hero,inside,now,fullScene,encounter}=s;
       area=space(s);
       g.clearRect(0,0,w,h);
+      if(view==='office'){
+        prior=motion=null;
+        display.office(w,h,g.canvas.width/w,s.office,p);
+        return;
+      }
       const indoor=['corridor','study'].includes(view);
       const span=fullScene?Math.max(14,12.4*w/h):0;
       const target=cameraTarget(span);
@@ -390,7 +395,7 @@
         });
       }
       if(fight)JohokuCombat3D.draw({g,w,h,area,person,project,hit,tag,ring,pointer,visible,scale:cam.scale},s);
-      if(view!=='north'&&view!=='sweets')ring(metres(area.base),gold,.38);
+      if(view!=='north'&&view!=='sweets'&&!fight?.makeover)ring(metres(area.base),gold,.38);
       display.render();
     }
     return {uses,draw,point,project,displayMode:()=>classic?'classic':'auto',

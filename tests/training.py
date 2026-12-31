@@ -77,7 +77,7 @@ with sync_playwright() as pw:
             page.locator("dialog[open]").get_by_role("button", name=name, exact=True).tap()
 
         # Former clue locations only offer optional sparring on a side visit.
-        for club, year, destination in (("judo", 1, "中1B組"), ("archery", 4, "高1A組")):
+        for club, year, destination in (("judo", 1, "中1B組"), ("archery", 4, "美術室")):
             at_entrance(club, "3d", year)
             assert destination in page.locator("#dock [data-do=guide]").inner_text()
             page.keyboard.press("e")

@@ -50,7 +50,12 @@ with sync_playwright() as pw:
                       document.elementFromPoint(x,y)?.id==='field';
                 }"""),(w,h,"both sides should be visible before the first attack")
             page.set_viewport_size({"width":1024,"height":720})
-        assert teacher in page.locator("#words").text_content()
+        opening=page.locator("#words").text_content()
+        assert teacher in opening
+        if room=="中1B組":
+            assert "ハンドボール部" in opening and "イギリス" not in opening
+        if room=="中1D組":
+            assert "イギリス最高" in opening
         assert page.evaluate("frame3D.state.fight.frame.leader") == teacher
         assert page.evaluate("frame3D.state.fight.frame.people.length") == 2
         assert not page.locator("#dock [data-do=object], #dock [data-do=law]").count()
@@ -64,12 +69,12 @@ with sync_playwright() as pw:
             button("戦闘に戻る").click()
 
     for year,stage,room,teacher,hint in [
-        (1,1,"中1B組","根上先生","パス"),
+        (1,1,"中1B組","ムチオ先生","ループシュート"),
         (1,2,"中1D組","サザエさん","We"),
         (2,2,"剣道場","ヒャックマン","踏み込み面"),
         (3,1,"中3A組","ジャミ","机"),
-        (4,1,"高1A組","ザビエル","金色の縁"),
-        (5,1,"高2C組","ガンダム","ビームサーベル"),
+        (4,1,"美術室","ザビエル","金色の縁"),
+        (5,2,"高2C組","ガンダム","ビームサーベル"),
         (6,1,"高3I組","ハッタリ先生","λ減衰波")
     ]:
         page.evaluate("""([year,stage,room,key])=>{
@@ -112,8 +117,12 @@ with sync_playwright() as pw:
         assert stored()["hp"] == stored()["maxHp"] == before["maxHp"] + (5 if year==6 else 0)
         assert not stored()["bag"]
         assert page.locator("#more").text_content() == "顛末"
+        victory=page.locator("#words").text_content()
         page.locator("#speech").click()
         assert "弁当" in page.locator("dialog[open]").inner_text()
+        if room=="中1B組":
+            for text in (victory,page.locator("dialog[open]").inner_text()):
+                assert "ムチオ先生" in text and "イギリス" not in text and "ラグビー" not in text
         button("戻る").click()
         if year==5:
             assert "高2I組" in page.locator("#dock").inner_text()
@@ -138,8 +147,8 @@ with sync_playwright() as pw:
     }""")
     page.locator("#game[data-view=walk][data-combat]").wait_for()
     page.locator("#field[data-bow-coach]").wait_for(timeout=30000)
-    assert "ハルヲ" in page.locator("dialog[open]").inner_text()
+    assert "ハルオ" in page.locator("dialog[open]").inner_text()
     assert page.locator("#field").get_attribute("data-bow-coach")=="soccer"
     assert not errors,errors
-    print(engine,"ハルヲ stays for the bow")
+    print(engine,"ハルオ stays for the bow")
     browser.close()

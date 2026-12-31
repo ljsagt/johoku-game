@@ -43,6 +43,43 @@ test('lightweight desks put the book on the right and turn readers toward the bl
   }
 });
 
+test('the art studio shows Xavier’s sketch and its paint boxes never leak into homerooms',()=>{
+  const g=canvas().getContext('2d');
+  for(const label of ['美術室','中学美術室']){
+    calls.length=0;
+    JohokuRooms.draw(g,'classroom',{label,year:4,seating:true});
+    assert.ok(calls.some(([op,s])=>op==='fillText'&&s.includes('夜空')));
+    assert.ok(calls.some(([op,img,x,y,w,h])=>op==='drawImage'&&img===image&&
+      x>=690&&x+w<1040&&y>170&&y+h<665&&h>w),'frame only the drawing on the teacher’s board');
+    assert.ok(!calls.some(([op,s])=>op==='fillText'&&s.includes('勤勉')));
+  }
+  const tile={x:246,y:185,tile:3};
+  function draw(u){
+    calls.length=0;
+    JohokuHallArt.desk(g,u);
+    return calls.at(-1)[1];
+  }
+  const ordinary=draw(tile),paint=draw({...tile,studio:true});
+  assert.notEqual(paint,ordinary);
+  assert.equal(ordinary,draw(tile));
+});
+
+test('the first chemistry room has a labelled tray and separate lab benches in the lightweight view',()=>{
+  const g=canvas().getContext('2d');
+  calls.length=0;
+  JohokuRooms.draw(g,'classroom',{label:'第1化学室',year:5,seating:true});
+  const words=calls.filter(([op])=>op==='fillText').map(c=>c[1]);
+  assert.ok(words.includes('第1化学室')&&words.some(w=>w.includes('角砂糖')));
+  assert.ok(!words.includes('日'));
+  const seat={x:246,y:185,tile:3};
+  JohokuHallArt.desk(g,{...seat,lab:true});
+  const lab=calls.at(-1)[1];
+  for(const other of [seat,{...seat,studio:true}]){
+    JohokuHallArt.desk(g,other);
+    assert.notEqual(calls.at(-1)[1],lab,'a bench never replaces an ordinary desk');
+  }
+});
+
 test('the four walkable services keep the 3D threshold, furnishings and seated pupils in the lightweight view',()=>{
   for(const f of ['route','walk','locations-3d','rooms-3d'])require('../'+f+'.js');
   const g=canvas().getContext('2d');

@@ -311,7 +311,7 @@ test('the coach tips give no false promise of a floor warning at close range',()
     assert.doesNotMatch(S.martial[style].hint,/赤い円/);
     assert.match(S.martial[style].hint,/予告なし/);
   }
-  for(const hint of [S.martial.kendo.hint,S.stages[1][2].hint,S.stages[4][1].hint]){
+  for(const hint of [S.martial.kendo.hint,S.stages[1][2].hint,S.stages[4].find(s=>s.exam==='geography').hint]){
     assert.match(hint,/予告なし/);
     assert.match(hint,/帯/,'the distant lunge and rifle can still be sidestepped');
   }
@@ -785,4 +785,30 @@ test('each student keeps his own face through school, old or malformed records k
     assert.equal(loaded.bald,true);
   }
   for(const face of [undefined,5,-1,3.5,'1',{},[1],null])assert.equal(S.restore({...p,face}).face,0);
+});
+
+test('a voluntary high-school makeover keeps the selected face and raises ワル度 only once',()=>{
+  const young={...S.fresh(),year:4};
+  assert.equal(S.mischief(young,'makeover').used,false);
+  assert.equal(S.restore({...young,makeover:true}).makeover,false);
+  for(const face of [0,1,2,3,4]){
+    const p={...S.fresh(),year:5,face,bald:true,baldDays:1};
+    assert.equal(S.mischief(p,'makeover').used,false,'wait until the haircut has grown out');
+    p.bald=false;p.baldDays=0;
+    assert.equal(S.mischief(p,'makeover').gain,10);
+    assert.equal(S.mischief(p,'style').used,false,'a neat collar never counts as an illicit shirt');
+    const q=S.restore({...p,year:6});
+    assert.equal(q.face,face);
+    assert.equal(q.makeover,true);
+    assert.equal(S.favor(q),1);
+    assert.equal(S.mischief(q,'makeover').used,false);
+    S.prepare(q,'knit');
+    assert.equal(S.favor(q),3);
+    assert.equal(S.mischief(q,'style').gain,8);
+    assert.equal(q.bad,18);
+    assert.equal(S.favor({...q,bald:true}),2);
+  }
+  const senior={...S.fresh(),year:5,bad:98};
+  assert.equal(S.mischief(senior,'makeover').gain,2);
+  assert.ok(senior.motherDue,'the standard discipline rules apply');
 });

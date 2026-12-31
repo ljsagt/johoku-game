@@ -62,7 +62,7 @@ with sync_playwright() as pw:
             }""")
             page.touchscreen.tap(*point)
             popup.wait_for()
-            assert 'ウフーウフフーアサコー！' in popup.inner_text()
+            assert 'ウフーウフフーA子ー！' in popup.inner_text()
             tap('教室に戻る')
             # A reader's label sits above his sprite. Touching it must reach him in either view.
             point=page.evaluate("""()=>{
@@ -90,10 +90,10 @@ with sync_playwright() as pw:
             assert after['owned']==['flashcards'] and after['stage']==2
             page.set_viewport_size({'width':390,'height':844})
             visit()
-            for name,words in [('畑の机',['あと５分']),('浅子',['達也','ウフーウフフーアサコー']),
-                    ('達也',['ウフーウフフーアサコー','浅子','しつこい！']),
-                    ('倉光',['東大','慶應大学','総合政策']),('田村',['大学に入ったら','フィギュアスケート']),
-                    ('福島',['拳禅一如','力愛不二','法衣'])]:
+            for name,words in [('畑の机',['あと５分']),('A子',['達也','ウフーウフフーA子ー']),
+                    ('達也',['ウフーウフフーA子ー','A子','しつこい！']),
+                    ('K光',['東大','慶應大学','総合政策']),('T村',['大学に入ったら','フィギュアスケート']),
+                    ('F島',['拳禅一如','力愛不二','法衣'])]:
                 tap('クラスメイト')
                 tap(name)
                 popup.wait_for()

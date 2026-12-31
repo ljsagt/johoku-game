@@ -1202,7 +1202,7 @@
         coach:u.teacher?'turf':'',pose:u.teacher?'whistle':u.rival?'guard':'idle',
         height:u.height,dir:u.dir+(album?0:angle),
         moving:u.moving,phase:u.phase,t:time,variant:u.variant||0,outfit:here?profile.outfit:'standard',
-        face:here?profile.face:undefined,bald:here&&profile.bald,hasBag:here?!profile.bag:!training&&!u.rival});
+        face:here?profile.face:undefined,makeover:here&&profile.makeover,bald:here&&profile.bald,hasBag:here?!profile.bag:!training&&!u.rival});
       if(u.teacher&&!album){
         g.save();g.translate(u.x,u.y-u.height-24);nameplate({name:'肉'});g.restore();
       }

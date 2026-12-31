@@ -50,10 +50,13 @@ with sync_playwright() as pw:
           Object.defineProperty(window,'JohokuSounds',{get:()=>sounds,set(api){
             sounds=api;
             const create=api.create;
-            api.create=(ctx,bus)=>{
-              const play=create(ctx,bus);
-              return (name,n)=>{fx.push(name);play(name,n);};
-            };
+            // Observe individual cues while retaining the ambient loop controls.
+            api.create=(...args)=>new Proxy(create(...args),{
+              apply(play,receiver,args){
+                fx.push(args[0]);
+                return Reflect.apply(play,receiver,args);
+              }
+            });
           }});
           const connect=AudioNode.prototype.connect;
           window.output=[];
@@ -86,6 +89,7 @@ with sync_playwright() as pw:
             page.get_by_role("button", name=label, exact=True).tap()
 
         def cue(name):
+            assert not errors,errors
             page.wait_for_function("name=>cues.at(-1)===name", arg=name)
 
         def slider(name, value):

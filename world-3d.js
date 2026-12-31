@@ -314,7 +314,10 @@
         const n=atlas.used++,sx=n%4*256,sy=Math.floor(n/4)*64;
         const ctx=atlas.ctx;
         if(bg&&bg!=='transparent'){ctx.fillStyle=bg;ctx.fillRect(sx,sy,256,64);}
-        if(text.naturalWidth){
+        if(text.crop){
+          // The drawing on the easel keeps the paper and charcoal tones.
+          ctx.drawImage(text.image,...text.crop,sx,sy,256,64);
+        }else if(text.naturalWidth){
           // The school crest is printed on white. Use the dark ink as
           // the alpha mask, leaving the concrete behind it visible.
           ctx.drawImage(text,sx,sy,256,64);
@@ -452,11 +455,21 @@
     const cache=new Map();
     let frame=0,stamp=0,lastShadow='',quality=1,frames=0,began=0;
     let cam,target,pupil,indoor,evening,ids='',viewW,viewH;
-    function start(w,h,hero,turn,span,time,interior,dusk,pixels=1,subject=hero){
-      ++frame;ids='';target=hero;pupil=subject;indoor=interior;evening=dusk;viewW=w;viewH=h;
+    let officeView;
+    function resize(w,h,pixels){
       const size=Math.min(pixels,Math.sqrt(2650000/(w*h)))*quality;
       const width=Math.round(w*size),height=Math.round(h*size);
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
+    }
+    function office(w,h,pixels,visit,p){
+      resize(w,h,pixels);
+      officeView??=JohokuOffice3D.create();
+      officeView.draw(renderer,visit,p,w,h);
+    }
+    function start(w,h,hero,turn,span,time,interior,dusk,pixels=1,subject=hero){
+      if(officeView){officeView.dispose();officeView=null;lastShadow='';}
+      ++frame;ids='';target=hero;pupil=subject;indoor=interior;evening=dusk;viewW=w;viewH=h;
+      resize(w,h,pixels);
       cam=camera(w,h,hero,span,turn);
       people.begin();
       return cam;
@@ -516,9 +529,9 @@
     }
     function dispose(){
       for(const obj of cache.values())obj.dispose();
-      cache.clear();people.dispose();shadow.dispose();renderer.dispose();
+      officeView?.dispose();cache.clear();people.dispose();shadow.dispose();renderer.dispose();
     }
-    return {start,layer,person,render,dispose};
+    return {start,layer,person,render,office,dispose};
   }
   globalThis.JohokuWorld3D={builder,camera,direction,display,hallTurn:-2*angle};
 })();

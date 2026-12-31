@@ -41,8 +41,15 @@ small{font-size:12px;font-weight:700}
   #game[data-view=study][data-graphics="2d"]{--header:80px;--footer:76px}
 }
 #field{display:block;outline:0;touch-action:none;cursor:crosshair}
-#game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=title]) #frame{inset:calc(var(--header) + var(--top)) 0 calc(var(--footer) + var(--bottom))}
-#game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=title]) #field{box-shadow:0 0 0 2px #26190f,0 0 0 3px #bb9361,0 0 0 6px #110e0b,0 14px 40px #0a0705ba}
+#game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=office],[data-view=title]) #frame{inset:calc(var(--header) + var(--top)) 0 calc(var(--footer) + var(--bottom))}
+#game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=office],[data-view=title]) #field{box-shadow:0 0 0 2px #26190f,0 0 0 3px #bb9361,0 0 0 6px #110e0b,0 14px 40px #0a0705ba}
+#game[data-view=office]{background:#060807}
+#game[data-view=office] .profile,#game[data-view=office] #mission::before{display:none}
+#game[data-view=office] #mission{min-width:0;width:auto;margin:0 auto 0 0;padding:6px 10px;background:#080e0cbd;border:0;border-left:2px solid #9f4036;box-shadow:none;color:#e5e1ce}
+#game[data-view=office] #chapter{color:#bdb9a9}
+#game[data-view=office] #detail{color:#c7cfc4}
+#game[data-view=office] #dock button{background:#0f1714e6;color:#dedac8;border-color:#768073;box-shadow:0 2px 12px #000}
+#game[data-view=office] #dock button.primary{background:#421f1be8;border-color:#ba7e65}
 #game[data-view=title]{background:#121618}
 #game[data-view=title] :is(header,footer,#toast),#game:not([data-view=title]) #titleScreen,[hidden]{display:none!important}
 #game[data-view=title] #field{cursor:default}
@@ -386,6 +393,9 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
 .gear :is(svg,.item){width:36px;height:36px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;line-height:1.45;padding-bottom:8px}
 .badge{display:inline-flex;gap:4px;align-items:center;font-size:14px;font-weight:750}
+.mirror{display:flex;align-items:center;justify-content:center;gap:12px;text-align:center;font-weight:700;color:#674528}
+.mirror figure{margin:0}
+.mirror canvas{width:min(28vw,23dvh,152px);height:auto;border:3px double #976737;background:#231b15}
 .outfits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:9px 0 14px}
 .outfits .paper{display:flex;flex-direction:column;padding:9px 4px;gap:5px;letter-spacing:0}
 .outfits .paper canvas{width:min(100px,19vw);height:auto}
@@ -782,13 +792,16 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   .atlas .choices{border:0;grid-row:2;grid-column:2}
 }
 
-/* The physics handout and the later, school-wide admissions record. */
-dialog.handout{width:min(640px,calc(100% - 26px))}
-dialog.results{width:min(1160px,calc(100% - 26px))}
-.handout .boast{font:bold clamp(17px,2.2vw,21px)/1.5 var(--serif)}
+/* The physics handout and the school-wide archive share one 27-year chart. */
+dialog.handout,dialog.results{width:min(1160px,calc(100% - 26px))}
+dialog.handout{height:min(762px,calc(100% - 24px));max-height:calc(100% - 24px)}
+.handout .sheetText,.handout .admissions{display:flex;flex-direction:column;flex:1;min-height:0}
+.handout .bars{flex:1;min-height:0}
+.handout .boast{font:bold clamp(17px,2.2vw,21px)/1.5 var(--serif);text-wrap:balance}
+.handout .boast span{display:inline-block;margin-left:1em;font:600 clamp(13px,1.75vw,16px)/1.4 var(--sans);color:#764322}
 .handout .choices,.results .choices{justify-content:center}
-.admissions{--bar:clamp(200px,31vh,286px);margin:12px 0;font:600 14px/1.1 var(--sans);letter-spacing:0;color:#272320;font-variant-numeric:tabular-nums}
-.admissions figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;line-height:1.4}
+.admissions{margin:12px 0;font:600 13px/1.1 var(--sans);letter-spacing:0;color:#272320;font-variant-numeric:tabular-nums}
+.admissions figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:20px;line-height:1.4}
 .admissions figcaption span{display:flex;align-items:center;white-space:nowrap;font-size:13px}
 .admissions i{display:inline-block;width:1em;height:1em;margin-right:3px}
 .admissions i+i{margin-left:9px}
@@ -798,23 +811,20 @@ dialog.results{width:min(1160px,calc(100% - 26px))}
 .admissions .other{background-image:radial-gradient(#fffa 1px,transparent 1.2px);background-size:5px 5px}
 .admissions i.other{background-color:#635b50}
 .admissions .bars{display:flex}
-.admissions .years{display:flex;flex:1;min-width:0;justify-content:space-around;align-items:end;height:var(--bar);margin-bottom:24px;border-bottom:1px solid #695035;background:linear-gradient(#7c5e363a 1px,transparent 1px) 0 0/100% 33.333%}
-.admissions [data-intake]{display:flex;flex-direction:column-reverse;justify-content:flex-start;width:74%;max-width:77px;height:100%;align-items:stretch;text-align:center;position:relative;padding:0;margin:0 1.5%;min-width:0;font-family:Arial,sans-serif;line-height:1;white-space:nowrap}
-.admissions [data-intake] span{display:grid;place-items:center;color:#fff;flex:none;line-height:1;container-type:size}
+.admissions .years{display:flex;flex:1;min-width:0;min-height:0;justify-content:space-around;align-items:end;height:var(--bar,auto);margin-bottom:24px;border-bottom:1px solid #695035;background:linear-gradient(#7c5e363a 1px,transparent 1px) 0 0/100% 33.333%}
+.admissions [data-intake]{display:flex;flex-direction:column-reverse;justify-content:flex-start;width:100%;height:100%;align-items:stretch;text-align:center;position:relative;padding:0;min-width:0;font-family:Arial,sans-serif;line-height:1;white-space:nowrap}
+.admissions [data-intake] span{display:grid;place-items:center;color:#fff;flex:none;line-height:1;container-type:size;margin:0 14%}
 .admissions em{font-style:normal;font-weight:800}
-@container (height < 14px){.admissions em{display:none}}
-.admissions small{white-space:nowrap;width:max-content;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font-weight:600;font-size:13px}
+@container (height < 14px) or (width < 15px){.admissions em{display:none}}
+.admissions small{white-space:nowrap;width:max-content;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font-weight:600;font-size:12px}
+.admissions small b{font-weight:inherit;color:inherit}
+.admissions [aria-pressed=true]{background:#72492214}
 .admissions [aria-pressed=true] small{font-weight:900;text-decoration:underline;text-underline-offset:2px;color:#802318}
 .admissions strong{font-weight:850;padding-bottom:3px;font-size:16px;color:#362a20}
 .admissions output,.results>output{display:block;text-align:center;font:600 13px/1.5 Arial,var(--sans);color:#4f3c29;padding-top:4px}
 .results .admissions{--bar:clamp(300px,40vh,415px);font-size:13px}
-.results .admissions [data-intake]{font-size:13px}
 .results>output{flex:none;letter-spacing:0;border-top:1px solid #927b56a8;padding:6px 0}
-.results .admissions [data-intake]{width:100%;max-width:none;margin:0}
-.results [data-intake] span{margin:0 14%}
 .results .sheetHead h2 span{display:inline-block}
-.results .admissions figcaption{margin-bottom:20px}
-.results .admissions small{font-size:12px}
 .results summary{cursor:pointer;font-size:15px;font-weight:700;padding:7px 0}
 .results details{border-top:1px solid #886c4760;font-size:14px}
 .results details[open]{padding-bottom:10px}
@@ -832,14 +842,13 @@ dialog.results{width:min(1160px,calc(100% - 26px))}
   .results .admissions{--bar:clamp(165px,37dvh,260px)}
   .results [data-intake] span{max-width:46px;align-self:center;width:74%;margin:0}
   .results .admissions small{font-size:clamp(11px,2.9vw,13px)}
+  .handout .admissions small b{display:none}
 }
 @media(max-width:620px){
   .handout .sheetHead,.results .sheetHead{padding:8px 12px}
   .handout .choices>button,.results .choices>button{font-size:14px;min-height:44px;padding:6px 12px}
-  .handout .choices{display:grid;grid-template-columns:1fr}
-  .handout .choices button{margin:0;width:100%}
-  .admissions{font-size:13px}
-  .handout .admissions{--bar:clamp(115px,calc(100dvh - 434px),270px)}
+  .handout .choices>button{padding-inline:6px;font-size:clamp(13px,3.55vw,15px)}
+  .handout .boast span{margin:0}
   .admissions figcaption span{font-size:clamp(11px,3.15vw,13px);width:100%;justify-content:space-between}
   .admissions i{margin-right:2px}
   .admissions i+i{margin-left:auto}
@@ -847,20 +856,81 @@ dialog.results{width:min(1160px,calc(100% - 26px))}
   .results table{font-size:clamp(12px,3.6vw,14px)}
   .results .sheetHead h2{font-size:18px}
 }
+@media(max-width:740px) and (orientation:portrait){
+  /* Nine years per row leaves room for four-digit dates and a full tap target. */
+  dialog.handout{height:min(1000px,calc(100% - 24px))}
+  .handout .sheetText{padding:8px 10px}
+  .handout .sheetText .boast{font-size:clamp(15px,4vw,18px);margin:0}
+  .handout .boast span{display:block;margin:0;font-size:clamp(12px,3.6vw,16px)}
+  .handout .admissions{margin:7px 0 0}
+  .handout .admissions figcaption{font-size:clamp(11px,3.5vw,14px)}
+  .handout .admissions .bars{flex-direction:column;row-gap:12px}
+  .handout .admissions small b{display:inline}
+  .handout .admissions small{font-size:clamp(11px,3vw,13px)}
+  .handout .admissions strong{font-size:14px}
+}
 @media(max-height:500px){
   .handout .sheetHead,.results .sheetHead{padding:5px 12px}
   .handout .sheetHead canvas{width:31px;height:38px}
   .handout .sheetHead h2,.results .sheetHead h2{font-size:16px}
   .handout .choices,.results .choices{display:flex;gap:6px;padding:6px 8px}
   .handout .choices>button,.results .choices>button{padding:5px 10px;font-size:13px;min-height:39px}
-  .handout .admissions{--bar:clamp(84px,calc(100dvh - 238px),205px);margin:4px 0 0;font-size:12px}
+  .handout .admissions{margin:4px 0 0;font-size:12px}
   .handout .sheetText{padding:4px 12px}
   .handout .sheetText .boast{margin:0 0 4px;font-size:15px;line-height:1.3;text-align:center}
-  .handout .admissions figcaption{margin-bottom:7px;gap:3px;line-height:1.2}
+  .handout .admissions figcaption{margin-bottom:13px;gap:3px;line-height:1.2}
   .handout .admissions figcaption span{font-size:11px;width:auto}
   .handout .admissions i+i{margin-left:5px}
   .handout .admissions output{padding:0;line-height:1.25;font-size:12px}
   .handout .admissions strong{font-size:13px;padding-bottom:1px}
   .handout .admissions .years{margin-bottom:20px}
   .handout .choices button{width:auto;margin:0}
+}
+
+/* The staffroom register uses an entire aging page, including the close button. */
+dialog.ledger[open]{
+  width:min(462px,calc(100% - 26px),78vh);max-height:calc(100% - 16px);
+  padding:clamp(21px,4.4vh,36px) 0 clamp(18px,3.9vh,32px);border:0;border-radius:3px 11px 8px 5px;
+  background:#d5c299 url("art/ledger.webp") center/100% 100% no-repeat;
+  box-shadow:2px 4px #594737,3px 7px #211c15,0 15px 58px #000c;
+  font-family:var(--serif);text-align:center;color:#30291e;animation:rise .35s ease-out;
+}
+dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
+.ledger .sheetHead{justify-content:center;padding:0;background:none;border:none;color:inherit;text-shadow:none;box-shadow:none}
+.ledger .sheetHead small{color:#584931;letter-spacing:.06em;font-family:inherit;font-size:clamp(12px,1.8vh,15px)}
+.ledger .sheetHead h2{letter-spacing:.13em;font-size:clamp(20px,3.4vh,27px)}
+.ledger .sheetHead .close{display:none}
+.ledger .sheetText{margin:1.3vh 8% 0 10%;padding:0;line-height:1.2;mix-blend-mode:multiply}
+.ledger table{width:100%;border-collapse:collapse;table-layout:fixed;border:3px double #65553c;font-size:clamp(14px,2.24vh,18px)}
+.ledger td,.ledger th{border:1px solid #826c4b91;height:clamp(23px,4.46vh,35px);padding:0}
+.ledger th{background:#796d5019;font-size:.87em;border-bottom:1px solid #604f3d}
+.ledger th:first-child{width:11%}
+.ledger th:nth-last-child(-n+2){width:16%}
+.ledger td:nth-child(2){font-weight:bold;letter-spacing:.09em}
+.ledger i{display:inline-block;width:1.15em;height:1.08em;border:2px solid #863b2eaf;border-radius:50% 45% 58% 41%;transform:rotate(-17deg);vertical-align:middle}
+.ledger tr:nth-child(3n+1) i{transform:rotate(72deg) translateX(1px)}
+.ledger tr:nth-child(3n+2) i{transform:rotate(-44deg) translateX(2px);opacity:.8}
+.ledger tr:last-child td{color:#8f1614}
+.ledger [data-pupil]{display:block;overflow-wrap:anywhere;letter-spacing:0;transform:rotate(-3deg);font-size:min(4.05vw,1.06em);text-shadow:0 0 2px #a8362759}
+.ledger tr:last-child i{border-color:#8b1c17;transform:rotate(-24deg) scale(1.21)}
+.ledger .sheetText p:last-child{color:#801d15;font-weight:800;letter-spacing:.09em;font-size:clamp(14px,2.3vh,18px);margin:1.8vh auto max(12px,1.8vh);transform:rotate(-2deg)}
+.ledger .choices{justify-content:center;padding:0}
+.ledger .choices button.primary{margin:0;background:#37291c;color:#f6ebd5;box-shadow:inset 0 0 0 2px #37291c,inset 0 0 0 3px #cab37f8c;padding-inline:24px;font-family:inherit}
+@media(prefers-reduced-motion:no-preference){
+  .ledger [data-pupil]{animation:bleedIn 1.05s .34s both}
+  .ledger tr:last-child i{animation:bleedIn .29s 1.4s both}
+  .ledger .sheetText p:last-child{animation:bleedIn 1s 1.9s both}
+  @keyframes bleedIn{from{opacity:0;clip-path:inset(-6px 100% -6px -6px);filter:blur(3px)}to{opacity:1;clip-path:inset(-6px);filter:none}}
+}
+@media(max-height:510px) and (min-width:466px){
+  dialog.ledger[open]{width:min(650px,calc(100% - 24px));display:grid;grid-template-columns:34% 66%;padding:0 min(5%,36px);align-content:center;height:min(390px,calc(100% - 20px))}
+  .ledger .sheetText{grid-row:1/3;grid-column:2;margin:0}
+  .ledger .sheetHead{align-self:end;margin-bottom:13px}
+  .ledger .sheetHead small{display:block;max-width:9em;margin:auto}
+  .ledger .sheetHead h2{letter-spacing:0;font-size:clamp(16px,3vw,20px)}
+  .ledger .choices{align-self:start}
+  .ledger .choices button.primary{padding:6px 10px}
+  .ledger [data-pupil]{font-size:min(2.9vw,1.04em)}
+  .ledger td,.ledger th{height:clamp(19px,6.5vh,28px)}
+  .ledger .sheetText p:last-child{margin:2vh 0 0}
 }

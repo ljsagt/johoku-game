@@ -33,14 +33,14 @@ test('from the shared stair, handball is nearest, soccer is left and rugby is ri
 test('all 45 homerooms and services are on exactly their physical floors, including shared floors and spare rooms',()=>{
   const labels=[];
   for(const wing of ['junior','common','senior']){
-    for(let f=1;f<=(wing==='senior'?5:3);f++){
+    for(let f=1;f<=(wing==='junior'?3:5);f++){
       const svg=map(wing,f);
       const hall=H.create(H.floor(wing,f).label);
       for(const door of hall.doors){
         assert.ok(svg.includes('>'+door.label+'<'),wing+f+door.label);
       }
       const shown=[...svg.matchAll(/>([中高][123][A-I]組)</g)].map(m=>m[1]);
-      assert.deepEqual(shown.slice().sort(),hall.doors.filter(a=>a.year).map(a=>a.label).sort());
+      assert.deepEqual(shown.slice().sort(),hall.doors.filter(a=>a.year&&!a.special).map(a=>a.label).sort());
       assert.ok(!/NaN|undefined/.test(svg));
       labels.push(...shown);
     }
@@ -90,7 +90,7 @@ test('the player and objective are independent markers, hidden on unrelated floo
 });
 
 test('every room and stair badge fits the overlay without overlapping another label',()=>{
-  for(const wing of ['junior','common','senior'])for(let f=1;f<=(wing==='senior'?5:3);f++){
+  for(const wing of ['junior','common','senior'])for(let f=1;f<=(wing==='junior'?3:5);f++){
     const drawing=map(wing,f,{practiced:classrooms.map(d=>d.label)});
     const pattern=/<rect class="(room|facility|stair)" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"\/>/g;
     const rects=[...drawing.matchAll(pattern)].map(a=>a.slice(2).map(Number));

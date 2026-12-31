@@ -78,6 +78,18 @@ test('a portrait phone leaves room below the pupil for the four-line introductio
   }
 });
 
+test('the studio canvas uses the coloured sketch without applying the black crest mask',t=>{
+  const source={id:'artClassArt'},crop=[704,193,301,428],calls=[];
+  const prior=globalThis.document;
+  t.after(()=>{if(prior)globalThis.document=prior;else delete globalThis.document;});
+  const ctx={drawImage(...args){calls.push(args);}};
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  const world=W.builder();
+  for(const x of [0,1])world.sign(x,0,2,.83,1.18,{id:'sketch',image:source,crop});
+  assert.deepEqual(calls,[[source,...crop,0,0,256,64]],'share a single atlas slot');
+  world.finish(new THREE.Scene()).dispose();
+});
+
 test('evicting a preview also releases the drawing surfaces behind the signs and shadows',t=>{
   const ctx={save(){},translate(){},scale(){},fillRect(){},fillText(){},restore(){},
     createRadialGradient(){return {addColorStop(){}};}};

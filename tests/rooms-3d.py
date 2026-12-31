@@ -104,7 +104,7 @@ with sync_playwright() as pw:
         page.locator('#start').tap()
         page.keyboard.press("e")
         page.locator('#game[data-view=study][data-combat]').wait_for()
-        page.wait_for_function("()=>frame3D.state?.fight?.frame.leader==='丸山先生'")
+        page.wait_for_function("()=>frame3D.state?.fight?.frame.leader==='柔道部顧問'")
         assert page.evaluate("""()=>{
           const {scene,people}=frame3D;
           return people.length===2&&people.some(a=>a.coach==='dojo'&&a.martial==='judo')&&
@@ -141,26 +141,32 @@ with sync_playwright() as pw:
         }""")
         assert not page.locator('dialog[open]').count()
 
-        # Verify all four real classmates are reachable directly. Alternate
-        # between the name over the pupil and the physical desk on the floor.
+        # The four readers still sit in 高2I組. Tapping a desk or the former
+        # name label is an ordinary movement command, even after Japanese.
+        literature=page.evaluate("JohokuSchool.stages[4].findIndex(s=>s.exam==='literature')")
         for width,height,overview in [(844,390,False),(1280,800,False),(1280,800,True),(390,844,True)]:
             page.set_viewport_size({"width":width,"height":height})
-            stand_at("高2I組",3,5)
+            stand_at("高2I組",0 if width==844 else literature+1,5)
             page.keyboard.press("e")
             page.locator("#game[data-view=study]:not([data-combat])").wait_for()
+            page.wait_for_function("()=>frame3D.state.inside?.readers?.length===4")
             if overview:
                 page.get_by_role("button",name="全景",exact=True).tap()
                 page.wait_for_function("() => frame3D.state.fullScene")
                 assert len(readers("高2I組"))==10
-            for name,reply,desk in [("浅子","行間",True),("チンリー","倉本",False),
-                                    ("田村","スケート",True),("倉光","空白",False)]:
+            assert page.evaluate("""()=>{
+              const {scene,state:{inside}}=frame3D;
+              const selectable=(p,h)=>{const q=scene.project(p,h);return scene.point(q.x,q.y).classmate;};
+              return inside.readers.every(a=>!selectable(a,.77)&&!selectable(a,1.88)&&!selectable(inside.desks[a.seat],.75));
+            }"""), "no pupil, label or desk should accept a conversation tap"
+            for name,desk in [("A子",True),("チンリー",False),("T村",True),("K光",False)]:
                 x,y,hit=page.evaluate("""([name,desk])=>{
-                  const {inside}=frame3D.state,a=inside.classmates.find(a=>a.name===name);
+                  const {inside}=frame3D.state,a=inside.readers.find(a=>a.name===name);
                   const [x,y]=desk?frame3D.screen(inside.desks[a.seat],.75):frame3D.screen(a,1.88);
                   return [x,y,document.elementFromPoint(x,y)?.id];
                 }""",[name,desk])
                 assert hit=="field",(name,width,overview,x,y,hit)
-                if name=="浅子" and width==1280 and not overview:
+                if name=="A子" and width==1280 and not overview:
                     # Release on the original pixel after the camera turns.
                     page.mouse.move(x,y)
                     page.mouse.down()
@@ -168,9 +174,10 @@ with sync_playwright() as pw:
                     page.mouse.up()
                 else:
                     page.touchscreen.tap(x,y)
-                page.locator("dialog[open]").filter(has_text=reply).wait_for()
-                page.get_by_role("button",name="教室に戻る",exact=True).tap()
+                page.wait_for_function("()=>!frame3D.state.inside.goal")
+                assert not page.locator("dialog[open]").count(), (name,width,overview)
+                assert not page.locator("#dock [data-do=use]").count()
             assert not errors,errors
-        print("PASS",engine,"four physical approaches, right-facing seats, pool, nurse, dojo, teacher fight and four classmates",flush=True)
+        print("PASS",engine,"four physical approaches, right-facing seats, pool, nurse, dojo, teacher fight and four background readers",flush=True)
         page.close()
         browser.close()

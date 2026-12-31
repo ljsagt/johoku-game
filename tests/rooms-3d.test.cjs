@@ -83,6 +83,39 @@ test('all four rows face the blackboard on the right, with seats behind the desk
   }
 });
 
+test('the art lesson keeps the same aisles and a studio assignment in both views of the classroom',()=>{
+  const layout=H.study('高1A組');
+  const tables=boxes=>boxes.filter(b=>b.w===1.02&&b.z===.65);
+  for(const label of ['美術室','中学美術室'])for(const preview of [false,true]){
+    const room={...layout,label,desks:layout.desks.map(d=>({...d,studio:true}))};
+    const {boxes,signs}=classroomMesh(room,preview);
+    assert.deepEqual(tables(boxes),tables(classroomMesh(layout,preview).boxes));
+    assert.ok(signs.some(s=>s.text.includes(label)));
+    assert.ok(signs.some(s=>s.text.includes('夜空')));
+    assert.ok(!signs.some(s=>/日直|学級日誌/.test(s.text)));
+    assert.ok(!boxes.some(b=>Math.abs(b.x)<b.dx/2+.51&&Math.abs(b.y)<b.dy/2+.2&&b.z+b.t>.05&&b.z<2.1),
+      'art supplies leave the exit clear');
+  }
+});
+
+test('chemistry benches stay in their bays and the sugar cubes rest on the front demonstration desk',()=>{
+  const layout=H.study('高2C組');
+  const room={...layout,label:'第1化学室',desks:layout.desks.map(d=>({...d,lab:true}))};
+  for(const preview of [true,false]){
+    const {boxes,signs}=classroomMesh(room,preview);
+    assert.ok(signs.some(s=>s.text.includes('角砂糖')));
+    assert.ok(!signs.some(s=>/学級日誌|日直/.test(s.text)));
+    const tables=boxes.filter(b=>b.w===1.02&&b.z===.65);
+    assert.equal(tables.length,16);
+    const cubes=boxes.filter(b=>b.w>.085&&b.w===b.t&&b.d===b.t&&b.z>.9&&b.z<1.2);
+    assert.ok(cubes.length>=3);
+    for(const b of cubes){
+      assert.ok(Math.abs((158+b.x*96)-935)<15);
+      assert.ok(Math.abs((568+b.y*50)-302)<24);
+    }
+  }
+});
+
 function furnishings(id,room=M.visit(id)){
   const boxes=[],rods=[],signs=[];
   const world=new Proxy({

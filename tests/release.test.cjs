@@ -6,7 +6,7 @@ const path = require('node:path');
 const page = readFileSync(path.join(__dirname,'../johoku-game.html'),'utf8');
 test('the offline release embeds the client and art, never the credential handler or storage credentials',()=>{
   for(const text of ['JohokuSaves.create','>新規ゲーム</button>',
-    ...['motherArt','artClassArt','englishArt','archeryArt','judoArt','budoArt','omuraArt'].map(id=>'<img id="'+id+'" src="data:image/webp;base64,')])
+    ...['motherArt','artClassArt','englishArt','archeryArt','judoArt','budoArt','omuraArt','mentorArt','negamiArt','geographyArt','makeoverArt','haruoArt'].map(id=>'<img id="'+id+'" src="data:image/webp;base64,')])
     assert.equal(page.includes(text),true,text);
   for(const text of ['BLOB_READ_WRITE_TOKEN','vercel_blob_rw_','private.blob.vercel-storage','passwordKey(','__Host-johoku=', 'オカ','<script src='])
     assert.equal(page.includes(text),false,text);

@@ -5,7 +5,7 @@ for(const f of ['three.min','world-3d','route','school','campus','walk','hallway
 test('the extra classroom depth fits between neighbouring rooms, halls, stairs and links on every floor',()=>{
   const H=JohokuHall,L=JohokuLocations3D;
   assert.equal(L.roomDepth,8.4);
-  for(const wing of ['junior','common','senior'])for(let n=1;n<=(wing==='senior'?5:3);n++){
+  for(const wing of ['junior','common','senior'])for(let n=1;n<=(wing==='junior'?3:5);n++){
     const h=H.create(H.floor(wing,n).label);
     const boxes=h.slabs.map(r=>({...L.hall(r),w:r.w/H.scale,d:r.d/H.scale,name:'廊下'}));
     for(const door of h.doors){
@@ -30,8 +30,8 @@ test('the extra classroom depth fits between neighbouring rooms, halls, stairs a
 });
 
 test('all 45 room signs, entrances, stairs and service names are part of their own wall geometry',()=>{
-  const labels=[];
-  for(const wing of ['junior','common','senior'])for(let level=1;level<=(wing==='senior'?5:3);level++){
+  const labels=[],subjects=[];
+  for(const wing of ['junior','common','senior'])for(let level=1;level<=(wing==='junior'?3:5);level++){
     const h=JohokuHall.create(JohokuHall.floor(wing,level).label);
     const signs=[];
     const world=new Proxy({}, {get:(_,key)=>(...args)=>{
@@ -43,10 +43,12 @@ test('all 45 room signs, entrances, stairs and service names are part of their o
     JohokuHall3D.build(world,h);
     for(const d of h.doors){
       assert.ok(signs.includes(d.label),d.label);
-      if(d.year)labels.push(d.label);
+      if(d.special)subjects.push(d.label);
+      else if(d.year)labels.push(d.label);
     }
   }
   assert.equal(new Set(labels).size,45);
+  assert.deepEqual(subjects,['書道室','美術室','中学美術室','第1化学室']);
 });
 
 test('a landing or connecting passage continues at floor height beyond each entrance and bridge',()=>{

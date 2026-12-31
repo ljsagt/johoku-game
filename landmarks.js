@@ -966,7 +966,7 @@
   }
 
   // Clip reflected faces to the three side windows; the driver's seat stays empty.
-  function reflection(arrival, outfit, bald, time, burnt, face) {
+  function reflection(arrival, outfit, bald, time, burnt, face, makeover) {
     g.save();
     g.beginPath();
     for (const pane of [[60, 42, 63, 31, 75, 26, 77, 39],
@@ -982,7 +982,7 @@
       [[69, 56, 'student', 1], [86, 50, 'hero', 0], [104, 44, 'student', 3]];
     for (const [x, y, kind, variant] of faces) {
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height: 29, year:arrival?1:6, variant, outfit, face:kind==='hero'?face:undefined, bald: kind === 'hero' && bald, t: time
+        kind, height: 29, year:arrival?1:6, variant, outfit, makeover, face:kind==='hero'?face:undefined, bald: kind === 'hero' && bald, t: time
       });
     }
     g.globalAlpha = burnt ? .48 : 1;
@@ -1144,7 +1144,7 @@
     g.restore();
   }
 
-  function drawGateScene(ctx, { time = 0, sugar = false, charred = false, repairing = false, outfit = 'standard', bald = false, face = 0, arrival = false } = {}) {
+  function drawGateScene(ctx, { time = 0, sugar = false, charred = false, repairing = false, outfit = 'standard', bald = false, face = 0, makeover = false, arrival = false } = {}) {
     g = ctx;
     g.save();
     g.lineJoin = 'round';
@@ -1164,7 +1164,7 @@
     function person(kind, x, y, height, dir, variant = 0, pose, friend) {
       oval(x + height * 0.09, y - 1, height * 0.32, height * 0.066, '#14243e42');
       globalThis.JohokuPeople.draw(g, x, y, {
-        kind, height, dir, year:arrival?1:sugar?5:6, variant, outfit, face:kind==='hero'?face:undefined, bald: kind === 'hero' && bald, t: time,
+        kind, height, dir, year:arrival?1:sugar?5:6, variant, outfit, makeover, face:kind==='hero'?face:undefined, bald: kind === 'hero' && bald, t: time,
         pose, friend, coach:arrival&&kind==='teacher'?'turf':'', hasBag: pose !== 'graduate'
       });
       return {kind,x,y,height,variant,year:arrival?1:sugar?5:6};
@@ -1229,7 +1229,7 @@
     }
     drawCar(g,-60,-74,120,80,burnt,repairing&&!sugar);
     g.translate(-60, -74);
-    if (!sugar) reflection(arrival, outfit, bald, time, burnt, face);
+    if (!sugar) reflection(arrival, outfit, bald, time, burnt, face, makeover);
     g.restore();
 
     if (sugar) {

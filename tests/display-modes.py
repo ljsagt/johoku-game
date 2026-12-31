@@ -86,7 +86,7 @@ with sync_playwright() as pw:
         mode("2d")
         assert page.evaluate("world.hidden&&world.width*world.height<=1"),"retire the large 3D drawing buffer"
         page.evaluate("""()=>{
-            const p=Object.assign(JohokuSchool.fresh(),{place:'corridor',hall:{label:'高1A組'},name:'長谷川',
+            const p=Object.assign(JohokuSchool.fresh(),{place:'corridor',hall:{label:'美術室'},name:'長谷川',
                 year:4,stage:1,tidy:true,phone:'hidden',face:3});
             localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
         }""")
@@ -104,7 +104,7 @@ with sync_playwright() as pw:
                 return draw(g,x,y,look);
             };
         }""")
-        press("高1A組に入る")
+        press("美術室に入る")
         page.locator("#game[data-combat]").wait_for()
         page.wait_for_function("()=>window.teacherMargin!=null")
         assert page.evaluate("teacherMargin")>=45,"show the full teacher name and health bar when the duel starts"
@@ -140,7 +140,7 @@ with sync_playwright() as pw:
         press("続きから")
         mode("2d")
         assert "2D" in page.locator("#toast").inner_text()
-        press("高1A組に入る")
+        press("美術室に入る")
         page.locator("#game[data-combat][data-graphics='2d']").wait_for()
         assert not errors,errors
         print("PASS",engine,"2D/3D title, eight sizes, same save, live battle switch and no-WebGL fallback")

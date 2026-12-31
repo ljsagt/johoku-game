@@ -118,7 +118,7 @@
       const yaw=Math.atan2(dx,-dy),reverse=dx+dy>0?Math.PI:0;
       const span=wall.width/scale;
       const doors=wall.doors.map(d=>({
-        d,x:((d.y-wall.y)*dx-(d.x-wall.x)*dy)/scale,r:d.link==='stairs'?1.19:.75
+        d,x:((d.y-wall.y)*dx-(d.x-wall.x)*dy)/scale,r:d.link==='stairs'||d.link==='office'?1.19:.75
       })).sort((a,b)=>a.x-b.x);
       const gallery=wall.court&&!doors.some(({d})=>d.year);
       // The two walls between the corridor and the camera are shown in
@@ -281,6 +281,15 @@
     function opening(d,r,reverse,active,neighbour,section){
       if(!d.link||['pool','canteen','library','nurse','gym','counter','computer'].includes(d.link))
         roomBay(d,active,neighbour,section);
+      if(d.link==='office'){
+        // A perfectly ordinary turn in the corridor until the pupil steps in.
+        box(0,-1.82,-.1,2*r,3.64,.1,'#a3a39a',0,'concrete');
+        for(const edge of [-1,1]){
+          box(edge*r,-1.83,0,.09,3.64,2.55,plaster,0,'stucco');
+          box(edge*r,-1.83,0,.11,3.64,.85,'#617465',0,'paint');
+        }
+        box(0,-3.66,0,2*r,.06,2.55,'#383d38');
+      }
       if(['exit','bridge','atrium'].includes(d.link)){
         connector(d.link==='exit');
         section(()=>sign(0,.18,2.789,1.22,.246,'非 常 口','#176244',cream,reverse),()=>{});
@@ -344,7 +353,7 @@
           }
           landing(r);
         }
-        else{
+        else if(d.link!=='office'){
           // Two overlapping sliding door panels, the transom and recessed pulls.
           for(const s of [-1,1]){
             const x=s*r*.5,off=s*.026;

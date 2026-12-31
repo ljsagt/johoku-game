@@ -1060,7 +1060,7 @@
           variant:3+i,dir:Math.atan2(-p.direction*a.dy,-p.direction*a.dx)});
       }
     }
-    person(group,x,y,{kind:'hero',face:p.face,year:p.year,dir:hero.dir,phase:hero.phase,bald:p.bald,untidy:!p.tidy,
+    person(group,x,y,{kind:'hero',face:p.face,makeover:p.makeover,year:p.year,dir:hero.dir,phase:hero.phase,bald:p.bald,untidy:!p.tidy,
       moving:hero.moving,outfit:p.outfit,hasBag:!p.bag});
     drawPeople(group);
     if(greeting)bubble(ax,ay,p.direction===1?'おい、新入生！ こっち！':'北口、寄ってく？');
@@ -1146,7 +1146,7 @@
       if(Math.abs(x-u)<29&&Math.abs(y-v)<63)continue;
       person(group,u,v,{dir:0,kind:'passer',variant:i,moving:true,phase:time*6+i});
     }
-    person(group,x,y,{kind:'hero',face:p.face,year:p.year,dir:hero.dir,phase:hero.phase,moving:hero.moving,
+    person(group,x,y,{kind:'hero',face:p.face,makeover:p.makeover,year:p.year,dir:hero.dir,phase:hero.phase,moving:hero.moving,
       bald:p.bald,untidy:!p.tidy,outfit:p.outfit,hasBag:!p.bag});
     drawPeople(group);
     if(north)bubble(98,39,'１ゲーム 100円！');

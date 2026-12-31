@@ -9,7 +9,7 @@ const source = readFileSync(join(__dirname, '../combat.js'), 'utf8');
 function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomTag = '', seniorYear, armed = false, space, roomYear) {
   // Capture only what the renderer and the main game receive.
   const notices = [], actors = [], labels = [], sounds = [], numbers = [], rings = [];
-  let room, origin, rotation, lane, heroBar;
+  let room, origin, rotation, lane, heroBar, makeovers=0;
   const host = {
     JohokuSchool,
     JohokuRooms: { draw(ctx, scene, options) { room = { scene, ...options }; } },
@@ -23,6 +23,7 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomT
   const label = space?.label || (seniorYear ? (seniorYear>3?'高'+(seniorYear-3):'中'+seniorYear)+(roomTag==='高入生'?'G組':'A組') : '中1A組');
   const game = host.JohokuCombat.create({kind, year, label, profile, practice, roomTag, roomYear, seniorYear, armed, space,
     drawChief: () => labels.push('顧問の肖像'),
+    onMakeover: () => makeovers++,
     onToast: text => notices.push(text), onSound: key => sounds.push(key) });
   const canvas = new Proxy({
     measureText(str) { return {width: str.length * 16}; },
@@ -48,7 +49,7 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomT
   function run(seconds, input = {}) {
     for (let frame = 0; frame < Math.round(30 * seconds); frame++) game.step(1 / 30, input);
   }
-  return { game, profile, notices, run, view, sounds };
+  return { game, profile, notices, run, view, sounds, get makeovers(){return makeovers;} };
 }
 
 test('only a teacher encounter has the coach portrait, including during the countdown', () => {
@@ -675,9 +676,9 @@ test('field leaders and late arrivals wear their club kit while teachers keep th
 test('the legal option only withdraws orders from a teacher in play', () => {
   for (const [kind, year, title, teacher, practice] of [
     ['classroom',1,'二宮先生',true], ['classroom',3,'近藤先生',true],
-    ['classroom',5,'佐伯先生',false], ['classroom',3,'近藤先生',true,true],
-    ['pool',2,'大塚先生',true], ['dojo',2,'丸山先生',true], ['soccer',3,'ハルヲ',true],
-    ['relay',4,'久保先生',true], ['turf',6,'肉',false]
+    ['classroom',5,'チョウサ先生',false], ['classroom',3,'近藤先生',true,true],
+    ['pool',2,'大塚先生',true], ['dojo',2,'柔道部顧問',true], ['soccer',3,'ハルオ',true],
+    ['relay',4,'根上先生',true], ['turf',6,'肉',false]
   ]) {
     const { game, run, view } = fight(kind, year, {}, practice);
     if(kind==='dojo'||kind==='pool')assert.equal(game.canLawyer,true,'the instructor is already present');
@@ -1021,8 +1022,8 @@ test('study allies extend the warning and give one more second to exploit the mi
   const normal = fight('soccer',3), study = fight('soccer',3,{club:'study'});
   normal.run(8.2);
   study.run(8.2);
-  assert.ok(!normal.view().labels.includes('漢字ノート！'));
-  assert.ok(study.view().labels.includes('漢字ノート！'));
+  assert.ok(!normal.view().labels.includes('パワハラ'));
+  assert.ok(study.view().labels.includes('パワハラ'));
   function opening(club) {
     const f = fight('turf',6,{club});
     f.run(10);
@@ -1034,6 +1035,63 @@ test('study allies extend the warning and give one more second to exploit the mi
     return frames;
   }
   assert.equal(opening('study') - opening(''), 10);
+});
+
+function finalCoach(extra){
+  const f=fight('turf',6,{hp:500,maxHp:500});
+  for(const {actor} of f.game.frame.people.slice(1))actor.silence=30;
+  f.run(6);
+  const chief=()=>f.game.frame.people.find(p=>p.chief);
+  const boss=chief().actor;
+  // One piece of chalk at Lv.6 removes 20 points.
+  Object.assign(boss,{x:380,y:350,resolve:boss.max/2+extra});
+  Object.assign(f.game.player,{x:525,y:350});
+  assert.ok(f.game.act('fire'));
+  return {f,boss,chief};
+}
+
+test('only 肉 changes clothes once when a real hit reaches or crosses half resolve',()=>{
+  for(const extra of [21,20,7]){
+    const {f,boss,chief}=finalCoach(extra);
+    assert.equal(boss.resolve,boss.max/2+extra-20);
+    assert.equal(f.makeovers,extra<=20?1:0);
+    assert.equal(chief().appearance.outfit==='stylish',extra<=20);
+    f.run(1,{fire:true});
+    assert.equal(f.makeovers,1);
+    assert.equal(chief().appearance.outfit,'stylish');
+    assert.ok(f.game.frame.people.filter(a=>!a.chief).every(a=>a.appearance.outfit!=='stylish'));
+    assert.equal(f.game.canLawyer,false,'the makeover is not a witnessed arithmetic mistake');
+  }
+});
+
+test('the makeover speeds up pursuit and the actual tackle by 1.5x, preserving warning and dodge',()=>{
+  function speeds(extra,dodge){
+    const {f,boss}=finalCoach(extra);
+    const {game}=f;
+    function velocity(actor){
+      const {x,y}=actor;
+      game.step(1/60);
+      return 60*Math.hypot(actor.x-x,actor.y-y);
+    }
+    const stride=velocity(boss);
+    for(let i=0;i<360&&boss.cast?.type!=='dash';i++)game.step(1/60);
+    const {dir,start,end,target}=boss.cast;
+    const hp=f.profile.hp;
+    const input=dodge?{x:-Math.sin(dir),y:Math.cos(dir)}:{};
+    for(let i=0;i<100&&!boss.dash;i++)game.step(1/60,input);
+    assert.ok(boss.dash);
+    const tackle=velocity(boss);
+    for(let i=0;i<45&&boss.dash;i++)game.step(1/60);
+    assert.ok(Math.hypot(boss.x-target.x,boss.y-target.y)<.1,'stay on the marked line');
+    assert.equal(f.profile.hp<hp,!dodge);
+    assert.ok(boss.weak>game.frame.time);
+    return {stride,tackle,windup:end-start};
+  }
+  for(const dodge of [false,true]){
+    const plain=speeds(21,dodge),suited=speeds(20,dodge);
+    for(const key of ['stride','tackle'])assert.ok(Math.abs(suited[key]/plain[key]-1.5)<1e-6,key);
+    assert.ok(Math.abs(plain.windup-suited.windup)<1e-6);
+  }
 });
 
 test('the final legal option needs both a witnessed mistake and at least half the resolve removed', () => {
@@ -1049,12 +1107,12 @@ test('the final legal option needs both a witnessed mistake and at least half th
   f.game.act('board');
   f.run(4.5,{fire:true});
   f.game.act('board'); // Refill before running out switches the held weapon to fists.
-  f.run(.7,{fire:true});
+  f.run(1,{fire:true}); // Recover the shot lost while the coach held the pupil.
   const [, current, max] = /威勢　(\d+) \/ (\d+)/.exec(f.view().labels.join(' '));
   assert.ok(Number(current) * 2 <= Number(max));
   assert.equal(f.game.canLawyer, false, 'early damage cannot skip the first count');
   assert.equal(f.game.act('lawyer'), false);
-  f.run(9); // Two instant body blows can precede the first count from this close.
+  f.run(9); // The grip and the arithmetic shout precede the tackle from this close.
   assert.equal(f.game.canLawyer, true, 'the opening stays unlocked after the double-damage window ends');
   assert.equal(f.game.act('lawyer'), true);
   assert.equal(f.game.status, 'won');
@@ -1331,7 +1389,7 @@ test('only late relay and rugby battles get staggered reinforcements with time t
       for (const a of f.view().actors) {
         if (a.kind !== 'enemy' || a.height === 73 || a.variant < 4) continue;
         if (!arrivals.has(a.variant)) arrivals.set(a.variant, i);
-        if (a.pose === 'attack' && !attacks.has(a.variant)) attacks.set(a.variant, i);
+        if ((a.pose === 'attack' || a.pose === 'kick') && !attacks.has(a.variant)) attacks.set(a.variant, i);
       }
       f.run(.1);
     }
@@ -1501,7 +1559,7 @@ test('the judo fan is alone by the entrance and throws on the first frame, with 
     const actor={x:802,y:188,phase:0,dir:2.2};
     const {game,profile,view}=fight('dojo',2,{clothes},false,'',undefined,false,{actor,partner:{x:520,y:337}});
     assert.equal(game.player,actor);
-    assert.equal(game.frame.leader,'丸山先生');
+    assert.equal(game.frame.leader,'柔道部顧問');
     assert.ok(game.teacherPresent&&game.canObject);
     assert.equal(game.frame.people.length,2,'no roster of unrelated students ahead of the instructor');
     assert.doesNotMatch(game.objective,/登場/);

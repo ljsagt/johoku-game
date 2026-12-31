@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 for(const file of ['school','campus','walk','hallway','combat','combat-3d'])require('../'+file+'.js');
 const subjects={
-  mentor:[1,'根上先生'],english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],math:[3,'ジャミ'],
+  mentor:[1,'ムチオ先生'],english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],math:[3,'ジャミ'],
   artist:[4,'ザビエル'],geography:[5,'ガンダム'],physics:[6,'ハッタリ先生']
 };
 
@@ -303,7 +303,8 @@ test('Kuramoto and the pupil stay standing, unhurt and unarmed throughout the co
 test('the 2D literature scene leaves the top of the phone screen to the dialogue',()=>{
   globalThis.JohokuRooms={draw(){}};
   globalThis.JohokuPeople={draw(){}};
-  globalThis.JohokuHallArt={desk(){}};
+  const readers=[];
+  globalThis.JohokuHallArt={desk(ctx,desk,actor){if(actor)readers.push(actor.id);}};
   const space=JohokuHall.study('高2I組','classroom');
   const profile={...JohokuSchool.fresh(),year:5,hp:1,club:'track'};
   const lesson=JohokuCombat.create({exam:'literature',kind:'classroom',year:5,profile,space});
@@ -314,6 +315,7 @@ test('the 2D literature scene leaves the top of the phone screen to the dialogue
     measureText:s=>({width:s.length*12}),createLinearGradient:()=>({addColorStop(){}})
   },{get:(obj,k)=>obj[k]??(()=>{})});
   lesson.draw(ctx,0,570);
+  assert.deepEqual(readers.sort(),['asako','chinri','kuramitsu','tamura'],'keep the four seated boys in class without dialogue labels');
   assert.deepEqual(lines,['倉本先生'],'keep the name above him without the duplicate combat panel or assist tip');
   assert.equal(saves,0,'the classroom camera should not move the next frame');
 });

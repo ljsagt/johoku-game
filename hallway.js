@@ -2,7 +2,15 @@
 (() => {
   'use strict';
   const {classrooms} = JohokuCampus;
-  const room = label => classrooms.find(r=>r.label===label);
+  // Festival plan pp. 14 and 20. Subject rooms share classroom dimensions
+  // without changing any homeroom, duty roster or seniority check.
+  const subjects=[
+    {wing:'common',floor:4,label:'書道室',tag:'芸術',special:'ink',year:4,n:1},
+    {wing:'common',floor:5,label:'美術室',tag:'高校',special:'studio',year:4,n:2},
+    {wing:'common',floor:5,label:'中学美術室',tag:'中学',special:'studio',year:2,n:3},
+    {wing:'senior',floor:5,label:'第1化学室',tag:'理科実験室',special:'lab',year:5,n:4}
+  ];
+  const room = label => classrooms.find(r=>r.label===label)||subjects.find(r=>r.label===label);
   // Each row follows the classroom letters, independent of the floor plan's drawing order.
   const surnames=[
     ['佐藤','鈴木','田中','斎藤','松田','中村'],
@@ -14,9 +22,9 @@
   ];
   function duty(label){
     const group=typeof label==='string'&&room(label.split('　')[0]);
-    return group?surnames[group.year-1][group.n-1]:'';
+    return group&&!group.special?surnames[group.year-1][group.n-1]:'';
   }
-  const senior=(door,year)=>door?.year>year&&door.tag!=='選抜クラス';
+  const senior=(door,year)=>door?.year>year&&!door.special&&door.tag!=='選抜クラス';
   const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
   // Hall coordinates run east/right and down the printed school map. Each
   // classroom spans 10 m. Its door is 3.35 m to the right inside that room.
@@ -26,7 +34,7 @@
   const wingName = wing => ({junior:'中学棟',common:'共通棟',senior:'高校棟'})[wing];
   // The foyer and common wing have no numbered homerooms of their own.
   const floors=['junior','common','senior'].flatMap(wing=>
-    Array.from({length:wing==='senior'?5:3},(_,i)=>
+    Array.from({length:wing==='junior'?3:5},(_,i)=>
       classrooms.find(r=>r.wing===wing&&r.floor===i+1)||{wing,floor:i+1,label:wingName(wing)+(i+1)+'階'}));
   const floor=(wing,n)=>floors.find(r=>r.wing===wing&&r.floor===n);
   const address=label=>room(label)||floors.find(d=>d.label===label);
@@ -140,10 +148,18 @@
         link('atrium',east,top,1,0);
         link('library',800,back,0,1);
         link('nurse',1660,back,0,1);
-      }else{
+        // Pamphlet p.18. Right from the atrium, beside the training room.
+        extra('体育科教員室','office',1280,front,0,-1);
+      }else if(floor===3){
         link('gym',825,front,0,-1);
         link('counter',1550,back,0,1);
       }
+    }
+    for(const d of subjects){
+      if(d.wing!==wing||d.floor!==floor)continue;
+      const lower=d.special==='lab'||d.label==='中学美術室';
+      const x=senior?2140:lower?1180:700;
+      doors.splice(-1,0,place({...d},x,lower?back:front,0,lower?1:-1));
     }
     return {doors,layout};
   }
@@ -205,7 +221,11 @@
     const level=same?target.floor:viaSecond?2:1;
     if(level!==floor){
       const stairs=hall.doors.filter(d=>d.link==='stairs');
-      stairs.sort((a,b)=>hall.distanceTo(inset(a))-hall.distanceTo(inset(b)));
+      // The senior wing repeats the same loop and four shafts on each
+      // floor. A closer stair can leave a much longer walk at the top.
+      const goal=same&&wing==='senior'&&passage(target).doors.find(d=>d.label===target.label);
+      const cost=d=>hall.distanceTo(inset(d))+(goal?hall.distanceTo(inset(goal),inset(d)):0);
+      stairs.sort((a,b)=>cost(a)-cost(b));
       return {door:stairs[0],delta:Math.sign(level-floor)};
     }
     if(same)return {door:hall.doors.find(d=>d.label===target.label)};
@@ -409,7 +429,7 @@
       const offset=(i*147+115)%230-115;
       let start=point(offset);
       if(distance(start,actor)<gap)start=point(offset>0?-146:146);
-      return {...start,year:d.year||1+i%6,honors:d.tag==='選抜クラス',variant:i+1,phase:i,
+      return {...start,door:d,year:d.year||1+i%6,honors:d.tag==='選抜クラス',variant:i+1,phase:i,
         dir:Math.atan2(d.dx,-d.dy),moving:true,speed:182+i%4*9,
         ends:[point(304),point(-304)],way:i%2,dx:-d.dx*side,dy:-d.dy*side};
     });
@@ -460,11 +480,25 @@
     function returnPupil(door,student){
       pupils.push({...student,moving:false,turn:.38,speed:194,returning:inset(door,21)});
     }
+    // Leave a full classroom bay clear on arrival or resume. Roll once per
+    // passing pupil, never once per animation frame or during a door approach.
+    const origin={x:actor.x,y:actor.y};
+    let challenged=false;
+    function challenge(year,random=Math.random){
+      if(challenged||!actor.moving||walk.goal?.action||distance(actor,origin)<stride||onCorner(actor))return;
+      const i=pupils.findIndex(a=>a.door?.year>=year&&!a.door.special&&!a.honors&&!a.passed&&distance(a,actor)<1.8*scale);
+      if(i<0)return;
+      const pupil=pupils[i];
+      pupil.passed=true;
+      if(random()>=(pupil.year>year?.36:.18))return;
+      challenged=true;
+      return pupils.splice(i,1)[0];
+    }
     return {actor,doors,layout,...architecture(layout,doors),anchor,step,approach,stop:walk.stop,onCorner,
-      pupils:()=>pupils,movePupils,returnPupil,slidePastPupils,
+      pupils:()=>pupils,movePupils,returnPupil,slidePastPupils,challenge,
       walkable:space.walkable,slide:space.slide,corner:space.corner,
       pick:(x,y)=>closest({x,y},75,57),
-      distanceTo:to=>space.route(actor,to).length,
+      distanceTo:(to,from=actor)=>space.route(from,to).length,
       go(x,y){walk.go(x,y);},
       get goal(){return walk.goal;},get near(){return closest(actor,103,half*2);},
       get position(){return {label:anchor.label,x:actor.x,y:actor.y};}};
@@ -504,7 +538,9 @@
     for(const y of rows)for(const x of columns){
       const i=desks.length,slot=(i*13+group.n*5+layoutYear*7)%16;
       const reader=selected?[5,6,5,4,6][slot%5]:4+slot%4;
-      desks.push({x,y,tile:slot<(selected?10:4)?reader:(i+group.n)%4});
+      const desk={x,y,tile:slot<(selected?10:4)?reader:(i+group.n)%4};
+      if(group.special)desk[group.special]=true;
+      desks.push(desk);
     }
     const space=Object.assign(walker(actor,classroom,240),{label,floor,desks,seating,entry:seating});
     if(classI)recess(space,group.year);
@@ -518,6 +554,13 @@
       const {x,y}=space.desks[seat];
       return {...a,seat,x:x-12,y,pose:a.id==='hata'?'sleep':'sit'};
     };
+    const asako=boy('asako','A子',4);
+    const kuramitsu=seated(boy('kuramitsu','K光',5),1),tamura=seated(boy('tamura','T村',0),11);
+    if(year===5){
+      // Kuramoto's pupils stay at their desks. Only 高3I組 has a social break.
+      space.readers=[seated(asako,12),seated(boy('chinri','チンリー',2),6),tamura,kuramitsu];
+      return;
+    }
     space.approachClassmate=a=>{
       if(a.seat!==undefined)space.go(a.x,a.y,a);
       else{
@@ -528,16 +571,9 @@
         space.go(near.x,near.y,a);
       }
     };
-    const asako=boy('asako','浅子',4);
-    const kuramitsu=seated(boy('kuramitsu','倉光',5),1),tamura=seated(boy('tamura','田村',0),11);
-    if(year===5){
-      space.classmates=[seated(asako,12),seated(boy('chinri','チンリー',2),6),tamura,kuramitsu];
-      space.moveClassmates=()=>{};
-      return;
-    }
     const tatsuya=boy('tatsuya','達也',1);
-    const calls=['','ウフー','ウフフー','アサコー！','',''];
-    const fuku={...boy('fukushima','福島',3),x:490,y:463,dir:.86,robe:true,martial:'shorinji'};
+    const calls=['','ウフー','ウフフー','A子ー！','',''];
+    const fuku={...boy('fukushima','F島',3),x:490,y:463,dir:.86,robe:true,martial:'shorinji'};
     space.classmates=[seated(boy('hata','畑',2),12),kuramitsu,tamura,asako,tatsuya,fuku];
     // Follow the same four aisles, one second apart. Cutting the corners
     // toward the runner's current position would take Tatsuya through the desks.

@@ -26,12 +26,13 @@ function projection() {
   },{get:(target,key)=>target[key]??(()=>{})});
   const host={
     Path2D:class {},
-    JohokuPeople:{draw(g,x,y,o){frame.people.push({x,y,...o});}},
+    JohokuPeople:{draw(g,x,y,o){frame.people.push({x,y,...o});},
+      englishFrames(g,x,y){frame.glasses.push([x,y]);}},
     JohokuLandmarks:{draw(g,key){frame.shops.push(key);}}
   };
   runInNewContext(readFileSync(join(__dirname,'../memories.js'),'utf8'),host);
   return {art,show(kind,t,p={year:1},action){
-    frame={words:[],images:[],posts:[],people:[],shops:[]}; depth=0;
+    frame={words:[],images:[],posts:[],people:[],shops:[],glasses:[]}; depth=0;
     host.JohokuMemories.draw(ctx,kind,t,p,action);
     assert.equal(depth,0,'do not shift the dialogue or next scene');
     return frame;
@@ -106,8 +107,13 @@ test('each approach to Omura has its own pose and the senior counters all three'
 test('the two extra classes use distinct paintings, even when replaying the story',()=>{
   const {show,art}=projection();
   for(const [key,img] of [['english','englishArt'],['art','artClassArt']]){
-    for(const t of [0,2,10])assert.ok(show(key,t).images.some(([id])=>id===img),key);
+    for(const t of [0,2,10]){
+      const scene=show(key,t);
+      assert.ok(scene.images.some(([id])=>id===img),key);
+      assert.equal(scene.glasses.length,key==='english'?1:0,'only the English teacher wears glasses');
+    }
     art[img].complete=false;
+    assert.equal(show(key,0).glasses.length,0,'no floating frames over an empty board');
     assert.ok(show(key,0).words.includes(key==='english'?'イギリス最高':'フランシスコ・ザビエル'), 'fallback must still tell the joke');
   }
 });

@@ -54,6 +54,99 @@ test('escape uses separation and actual travel, not simply waiting or pushing th
   assert.ok(road.escaped(fight.frame));
   assert.equal(fight.status,'playing');
 });
+function hallwayBout(label='中1A組',year=1){
+  const hall=H.create(label),p={...JohokuSchool.fresh(),year,place:'corridor'},count=hall.pupils().length;
+  let challenger;
+  for(let i=0;i<330&&!challenger;i++){
+    hall.step(1/60,{x:-1,run:true});
+    challenger=hall.challenge(year,()=>0);
+  }
+  assert.ok(challenger,label);
+  assert.equal(hall.pupils().length,count-1,'one real passer leaves the crowd');
+  hall.stop();
+  const encounter=E.corridor(hall,challenger);
+  const fight=JohokuCombat.create({kind:'corridor',label:challenger.door.label,year,profile:p,space:encounter});
+  return {hall,p,challenger,encounter,fight};
+}
+test('a corridor challenge starts where the pupil was standing and awards no lesson or teacher penalty',()=>{
+  for(const [label,year] of [['中1A組',1],['中2D組',1],['高1G組',4],['高3B組',6]]){
+    const {hall,p,challenger,encounter,fight}=hallwayBout(label,year);
+    assert.equal(fight.player,hall.actor);
+    assert.equal(fight.frame.people.length,2);
+    const {actor,appearance,chief}=fight.frame.people[1];
+    assert.ok(chief);
+    assert.deepEqual([actor.x,actor.y,appearance.variant,appearance.year,appearance.phase],
+      [challenger.x,challenger.y,challenger.variant,challenger.year,challenger.phase]);
+    assert.ok(!fight.isTeacher&&!fight.teacherPresent&&!fight.canLawyer);
+    assert.equal(fight.act('board'),false);
+    assert.equal(fight.act('door'),false);
+    fight.step(6.5);
+    assert.equal(fight.frame.people.length,2,'no teacher arrives after six seconds');
+    assert.ok(p.hp<p.maxHp,'the student actually fights');
+    fight.step(12,{fire:true,run:true});
+    assert.equal(fight.status,'won');
+    assert.equal(p.stage,0);
+    const [down]=E.fallen(fight,encounter);
+    assert.deepEqual([down.x,down.y,down.variant],[actor.x,actor.y,challenger.variant]);
+    for(let i=0;i<170;i++){
+      hall.step(1/60,{x:-1,run:true});
+      assert.ok(!hall.challenge(year,()=>0),'no second ambush on this floor visit');
+    }
+  }
+});
+test('leaving a hallway fight at a stair sends the same student back without a victory or a clone',()=>{
+  const {hall,p,challenger,encounter,fight}=hallwayBout();
+  assert.equal(encounter.escaped(),false);
+  for(let i=0;i<420&&!encounter.escaped();i++){
+    hall.movePupils(1/60,true);
+    fight.step(1/60,{x:1,run:true});
+    assert.ok(hall.walkable(hall.actor.x,hall.actor.y));
+  }
+  assert.ok(encounter.escaped());
+  assert.equal(fight.status,'playing');
+  const {actor}=fight.frame.people[1];
+  encounter.returnToClass(fight.frame);
+  const back=hall.pupils().filter(a=>a.variant===challenger.variant);
+  assert.equal(back.length,1);
+  assert.deepEqual([back[0].x,back[0].y],[actor.x,actor.y]);
+  assert.deepEqual(back[0].returning,H.inset(challenger.door,21));
+  assert.equal(p.stage,0);
+});
+test('hallway fights never roll while stationary, at entrance, on a door route or with younger or honours pupils',()=>{
+  const h=H.create('中1A組'),reject=()=>assert.fail('this is a safe passage');
+  for(let i=0;i<150;i++){h.step(1/60,{});h.challenge(1,reject);}
+  for(let i=0;i<60;i++){h.step(1/60,{x:-1,run:true});h.challenge(1,reject);}
+  h.approach('中1E組',true);
+  for(let i=0;i<600&&h.goal;i++){
+    if(!h.step(1/60,{run:true}))h.challenge(1,reject);
+  }
+  assert.ok(!h.goal);
+  const pass=H.create('高3B組'),seen=new Set();
+  for(let i=0;i<365;i++){
+    pass.step(1/60,{x:-1,run:true});
+    assert.ok(!pass.challenge(6,()=>{
+      const a=pass.pupils().find(a=>Math.hypot(a.x-pass.actor.x,a.y-pass.actor.y)<150);
+      assert.ok(a&&a.year===6&&!a.honors&&!seen.has(a),'one roll for each nearby eligible pupil');
+      seen.add(a);
+      return .99;
+    }));
+  }
+  assert.ok(seen.size>0);
+});
+test('a hallway knockout saves the bag at the right classroom without confiscating weapons',()=>{
+  const {p,challenger,fight}=hallwayBout();
+  p.hp=1;
+  const weapons=p.weapons.slice();
+  fight.step(4);
+  assert.equal(fight.status,'lost');
+  JohokuSchool.lose(p,'corridor',challenger.door.label,fight.teacherPresent);
+  const resumed=JohokuSchool.restore(p);
+  assert.equal(resumed.place,'nurse');
+  assert.equal(resumed.bag.kind,'corridor');
+  assert.equal(resumed.bag.label,challenger.door.label);
+  assert.deepEqual(resumed.weapons,weapons);
+});
+
 test('the doorway joins both walkers, then the seniors stop at the first bend or staircase',()=>{
   for(const label of ['中2D組','高1A組','高3H組']){
     const hall=H.create(label),inside=H.study(label),door=hall.near;

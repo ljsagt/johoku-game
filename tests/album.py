@@ -38,13 +38,18 @@ with sync_playwright() as playwright:
         const portrait = CanvasRenderingContext2D.prototype.drawImage;
         window.facultyPictures = new Set();
         window.facultyNames = new Set();
+        window.nameWidths = {};
         CanvasRenderingContext2D.prototype.drawImage = function(image,...args){
             if (this.canvas.id==='field' && image.id) facultyPictures.add(image.id);
             return portrait.call(this,image,...args);
         };
         CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
             if (text.includes('帰宅部の卒業アルバム')) window.albumCaption = text;
-            if (this.canvas.id==='field') facultyNames.add(text);
+            if (this.canvas.id==='field') {
+                facultyNames.add(text);
+                if (['チョウサ先生','ハッタリ先生','柔道部顧問'].includes(text))
+                    nameWidths[text]=Math.min(this.measureText(text).width,args[2]??Infinity);
+            }
             if (String(text).includes('点Ｐ')) window.mathCaption = true;
             return paint.call(this, text, ...args);
         };
@@ -54,7 +59,7 @@ with sync_playwright() as playwright:
     caption = page.evaluate("window.albumCaption")
     assert "平成十一年四月一日" in caption and "平成十六年三月" in caption, caption
     assert page.evaluate("window.mathCaption"), "the album should identify Jami by his maths lesson"
-    assert page.evaluate("""['ジャミ','倉本先生','丸山先生','肉','ハッタリ先生','二宮先生'].every(n=>facultyNames.has(n))"""), "the teachers get separate entries"
+    assert page.evaluate("""['ジャミ','倉本先生','柔道部顧問','肉','ハッタリ先生','二宮先生'].every(n=>facultyNames.has(n))"""), "the teachers get separate entries"
     assert page.evaluate("facultyPictures.has('kuramotoArt') && facultyPictures.has('judoCoachArt')"), "show the new portraits large, even before starting a save"
     assert covered()
     page.locator("#field").tap()
@@ -62,8 +67,10 @@ with sync_playwright() as playwright:
     page.locator("#field").tap()
     tap("前へ")
     location("先生たちの得意技")
-    assert page.evaluate("""['大塚先生','近藤先生','根上先生','佐伯先生','久保先生'].every(n=>facultyNames.has(n))""")
-    assert page.evaluate("facultyPictures.has('instructorsArt') && facultyPictures.has('mentorArt')")
+    assert page.evaluate("""['大塚先生','近藤先生','ムチオ先生','チョウサ先生','根上先生','ハルオ'].every(n=>facultyNames.has(n))""")
+    assert page.evaluate("facultyPictures.has('instructorsArt') && facultyPictures.has('mentorArt') && facultyPictures.has('negamiArt') && facultyPictures.has('haruoArt')")
+    # Portrait frames end 67 px left of the name centre. Leave 5 px clearance.
+    assert page.evaluate("Object.keys(nameWidths).length===3 && Object.values(nameWidths).every(w=>w<=124)"),page.evaluate('nameWidths')
     assert covered()
     tap("全景図")
     location("校内全景")

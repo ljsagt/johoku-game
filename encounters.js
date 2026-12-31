@@ -77,6 +77,28 @@
     return {outdoor:true,actor,slide,lane,sync,toCampus,fromCampus,reproject};
   }
 
+  // A passing student starts on this floor. No classroom transform or
+  // doorway crossing is needed, even if the player changes cameras.
+  function corridor(hall,challenger){
+    const {actor}=hall,start={x:actor.x,y:actor.y};
+    const point=({x,y})=>({x,y});
+    function slide(a,x,y){
+      if(a===actor)hall.slidePastPupils(a,x,y);
+      else hall.slide(a,x,y);
+    }
+    function escaped(){
+      const d=Math.hypot(actor.x-start.x,actor.y-start.y)/H.scale;
+      return d>18||d>1.55&&hall.onCorner(actor);
+    }
+    function returnToClass(frame){
+      const {actor:a,appearance}=frame.people.find(p=>p.chief);
+      hall.returnPupil(challenger.door,{...point(a),dir:appearance.dir,phase:a.phase,
+        year:challenger.year,variant:challenger.variant});
+    }
+    return {pursuit:true,outside:true,actor,challenger,corner:hall.corner,slide,escaped,returnToClass,
+      direction:(x,y)=>({x,y}),inHall:()=>true,toHall:point,fromHall:point,hallPose:(a,dir)=>({...point(a),dir})};
+  }
+
   function pursuit(inside,hall,door){
     const room=L.classroom(door),toHall=a=>L.onFloor(room.to(a)),fromHall=a=>room.from(L.hall(a));
     const {actor,desks,seating}=inside;
@@ -142,5 +164,5 @@
     }
     return group;
   }
-  globalThis.JohokuEncounters={road,field,pursuit,rivals,fallen};
+  globalThis.JohokuEncounters={road,field,corridor,pursuit,rivals,fallen};
 })();

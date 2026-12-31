@@ -13,6 +13,9 @@ with sync_playwright() as pw:
         errors=[]
         page.on("pageerror",lambda err:errors.append(str(err)))
         observe_scene(page)
+        # This walk crosses 高3H組 on the way to the PC room. Leave the
+        # spontaneous challenge to hall-fights.py and test the stairs here.
+        page.add_init_script("Math.random = () => .53")
         page.goto(game)
 
         def tap(name):

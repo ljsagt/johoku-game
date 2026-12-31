@@ -21,7 +21,8 @@ with sync_playwright() as pw:
 
         def tap(label, exact=True):
             button = page.get_by_role("button", name=label, exact=exact)
-            button.wait_for()
+            # A guide walks at game speed through every intervening floor.
+            button.wait_for(timeout=45000 if label.endswith("に入る") or label=="今は使わない" else 14000)
             assert button.evaluate("""b => {
                 const r=b.getBoundingClientRect();
                 return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
@@ -84,21 +85,13 @@ with sync_playwright() as pw:
             localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
         }""")
         page.reload()
-        page.evaluate("""() => {
-            const audio=JohokuSounds.create;
-            window.blasts=0;
-            JohokuSounds.create=ctx=>{
-                const play=audio(ctx);
-                return (cue,count)=>{if(cue==='blast')blasts++;play(cue,count);};
-            };
-        }""")
         tap("続きから")
         tap("高2C組に入る")
         page.locator("#game[data-view=study][data-combat]").wait_for()
-        assert page.evaluate("frame3D.state.fight.frame.leader")=="佐伯先生"
-        assert not page.locator('#dock [data-do=object]').count(), "the writing teacher is not a PE coach"
-        # The red pens are his attacks. Winning the fight unlocks geography
-        # without a blackboard interaction or separate object-collection step.
+        assert page.evaluate("frame3D.state.fight.frame.leader")=="チョウサ先生"
+        assert not page.locator('#dock [data-do=object]').count(), "the chemistry teacher is not a PE coach"
+        # The lab visit starts after the fight. Neither the chalkboard here
+        # nor the lab itself may affect the car at the school gate.
         page.keyboard.down("Space")
         try:
             page.wait_for_function("()=>frame3D.state.fight?.frame.people.some(a=>a.chief&&a.appearance.coach==='proof')")
@@ -106,7 +99,35 @@ with sync_playwright() as pw:
         finally:
             page.keyboard.up("Space")
         assert saved()['stage']==1 and not saved().get('charred')
-        page.locator("#dock [data-do=guide]").tap()
+        # Follow both stairs, walk into the science room and approach the lectern.
+        page.locator("#dock [data-do=guide]").filter(has_text="第1化学室").tap()
+        tap("第1化学室に入る")
+        view("study")
+        assert saved()["stage"]==1 and not saved()["charred"]
+        tap("角砂糖を取る")
+        tap("カバンにしまう")
+        assert saved()["stage"]==2 and not saved()["charred"]
+        assert page.evaluate("frame3D.state.inside.actor.x > 800")
+        page.reload()
+        page.evaluate("""() => {
+            const audio=JohokuSounds.create;
+            window.blasts=0;
+            // Count one-shot effects without dropping the mixer's destination or its ambient loop.
+            JohokuSounds.create=(...args)=>new Proxy(audio(...args),{
+                apply(play,receiver,cues){
+                    if(cues[0]==='blast')blasts++;
+                    return Reflect.apply(play,receiver,cues);
+                }
+            });
+        }""")
+        tap("続きから")
+        view("corridor")
+        page.locator("#dock [data-do=bag]").tap()
+        assert "魔法の角砂糖 ×1" in dialog.inner_text()
+        page.keyboard.press("Escape")
+        assert not errors,errors
+        page.locator("#dock [data-do=guide]").filter(has_text="高2C組").tap()
+        tap("高2C組に入る")
         page.locator("#game[data-view=study][data-combat]").wait_for()
         assert "RX-78-2" in page.locator("#words").text_content()
         # The geography practical must finish before the sugar becomes usable.
@@ -123,14 +144,16 @@ with sync_playwright() as pw:
         page.locator("#speech").tap()
         tap("約束の日へ")
         tap("高2I組に戻る")
-        page.locator("#dock [data-do=guide]").filter(has_text="高2C組").tap()
-        tap("高2C組に入る")
-        view("sugar")
-        tap("凍に直す")
-        assert not saved().get("charred"), "correcting the typo must leave the Pajero alone"
-        tap("黒板に戻る")
+        assert not saved().get("charred") and saved()["stage"]==4
+        page.locator("#dock [data-do=guide]").filter(has_text="パジェロ").tap()
+        # Three flights down from 高2I組 and out through the lobby.
+        page.locator("#game[data-view=walk]").wait_for(timeout=45000)
+        tap("今は使わない")
+        assert not saved().get("charred") and page.evaluate("frame3D.state.trip.near.id==='car'")
+        page.locator("#dock [data-do=use]").tap()
         before = saved()
-        tap("「糖」に魔法の角砂糖をはめる")
+        tap("角砂糖の魔法をかける")
+        view("sugar")
         p = saved()
         assert p.get("charred") and p["place"] == "walk", "save the choice before the first blast frame"
         assert p["stage"] == before["stage"] + 1 and p["won"] == before["won"] + 1

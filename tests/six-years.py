@@ -147,7 +147,7 @@ with sync_playwright() as playwright:
         view_before = page.locator("#game").get_attribute("data-view")
         page.locator("#dock [data-do=guide],#dock [data-do=venue]").click()
         room = stage.get("room")
-        if room and not (view_before == "study" and stage.get("exam") in ("physics","geography")):
+        if room and not (view_before == "study" and stage.get("exam")=="physics"):
             view("corridor")
             enter = page.get_by_role("button", name=room + "に入る", exact=True)
             enter.wait_for()
@@ -264,7 +264,7 @@ with sync_playwright() as playwright:
         click("下校する")
         if year==6:
             assert "俺がまとめたグラフだ" in dialog.inner_text()
-            assert dialog.locator("[data-intake]").count()==4
+            assert dialog.locator("[data-intake]").count()==27
             click("先生の宣言を聞く")
             assert "東大に20人" in dialog.inner_text()
             click("授業を終えて下校する")
@@ -321,7 +321,7 @@ with sync_playwright() as playwright:
     assert dialog.get_by_role("button",name="教室へ戻る",exact=True).is_visible()
     click("美術の授業へ")
     recollection("art","ザビエル","自画像","小川")
-    practical("根上先生")
+    practical("ムチオ先生")
     practical("サザエさん")
     # The rugby memory is a free detour. The school year is already complete.
     assert save()["stage"] == 3
@@ -385,18 +385,23 @@ with sync_playwright() as playwright:
     click("カバンにしまう")
     assert save()["owned"].count("disk") == 1 and save()["stage"] == 0
     battle(classroom=True)
+    assert arrive()["room"]=="第1化学室"
+    click("角砂糖を取る")
+    click("カバンにしまう")
+    assert save()["stage"]==2 and not save()["charred"]
     practical("ガンダム")
     start()
     assert page.evaluate("cast.fight.friendly && cast.fight.frame.leader==='倉本先生'")
     assert "チンリー" in page.locator("#words").text_content()
     page.locator("#speech").click()
-    assert "倉光" in page.locator("#words").text_content()
+    assert "K光" in page.locator("#words").text_content()
     page.locator("#speech").click()
     click("約束の日へ")
     click("高2I組に戻る")
-    assert save()["stage"]==3 and save()["won"]==8
+    assert not page.locator("#dock [data-do=use]").count()
+    assert save()["stage"]==page.evaluate("JohokuSchool.stages[4].findIndex(s=>s.kind==='sugar')") and save()["won"]==8
     arrive()
-    click("「糖」に魔法の角砂糖をはめる")
+    click("角砂糖の魔法をかける")
     click("正門前に戻る")
     assert save()["charred"]
 
@@ -422,7 +427,7 @@ with sync_playwright() as playwright:
     click("先生の手元を見る")
     assert "EINSTEIN" in dialog.inner_text() and "えー、なんだっけ" in dialog.inner_text()
     click("前の席を見る")
-    assert all(s in dialog.inner_text() for s in ("田村君「先生、そこはλです」","∫","−λt","−λT"))
+    assert all(s in dialog.inner_text() for s in ("T村君「先生、そこはλです」","∫","−λt","−λT"))
     click("最後の板書を見る")
     assert "ハッタリ dt ＝ アキ〇" in dialog.inner_text() and "チャイム" in dialog.inner_text()
     click("授業を終える")
@@ -445,16 +450,16 @@ with sync_playwright() as playwright:
     click("最後の点呼")
     click("卒業する")
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
-    for teacher in ("二宮先生", "根上先生", "大塚先生", "近藤先生", "倉本先生", "肉"):
+    for teacher in ("二宮先生", "ムチオ先生", "大塚先生", "近藤先生", "倉本先生", "肉"):
         assert teacher in dialog.inner_text()
     assert visits == ["recruit","mentor","english","pool","dojo","kendo","pe","math","soccer",
-                      "relay","artist","festival","proof","geography","literature","sugar",
+                      "relay","artist","festival","proof","lab","geography","literature","sugar",
                       "physics","physics","turf"], visits
     click("記録を閉じる")
     view("ending")
     final = save()
     assert (final["place"], final["won"], final["psyWins"]) == ("ending", 10, 3)
-    assert final["curriculum"] == 5 and "entries" not in final
+    assert final["curriculum"] == 6 and "entries" not in final
     assert final["charred"] and final["lawUsed"] and final["festival"] == "caught" and "disk" in final["owned"]
     assert page.evaluate("cast.guests") == ["festival"]
     # A new document resets the frame counters. The diploma itself is a still image.
@@ -468,6 +473,6 @@ with sync_playwright() as playwright:
     assert "北野" in dialog.inner_text() and "2004年３月" in dialog.inner_text()
     assert not errors, errors
     assert not outbound, outbound
-    print("PASS", engine, mode, "1999-04-01 to 2004-03, six grades, 19 stages, seven practicals, one friendly literature class, no errands, desktop quest, reload, one lawyer and diploma")
+    print("PASS", engine, mode, "1999-04-01 to 2004-03, six grades, 20 stages, seven practicals, one friendly literature class, no errands, desktop quest, reload, one lawyer and diploma")
     page.close()
     browser.close()

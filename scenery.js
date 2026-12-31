@@ -1471,6 +1471,10 @@
       line(ink,1,-7,-1,-6,-1.7,-5,-1);
       line(ink,1.15,3,-1.2,10,-.8);
       line('#f9dfa9',.45,-15,-2,-12,-1.8);
+    }else{
+      g.save();g.scale(-1,1);
+      window.JohokuPeople?.englishFrames(g,6,0,.24,0);
+      g.restore();
     }
     line('#955932',1,-7,1,-9,5,-6,6,-5,5.5);
     shape('#682c22',physics?'M-10 10 Q-7 7 -3 10 Q-6 12 -10 10':'M-10 10 L-3 9 Q-6 15 -10 10');

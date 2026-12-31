@@ -7,6 +7,7 @@
   const ink='#0c0e13', brass='#d4a158', ivory='#f7e8bf';
   const wool=['#090b10','#181c25','#35404a','#807963'];
   const tracksuit=['#09090b','#19181c','#3c3638','#93786a'];
+  const linen=['#79634b','#e7d7b6','#fff2d7','#fffcee'];
   const winter=['#0c1018','#1e2733','#495564','#a29677'];
   const pine=['#07191b','#183238','#395e5c','#98a38a'];
   const red=['#391316','#8e2824','#bf4d38','#f4aa63'];
@@ -15,7 +16,6 @@
   const navy=['#080e1c','#14243d','#334667','#8a939c'];
   const yellow=['#ffe976','#ffce1b','#b07908','#f4ba13'];
   const green=['#09241d','#1e674e','#399173','#99c8ab'];
-  const vermilion=['#551e17','#ca4728','#e55731','#ffb169'];
   const burgundy=['#310f20','#65233d','#8b4055','#c98d84'];
   const aqua='#3ad7d2';
   const ochre=['#35251b','#875938','#b18a5e','#ffd799'];
@@ -51,6 +51,23 @@
   const lecturer='M162 186 Q155 135 182 95 Q224 18 305 12 C409 2 488 100 445 237 Q446 247 430 271 Q411 332 388 323 L377 352 Q394 362 400 391 Q431 399 444 425 Q505 443 540 470 Q491 504 487 546 Q443 512 364 528 L246 569 L196 528 L56 512 L48 483 L128 448 Q136 418 162 406 L187 389 Q160 342 157 270 L159 220 L149 197 L150 187Z';
   const englishFace='M45 47 Q57 7 97 2 C163 -3 203 14 192 57 L184 84 C188 124 181 150 164 160 Q133 165 112 158 L82 142 L65 137 L57 111 L46 112 L51 102 Q34 84 45 47Z';
   const reductions=new WeakMap();
+  // The passer shares this portrait, so put the spectacles on the teacher only.
+  // Anchor at the bridge of the nose, with a narrower frame on the far side.
+  function englishFrames(g,x=145,y=78,size=1,tilt=-.09){
+    g.save();g.translate(x,y);g.rotate(tilt);g.scale(size,size);
+    g.lineCap='round';g.lineJoin='round';
+    g.beginPath();
+    g.roundRect(-43,-11,38,24,3);g.roundRect(5,-11,31,24,3);
+    g.fillStyle='#9bc0cc21';g.fill();
+    g.moveTo(-5,-2);g.quadraticCurveTo(0,-5,5,-2);
+    g.moveTo(-43,-7);g.lineTo(-80,2);
+    g.lineWidth=2.65;g.strokeStyle='#241e1b';g.stroke();
+    g.beginPath();g.moveTo(-40,-11);g.lineTo(-15,-11);
+    g.moveTo(9,-11);g.lineTo(26,-11);
+    g.moveTo(-40,4);g.lineTo(-34,-7);
+    g.strokeStyle='#ffebc59c';g.lineWidth=.86;g.stroke();
+    g.restore();
+  }
   function staffHead(g,role,height,dir=Math.PI/2,lowered=false) {
     const english=role==='english', photo=role==='lecturer', model=faculty.indexOf(role);
     if(!english && !photo && model<0)return false;
@@ -94,6 +111,7 @@
       g.translate(-cell/2,-cell/2);
     }
     g.drawImage(atlas,col*size,row*size,size,size,0,0,cell,cell);
+    if(english)englishFrames(g);
     g.restore();
     return true;
   }
@@ -136,11 +154,25 @@
 
   function ramp(t){t=Math.max(0,Math.min(t,1));return t*t*(3-2*t);}
 
+  // Open both arms, drive the chest forward and pull the forearms in together.
+  function pressPose(swing){
+    const close=ramp((swing-.18)/.29);
+    const load=ramp(swing/.18)-close,drive=close-ramp((swing-.68)/.32);
+    return {load,drive,span:21+32*load-12*drive,y:133-7*load-11*drive,z:25+3*load+26*drive};
+  }
+
   // The judoka draws a lapel down over his shoulder. Jami scoops a desk
   // upwards with both palms. Both rigs release at 40% of the stroke.
-  function throwPose(judo,swing){
+  function throwPose(judo,swing,move){
+    if(move==='twist'){
+      // Draw both sleeves sideways, then open the hands on recovery.
+      const pull=ramp((swing-.32)/.38),drive=1-ramp((swing-.70)/.30);
+      return {load:0,drive,y:127-13*pull*drive,z:24+(34-25*pull)*drive,span:18-8*drive,shift:(25*pull-11)*drive};
+    }
     const load=ramp(swing/.14)-ramp((swing-.14)/.26);
     const drive=ramp((swing-.14)/.26)-ramp((swing-.46)/.54);
+    if(move==='handball')return {load,drive,y:135+22*drive+29*load,z:24+34*drive-21*load,
+      span:18-12*drive,free:[-25,122-14*drive,23-20*drive]};
     const y=134+(judo?13:-26)*load+(judo?-46:9)*drive;
     const z=23+11*load+(judo?34:42)*drive;
     const span=21+(judo?-11:4)*drive;
@@ -189,8 +221,8 @@
 
   function draw(g,x,y,{
     kind='student', height=48, year, dir=Math.PI/2, phase=0, moving=false, climbing=false,
-    variant=0,face:portrait=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
-    melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport='', robe=false, thrown
+    variant=0,face:portrait=0,honors=false,bald=false,makeover=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
+    melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport='', robe=false, thrown, gaze=0
   }={}) {
     const bust=g.canvas?.id==='actor'||g.canvas?.id==='face'||kind==='cartographer'&&g.canvas?.id==='speaker';
     const down=!bust&&(pose==='down'||pose==='defeat');
@@ -199,6 +231,7 @@
       phase=t=swing=charge=recoil=brace=0;
     }
     const hero=kind==='hero', student=kind==='student', teacher=kind==='teacher';
+    const perched=teacher&&pose==='perched';
     const fall=hero&&!bust&&!down&&breakfall(thrown);
     const english=teacher&&coach==='english',artist=teacher&&coach==='artist',physics=teacher&&coach==='physics';
     const pool=teacher&&coach==='pool',pe=teacher&&coach==='pe',proof=teacher&&coach==='proof';
@@ -206,15 +239,17 @@
     const kuramoto=teacher&&coach==='kuramoto',lecture=english||artist||physics||kuramoto||proof;
     const master=teacher&&coach==='kendo',soccer=teacher&&coach==='soccer';
     const judoka=teacher&&coach==='dojo',jami=teacher&&coach==='math';
-    const tracks=teacher&&!lecture&&!master&&!judoka;
-    const piping=pool?aqua:mentor?yellow[1]:ivory;
+    const stylish=teacher&&coach==='turf'&&outfit==='stylish';
+    const tracks=teacher&&!lecture&&!master&&!judoka&&!stylish;
+    const piping=pool?aqua:relay?yellow[1]:ivory;
     const enemy=kind==='enemy', rival=kind==='rival', visitor=kind==='visitor';
     const passer=kind==='passer', clerk=kind==='clerk', style=variant%6;
     const boy=hero||student||enemy;
     // Keep each classmate recognizable when the camera turns or a fight starts.
     // The first pair are Ogawa and Yosuke. More of the selected class wear glasses.
-    const choice=hero?portrait:0,square=choice===3||proof;
-    const glasses=hero?choice===0||square:kuramoto||physics||proof||(student||enemy)&&(style===1||style===2||style===4||(honors&&style!==5))||
+    const choice=hero?portrait:0,square=choice===3||proof||english;
+    const neat=hero&&makeover&&!bald;
+    const glasses=hero?!neat&&(choice===0||square):kuramoto||physics||square||(student||enemy)&&(style===1||style===2||style===4||(honors&&style!==5))||
       (passer&&!(style%2));
     const round=(student||enemy)&&style===1;
     const longHair=visitor||(passer&&style%2===1);
@@ -236,14 +271,14 @@
     const open=untidy||schoolKnit||crestShirt||sweater||shirt;
     const lining=schoolKnit?navy:shirt?denim:sweater?plum:cotton;
     const recruit=coach==='recruit',rugby=coach==='turf';
-    const stocky=rugby||jami||judoka||pe;
+    const stocky=rugby||jami||judoka||pe||mentor||soccer;
     const staffCoach=teacher&&(rugby||jami||recruit);
-    const coat=jersey||(basket?denim:training?(kendo?navy:cotton):recruit?cotton:jami?navy:rugby?tracksuit:
-      pool||mentor?navy:pe?green:relay?vermilion:proof?burgundy:
+    const coat=jersey||(basket?denim:training?(kendo?navy:cotton):recruit?cotton:jami?navy:stylish?linen:rugby?tracksuit:
+      pool||mentor||relay?navy:pe?green:proof?burgundy:
       kuramoto?tweed:english?tan:artist||physics?navy:soccer?maroon:teacher?[red,pine,denim][style%3]:
       passer?street[style]:visitor?[navy,plum,denim][style%3]:clerk?canvas:rival?pine:hero?winter:wool);
-    const pants=kit||jersey||recruit?navy:lecture?wool:teacher||training?coat:passer&&style%2?tan:wool;
-    const hair=kuramoto||judoka||english||proof||relay||passer&&style>=4?greyHair:longHair||rival?brownHair:darkHair;
+    const pants=kit||jersey||recruit||stylish?navy:lecture?wool:teacher||training?coat:passer&&style%2?tan:wool;
+    const hair=kuramoto||judoka||english||proof||passer&&style>=4?greyHair:longHair||rival?brownHair:darkHair;
     const skin=teacher||rival?['#502825','#9d5237','#d38956','#ffce88']:
       style%3===1?['#532c25','#a66245','#df9f6b','#ffdb99']:['#64352b','#b66f51','#edb47f','#ffe6af'];
     const age=!bust&&(boy||rival)&&growth[year];
@@ -263,7 +298,9 @@
       const t=Math.max(0,Math.min(1,(progress-start)/(end-start)));
       return t*t*(3-2*t);
     }
-    const toss=teacher&&attack&&melee==='throw'&&throwPose(judoka,swing);
+    const toss=teacher&&attack&&(melee==='throw'||melee==='twist')&&throwPose(judoka,swing,mentor?'handball':melee);
+    const tackle=attack&&melee==='tackle'?ease(0,.22,swing)-ease(.79,1,swing):0;
+    const press=teacher&&rugby&&attack&&melee==='press'&&pressPose(swing);
     const kick=pose==='kick'?swing:0;
     const chamber=kick?ease(0,.24,kick)-ease(.68,.98,kick):0;
     const snap=kick?ease(.22,.4,kick)-ease(.47,.69,kick):0;
@@ -278,12 +315,12 @@
     const breath=Math.sin(t*2.7+style)*.38;
     const gait=moving?1-2.4*pass*pass:breath;
     const lunge=drive*fz*Math.abs(fz)*14;
-    const drop=toss?3+8*toss.load+(judoka?12:1)*toss.drive:boxing?5+2.9*load+drive*(2+fz*4.4)+gait+lunge:
+    const drop=press?3+3*press.load+5*press.drive:tackle?5+14*tackle+gait:toss?3+8*toss.load+(judoka?12:1)*toss.drive:boxing?5+2.9*load+drive*(2+fz*4.4)+gait+lunge:
       armed?3+3*thrust+gait:attack?5:training||guard?3+gait:gait;
-    const reach=(toss?4+(judoka?15:8)*toss.drive:boxing?4+8*drive-2*load-10*chamber:armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0)-recoil*7;
+    const reach=(press?4-4*press.load+13*press.drive:tackle?6+20*tackle:toss?4+(judoka?15:8)*toss.drive:boxing?4+8*drive-2*load-10*chamber:armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0)-recoil*7;
     const sway=beat*1.1*fz+(guard||boxing ? .84 : 0)*breath+fx*hipTurn-fz*punchSide*drive*3.4+
       punchSide*chamber*(10*fx-8*fz);
-    const width=(jami?21.4:judoka?20.5:pe?20:rugby?19.3:mentor?18:proof?14.8:recruit?15.6:teacher?16.4:rival||training?14:visitor?11.7:
+    const width=(jami?21.4:judoka?20.5:pe?20:rugby?19.3:mentor?21.3:soccer?18.9:relay?18:proof?14.8:recruit?15.6:teacher?16.4:rival||training?14:visitor?11.7:
       student||enemy?[13.65,12.6,12.1,13.2,13.75,12.3][style]:12.9)*(age?age.shoulders:1);
     const shoulder=width+.85;
     const chest=Math.sqrt(1-twist*twist);
@@ -503,46 +540,58 @@
         if(s===1)line(grey[1],7,...hand,...shieldCenter);
         oval(edgeInk,...hand,7,7);oval(grey[0],hand[0]-1,hand[1]-1,5,5);
       }
-      function helmet(){
+      function teacherHead(){
         g.save();g.translate(...joint(0,lean+1,top));
         g.scale(fx<0?-1:1,1);
-        // Paint the far side of the V-fin before the helmet. Only its tips
-        // should break the silhouette from behind.
-        const v=side*11;
-        function fin(){
-          for(const s of [-1,1]){
-            const w=s*(18-10*side*side);
-            panel(white[2],v+s,-4,v+w,-17,v+w*.58+s*3.2,-9,v+s*2.6,-.5);
-          }
-        }
-        if(back)fin();
-        // Crown, ear guards and the two striped cheek vents.
-        panel(white[0],-14,1,-12,-7,-7,-12,3,-14,10,-10,14,-4,14,8,7,13,-11,10);
-        patch(white[1],-13,0,-5,-8,3,-12,-3,-7,-4,1,3,9,-11,9);
-        panel(white[1],-13,-1,-8,-2,-6,2,-6,11,-14,9);
-        for(const y of [2,5,8])line(grey[1],1,-12,y,-9,y-.5);
+        // Seat the neck inside the collar. At a turn the back of the bob
+        // remains centred while the face recedes towards the far temple.
+        const bob=grad(-10,-12,7,10,'#68402e','#261918','#130f13');
+        patch('#a56645',-5,9,5,9,5,15,-5,15);
+        oval(bob,0,-1,10.8,12.9);
         if(!back){
-          g.save();g.translate(side*9.7,0);g.scale(1-.5*side*side,1);
-          panel(white[0],-9,-2,10,-2,9,7,5,12,-5,12,-10,7);
-          panel(ink,-10,-3,10,-3,8,2,3,4,0,2,-3,4,-8,2);
-          for(const s of [-1,1]){
-            patch(gold,s,-.8,9*s,-2,7*s,1,2*s,2);
-            line(light,1,2*s,.5,7*s,-.5);
-            patch(white[1],s,3,8*s,7,5*s,11,2*s,9);
+          g.save();
+          const image=g.canvas?.ownerDocument?.getElementById('geographyArt');
+          if(image?.complete&&image.naturalWidth){
+            // Only her hair and jaw enter the suit. Leave the painted blazer
+            // and the portrait background out of the field and action poses.
+            const outline='M85 213 Q85 132 133 69 Q186 4 271 4 Q321 4 332 25 Q386 35 418 185 Q433 270 377 338 L338 347 Q258 396 177 344 L139 338 Q98 306 85 213Z';
+            if(!outlines.has(outline))outlines.set(outline,new Path2D(outline));
+            g.imageSmoothingEnabled=true;
+            if('imageSmoothingQuality' in g)g.imageSmoothingQuality='high';
+            // Wrap the painted cheeks around the head. As she turns, the far
+            // side rolls out of sight rather than flattening both eyes.
+            const angle=Math.acos(fz),parts=side<.22?1:14;
+            if(side>.38){
+              const profile='M-11 -1 Q-10 -14 1 -14 Q11 -14 11 -2 L12 2 L11 3 L11 8 Q11 12 7 12 Q-11 11 -11 -1';
+              if(!outlines.has(profile))outlines.set(profile,new Path2D(profile));
+              g.clip(outlines.get(profile));
+            }
+            let src=84,x=-12*fz;
+            for(let i=1;i<=parts;i++){
+              const a=(Math.PI-angle)*i/parts;
+              const end=258-174*Math.cos(a),right=-12*Math.cos(a+angle);
+              const w=end-src;
+              g.save();g.translate(x,-202/14);g.scale((right-x+.12)/w,1/14);
+              g.translate(-src,0);g.clip(outlines.get(outline));
+              g.drawImage(image,src,0,w,378,src,0,w,378);
+              g.restore();src=end;x=right;
+            }
+            if(side>.38){
+              const ear=4-10*fz;
+              g.fillStyle=grad(ear-5,-3,ear+2,1,'#231817','#271918cc','#25171600');
+              g.fillRect(-12,-15,25,28);
+            }
+          }else{
+            g.translate(side*6.2,0);g.scale(1-.44*side*side,1);
+            patch('#d69972',-7,-2,3,-8,7,-3,7,7,4,11,-3,11,-7,8);
+            for(const s of [-1,1])line(ink,.96,s*1.7,.2,s*4,-.1);
+            line('#863e34',1.2,-2.4,7.2,2.6,7.2);
           }
-          panel(white[2],0,1,6,7,3,11,-3,11,-6,7);
-          for(const y of [6,8])line(edgeInk,1,-2.3,y,2.3,y);
-          panel(red[0],-3,9,3,9,3,13,0,15,-3,13);
           g.restore();
-        }else{
-          panel(white[1],-13,5,1,7,13,4,12,10,5,13,-10,10);
         }
-        const dx=side*10*(back?-1:1);
-        panel(white[2],dx-4,-4,dx-4,-14,dx,-16,dx+4,-14,dx+4,-4);
-        panel(edgeInk,dx-3,-12,dx+3,-12,dx+3,-8,dx-3,-8);
-        patch('#72f9bd',dx-2,-11,dx+2,-11,dx+2,-9,dx-2,-9);
-        if(!back){
-          fin();panel(red[0],v-4,-7,v+4,-7,v+3,-2,v,0,v-3,-2);
+        if(back||side>.38){
+          line('#563830',.8,-8,-7,-9,-2,-8,4,-6,8);
+          line('#2c1c1c',1.7,-10,-4,-10,1,-8,7,-5,10);
         }
         g.restore();
       }
@@ -623,7 +672,7 @@
       if(!covered&&!bust&&near<0)shield();
       if(!back&&armed)weapon();
       if(!covered&&!bust&&near>0)shield();
-      helmet();
+      teacherHead();
       g.restore();
       if(down)return;
       const tip=at(54+blade);
@@ -638,6 +687,22 @@
           'M-8 3 Q-11-11 0-11 Q11-11 8 3 L7 6 Q4 10-3 8 L-8 6Z':
           'M-8 2 Q-10-11 0-11 Q9-11 8-2 Q5-5-1-4 L-6-3 L-7 2Z',skin[0],.5);
         for(let i=0;i<23;i++)oval('#372e286e',(i*3.3)%12-6,-7+Math.cos(i*2.3)*1.8,.24,.26);
+      }else if(neat){
+        // The original cuts, swept back or parted to show a clear brow.
+        const cuts=[
+          'M-8 2 Q-13-9-6-11 L-7-13 Q0-11 4-13 Q11-11 8 2 L6-4 Q2-9-3-6 L-6-4 L-7 2Z',
+          'M-8 2 Q-12-9-3-11 Q6-14 9-7 L8 2 L5-5 L3-8 Q-1-4-6-3 L-7 2Z',
+          'M-8 2 L-9-7 L-6-10 L-4-9 L-1-12 L1-10 L5-11 L8-7 L8 2 L6-4 L3-6 L0-4 L-2-6 L-6-4Z',
+          'M-9 2 C-11-6-6-13 0-11 Q10-13 9 2 L6-3 Q3-6 2-9 Q0-4-6-2 L-7 2Z',
+          'M-8 3 Q-12 0-10-5 Q-12-9-6-9 Q-4-14 1-12 Q7-14 8-9 Q12-7 8 3 L6-4 Q1-9-3-5 Q-7-5-7 2Z'
+        ];
+        shape(light,away?'M-8 3 C-12-15 11-15 8 3 L6 6 L2 8 L-5 7Z':cuts[choice],ink);
+        if(!away)line(hair[3],.8,-7,-4,-5,-7,-1,-9,choice===2?1:5,-10);
+      }else if(mentor){
+        shape(light,away?'M-8.7 4 L-8.6-9 Q-8.4-11.6-6.4-11.6 H6.4 Q8.4-11.6 8.6-9 L8.7 4 L5 8 H-5Z':
+          'M-8.6 2 L-8.5-10 Q-8-11.6-6.4-11.6 H6.4 Q8.5-11.5 8.6-10 L8.5 2 L7.2 1 L6.4-5 H-6.4 L-7.2 1Z',ink);
+        for(let j=-7;j<8;j++)line('#b3a69355',.52,j,-11,j+.3,-9.3-(j&1)*.6);
+        for(const s of [-1,1])line('#88827c',1.1,s*7.75,-.8,s*7.65,-5.9);
       }else if(kuramoto){
         shape(light,away?'M-10 4 Q-14-10-3-12 C4-16 15-9 10 4 L6 9 L-6 9Z':
           'M-8 3 C-15-4-9-13-3-11 C2-16 15-8 8 3 L6-4 Q0-3-2-9 Q-5-5-7-3Z',ink);
@@ -656,9 +721,9 @@
         line(hair[3],.82,-8,-4,-5,-8,-1,-8,3,-6,7,-8);
         line(hair[2],1.3,-7,2,-7,-2,-5,-5);
       }else if(soccer){
-        shape(light,away?'M-9 4 Q-12-8-4-11 Q4-14 9-7 L9 4 L5 8 L-5 8Z':
-          'M-8 3 Q-11-6-6-9 Q-9-11-4-11 Q2-14 9-9 L8 2 L6-5 L1-3 L1-6 L-6-3Z',ink);
-        line(hair[3],.8,-8,-5,-6,-8,0,-10,5,-9);
+        shape(light,away?'M-9 4 Q-11-11 0-11 Q11-11 9 4 L6 8 L-5 8Z':
+          'M-8 2 Q-11-10-1-11 Q11-11 8 2 L7-2 Q5-8 0-8 Q-6-8-7-1Z',ink);
+        for(const s of [-1,1])line('#847263',.73,s*8,0,s*7.7,-4,s*6.5,-6);
       }else if(recruit){
         shape(light,away?
           'M-8 2 Q-11-3-8-10 L-5-9 Q-8-14 1-12 Q9-13 9-3 L8 4 L5 8 L-4 8Z':
@@ -736,10 +801,12 @@
 
     function head(nod=false){
       // The collar follows the shoulders, even when the chin tips into a charge.
-      if((staffCoach||physics) && !nod && staffHead(g,coach,jami?26.6:rugby?25.8:24,turn,attack))return;
+      const look=perched?turn-.62*Math.max(-1,Math.min(1,gaze)):turn;
+      if((staffCoach||physics) && !nod && staffHead(g,coach,jami?26.6:rugby?25.8:24,look,attack))return;
+      const fx=Math.cos(look),side=Math.abs(fx),back=Math.sin(look)<-.28;
       const profile=side>.92;
-      const harsh=!kuramoto&&!mentor&&(!pe||attack)&&(enemy||teacher||rival||attack);
-      const closed=bow||down||pose==='sleep'||(!bust&&(t+variant*.61+.73)%4.3<.12);
+      const harsh=!kuramoto&&!mentor&&!relay&&(!pe||attack)&&(enemy||teacher||rival||attack);
+      const closed=bow||down||pose==='sleep'||(!perched&&!bust&&(t+variant*.61+.73)%4.3<.12);
       const shift=side*(profile?5.75:3.35);
       g.save();
       if(age){
@@ -748,7 +815,7 @@
         g.scale(ratio,ratio);
       }
       if(fx<-.01)g.scale(-1,1);
-      if(teacher)g.scale(rugby?1.29:jami||judoka?1.13:1.04,rugby?1.1:1);
+      if(teacher)g.scale(rugby?1.29:mentor?1.18:jami||judoka?1.13:soccer?1.12:1.04,rugby?1.1:1);
       else if(hero)g.scale(choice===1?1.21:square?1.01:choice===2?1.05:1.09,1.025);
       else if(boy)g.scale([1.15,1.11,1.04,1.07,1.13,1.04][style],style===5?1.082:1.025);
       else if(visitor)g.scale(1.045,1.025);
@@ -778,11 +845,13 @@
           oval('#79311d60',ex,eyeLine-.35,ew+.55,1,-.14*sign);
           if(!closed){
             oval('#f5d7b0',ex,eyeLine+.06,ew,boy?.51:.71);
-            oval('#311d1c',ex+.24,eyeLine+.04,boy?.73:.83,boy?.72:.91);
-            oval('#ffedc7',ex+.08,eyeLine-.24,.2,.2);
+            const pupil=ex+(perched?.93*side:.24);
+            oval('#311d1c',pupil,eyeLine+.04,boy?.73:.83,boy?.72:.91);
+            oval('#ffedc7',pupil-.16,eyeLine-.24,.2,.2);
           }
           line('#3f1c17',.56,ex-ew,eyeLine+.04,ex,eyeLine-(closed?-.32:boy?.47:.64),ex+ew,eyeLine+.04);
-          if(choice===2)line(hair[0],1,ex-sign*ew,.62,ex+sign*.6,-.31,ex+sign*ew,-.08);
+          if(mentor)line(hair[0],1.38,ex-sign*ew,.55,ex+sign*.65,-.58,ex+sign*(ew+.33),-.17);
+          else if(choice===2)line(hair[0],1,ex-sign*ew,.62,ex+sign*.6,-.31,ex+sign*ew,-.08);
           else if(boy&&!harsh){
             line('#4b2d22',.63,ex-sign*ew,-.26,ex+sign*.58,-.39,ex+sign*ew,.09);
             line('#98533588',.51,ex-ew*.6,eyeLine+1.3,ex,eyeLine+1.54,ex+ew*.8,eyeLine+1.2);
@@ -811,7 +880,7 @@
           oval('#5b281f',lip,6.4,jami?3.2:2.5,jami?1.4:.9);
           line('#fff7d8',.91,lip-2.2,5.96,lip,6.38,lip+2.2,5.96);
         }
-        else if((choice===4||kuramoto||mentor||pe)&&!harsh&&!down&&!profile){
+        else if((choice===4||kuramoto||mentor||relay||pe)&&!harsh&&!down&&!profile){
           line('#62251c',1.18,lip-2.52,5.91,lip-.6,6.8,lip+1.1,6.72,lip+2.41,5.76);
           line('#fff1d9',.58,lip-1.85,5.93,lip,6.36,lip+1.7,5.91);
         }
@@ -843,18 +912,6 @@
           oval('#146899',x,-4,profile?2.24:3.16,2.16,-s*.12);
           edge('#aaf5ff',.76);
           line('#d8ffff',.86,x-1.35,-4,x,-5.34);
-        }
-      }
-      if(relay){
-        shape(grad(-9,-8,7,-12,vermilion[2],vermilion[1],vermilion[0]),
-          'M-9-3 Q-10-13 0-13 Q9-13 9-3 Q0-1-9-3Z',ink);
-        line(vermilion[1],1.2,-9,-3,0,-2,9,-3);
-        oval(vermilion[1],0,-13,1.4,.66);
-        if(!back&&!nod){
-          oval(vermilion[0],shift*1.37,-1.94,profile?7:9,1.7,.02);
-          oval(vermilion[1],shift*1.37,-2.6,profile?7:9,1.47,.02);
-          line(vermilion[0],.57,0,-13,shift,-8,shift,-4);
-          line(vermilion[3],.55,shift-3,-3,shift,-3.4,shift+4,-2.9);
         }
       }
       if(master){
@@ -986,7 +1043,10 @@
       }
       if(band&&jersey)armband(0,length*.77,13.4,Math.max(8,Math.min(length*.43,11)));
       else if(band)armband(0,Math.min(length*.39,8.5),13.4,Math.max(9,Math.min(length*.84,14.8)));
-      if(staffCoach){
+      if(stylish&&lower){
+        line(burgundy[1],2.6,-r2*.94,length-1,r2*.94,length-1);
+        for(const y of [length-4,length-7])stud(s*r2*.57,y,.81);
+      }else if(staffCoach&&!stylish){
         const t=length*.63;
         line(rugby?'#cdb49b54':'#fff4d5b0',1.16,s*r1*.51,-1,s*r2*.44,t,s*r2*.57,length-.5);
         patch('#05040655',-r2*.87,t-1,r2*.82,t+1,r2*.85,t+3,0,t);
@@ -994,7 +1054,8 @@
         if(lower)line(deep,1.94,-r2*.9,length-1,r2*.9,length-1);
       }else if(tracks){
         line('#ccc0a6',2,s*r1*.26,-1,s*r2*.27,length);
-        line(piping,mentor||pool?2.4:1.19,s*r1*.65,-1,s*r2*.65,length);
+        line(piping,mentor?4.2:pool||relay?2.4:1.19,s*r1*.65,-1,s*r2*.65,length);
+        if(mentor)line(red[2],1.6,s*r1*.65,-1,s*r2*.65,length);
       }
       g.restore();
     }
@@ -1256,8 +1317,10 @@
       patch('#0000003d',-w+1.7,-89,-2,-94,w-1,-89,w*.5,-88,-1,-90);
       patch('#cfd6d01b',-w+3,-79,-w*.3,-83,-w*.2,-84,-w+4,-85);
       line(lit,.74,-w+2.3,-69,-w+5,-80,-w+1.5,-87);
-      line(dark,1,-w+2,-64,-w+8,-62,w-.65,-66);
-      patch('#00000044',w,-67,w-1,-59,w-7,-65,-w+4,-60);
+      if(!stylish){
+        line(dark,1,-w+2,-64,-w+8,-62,w-.65,-66);
+        patch('#00000044',w,-67,w-1,-59,w-7,-65,-w+4,-60);
+      }
       patch(lit,-w+3,-53,-w+2,-61,-w+2.8,-66,-w+.8,-69);
       line('#00000045',.96,-w+1.7,-54,-1,-57,w-4,-54);
       line(lit,.8,-w+1,-63,-w+8,-60,1,-60);
@@ -1335,6 +1398,23 @@
           }else if(artist)line(canvas[2],1.28,m,-82,m,-74);
           else line(brass,1.5,w-9,-81,w-6,-81);
         }
+      }else if(stylish){
+        line(burgundy[1],4,-7,-94,0,-96,7,-94);
+        if(!back){
+          // Foreshorten the lapels, two button columns and pocket square together.
+          g.save();g.translate(m,0);g.scale(1-.78*side,1);
+          patch(burgundy[1],-9,-94,0,-70,9,-94);
+          line(burgundy[2],1.5,-5,-91,0,-74,4,-91);
+          for(const s of [-1,1]){
+            patch(lit,6*s,-94,12*s,-90,9*s,-87,13*s,-86,0,-69);
+            line(dark,.87,6*s,-94,12*s,-90,9*s,-87,13*s,-86,0,-69);
+            for(const y of [-68,-61,-54])stud(5*s,y,1.28);
+            line(dark,1.25,9*s,-60,15*s,-62);
+          }
+          patch(burgundy[1],9,-77,13,-80,15,-78,16,-76);
+          line(dark,1.24,9,-76,16,-77);
+          g.restore();
+        }else line(dark,.88,-7,-93,0,-90,7,-93);
       }else if(teacher){
         if(staffCoach){
           line(dark,2.3,-w,-50,0,-49,w,-50);
@@ -1354,8 +1434,11 @@
         }else{
           patch(coat[0],-w,-60,w,-60,w+.6,-49,-w-.2,-49);
           line(lit,1.2,-w,-58,w,-58);
-          if(mentor||pool||pe){
-            for(const s of [-1,1])line(piping,3.9,s*7,-92,s*w,-88);
+          if(mentor||relay||pool||pe){
+            for(const s of [-1,1]){
+              line(piping,3.9,s*7,-92,s*w,-88);
+              if(mentor)line(red[2],1.6,s*7,-92,s*w,-88);
+            }
             if(pool)line(aqua,2.6,-w,-82,m*.6,-77,w,-82);
           }else{
             line(ivory,3.1,-w,-86,m*.6,-79,w,-86);
@@ -1544,6 +1627,12 @@
       if(fall){
         wrist=joint(s*(11+15*fall.tuck),15-34*fall.land,80-25*fall.tuck);
         elbow=joint(s*(width+6),4-12*fall.land,66);
+      }else if(press){
+        wrist=palm([s*press.span,press.y,press.z]);
+        elbow=joint(s*(width+5+14*press.load),5+19*press.drive,67+9*press.load+2*press.drive);
+      }else if(tackle){
+        wrist=joint(s*(14+6*tackle),24+35*tackle,89-14*tackle);
+        elbow=joint(s*(width+9),14+26*tackle,73-10*tackle);
       }else if(boxing){
         [jointS,elbow,wrist]=boxingArm(s);
         if(grip&&(attack||brace))knuckle={x:x+wrist[0]*height/120,y:y+wrist[1]*height/120};
@@ -1571,7 +1660,7 @@
         const high=kit.high;
         elbow=joint(s*(width+3),s<0&&archer?4-11*high:12+12*high,68+18*high);
       }else if(toss){
-        wrist=palm([s*toss.span,toss.y,toss.z]);
+        wrist=palm(toss.free&&s<0?toss.free:[s*toss.span+(toss.shift||0),toss.y,toss.z]);
         elbow=joint(s*(width+4-3*toss.drive),6+21*toss.drive,(judoka?74:68)-12*toss.load+(judoka?-14:14)*toss.drive);
       }else if(training){
         const lift=shorinji?88:78;
@@ -1621,6 +1710,26 @@
       return wrist;
     }
 
+    if(perched){
+      // A 76cm desktop under a rigid torso. The knees project past its lip.
+      const seat=120*.76/1.65;
+      g.save();g.translate(0,49-seat);jacket();g.restore();
+      for(const s of [-near,near]){
+        const lit=s===near,hip=joint(s*8,0,seat+6),bend=joint(s*13,28,seat+6);
+        const sole=joint(s*13,27,seat-23);
+        shoe(...sole,s,.38);
+        sleeve(bend,sole,7.1,6.2,lit,true,false,pants);
+        sleeve(hip,bend,8,7.1,lit,false,false,pants);
+        const shoulder=joint(s*(width-2),0,seat+40),elbow=joint(s*(width+3),4,seat+17);
+        const wrist=joint(s*11.4,23,seat+14);
+        sleeve(shoulder,elbow,stocky?8:6.8,5.7,lit);
+        sleeve(elbow,wrist,5.7,4.5,lit,true);
+        hand(...wrist);
+      }
+      g.translate(fx*1.8,-seat-59+.38*fz);
+      head();
+      g.restore();return;
+    }
     if(pose==='sleep'){
       // The cached side desk supplies the chair, bent legs and books.
       const folds=grad(0,-58,8,-29,wool[2],wool[1],wool[0]);
@@ -1719,7 +1828,7 @@
       for(const h of hands)hand(...h);
     }
     const forward=training||whistle||kuramoto&&fz>.24||(guard||attack)&&fz>.4;
-    const hideFist=back&&(boxing||kuramoto&&near===-1||guard&&(!heldBag||near!==1));
+    const hideFist=back&&(boxing||press||kuramoto&&near===-1||guard&&(!heldBag||near!==1));
     // A fist aiming away passes behind the coat.
     if(!farHandle&&(!forward||back))hands.push(arm(-near));
     if((back&&training)||hideFist){
@@ -1756,11 +1865,11 @@
     head();
     g.restore();
     if(toss||pose==='kick'&&melee==='kick'){
-      const [u,v]=toss?palm([0,toss.y,toss.z]):legs.find(l=>l.s===punchSide).sole;
+      const [u,v]=toss?palm([toss.free?toss.span:toss.shift||0,toss.y,toss.z]):legs.find(l=>l.s===punchSide).sole;
       return {x:x+u*height/120,y:y+v*height/120};
     }
     return knuckle;
   }
 
-  window.JohokuPeople={draw,bagStyle,staffHead,apparentHeight,cartographer,practicePose,throwPose,shinaiPose,breakfall,yumi};
+  window.JohokuPeople={draw,bagStyle,staffHead,englishFrames,apparentHeight,cartographer,practicePose,throwPose,pressPose,shinaiPose,breakfall,yumi};
 })();

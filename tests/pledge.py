@@ -1,4 +1,4 @@
-"""The boast is a class target. The bars are school totals, with no future data in the old handout."""
+"""The teacher predicts the future. His 2003 handout must match all 27 years in the archive."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
@@ -14,9 +14,9 @@ with sync_playwright() as pw:
         page.goto(game)
         def tap(name):
             page.get_by_role('button',name=name,exact=True).tap()
-        def check_bars(n):
+        def check_bars():
             bars=page.locator('dialog[open] [data-intake]')
-            assert bars.count()==n,bars.count()
+            assert bars.count()==27,bars.count()
             return bars.evaluate_all("""bars=>bars.map(bar=>{
                 const box=node=>node.getBoundingClientRect();
                 const key=['current science','current arts','former science','former arts','current other','former other'];
@@ -50,6 +50,22 @@ with sync_playwright() as pw:
                 if(!bar.getAttribute('aria-label').includes('合計'+sum+'人'))throw Error('unlabelled bar');
                 return [Number(bar.dataset.intake),first,later,sum,counts];
             })""")
+        def check_handout():
+            for w,h in [(320,568),(390,844),(480,320),(844,390),(768,1024),(1180,820)]:
+                page.set_viewport_size({'width':w,'height':h})
+                page.wait_for_timeout(230)
+                sheet.locator('[data-intake="2004"]').tap()
+                assert '2004年 現役18' in sheet.locator('output').inner_text()
+                assert sheet.evaluate("""s=>{
+                    const box=el=>el.getBoundingClientRect(),text=s.querySelector('.sheetText');
+                    const heading=box(s.querySelector('.sheetHead')),buttons=box(s.querySelector('.choices'));
+                    const key=box(s.querySelector('figcaption')),labels=[...s.querySelectorAll('.years small')].map(box);
+                    return [...s.querySelectorAll('[data-intake] strong')].every(el=>box(el).top>=key.bottom-1 && el.scrollWidth<=el.clientWidth+1) &&
+                        labels.every((v,i)=>!i||v.top>=labels[i-1].bottom||v.left>=labels[i-1].right-1) &&
+                        box(s.querySelector('.boast')).top>=heading.bottom-1 && box(s.querySelector('output')).bottom<=buttons.top+1 &&
+                        buttons.bottom<=innerHeight && text.scrollHeight<=text.clientHeight+1 && text.scrollWidth<=text.clientWidth+1;
+                }"""),(w,h,'keep the dialogue, all 27 bars and the selected breakdown visible together')
+
         page.evaluate("""()=>{
             const p=Object.assign(JohokuSchool.fresh(),{name:'学年末',year:5,place:'walk',
               stage:JohokuSchool.stages[4].length,phone:'hidden',tidy:true});
@@ -63,9 +79,10 @@ with sync_playwright() as pw:
             sheet.wait_for()
             text=sheet.inner_text()
             assert all(x in text for x in ('高２','最後の物理','ハッタリ先生','俺がまとめたグラフだ','全校','現役','浪人'))
-            assert '2026' not in text and '20人入れる' not in text
-            current=check_bars(4)
-            assert [x[:4] for x in current]==[[2000,17,9,26],[2001,18,5,23],[2002,11,11,22],[2003,21,2,23]]
+            current=check_bars()
+            assert '2003年' in text and '2000〜2026年' in text and '20人入れる' not in text
+            assert '来年の入試問題' in text
+            assert [x[:4] for x in current[:4]]==[[2000,17,9,26],[2001,18,5,23],[2002,11,11,22],[2003,21,2,23]]
             assert current[1][4]==[0,0,0,0,18,5] # No cross-tabulation available.
             assert current[2][4]==[7,4,6,4,0,1]
             assert current[3][4]==[13,8,1,1,0,0]
@@ -73,12 +90,16 @@ with sync_playwright() as pw:
             assert '現役21' in sheet.locator('output').inner_text()
             sheet.locator('[data-intake="2001"]').tap()
             assert '文理不明' in sheet.locator('output').inner_text()
+            sheet.locator('[data-intake="2026"]').tap()
+            assert '2026年 現役6（理1 文5）' in sheet.locator('output').inner_text()
+            assert sheet.locator('[aria-pressed=true]').count()==1
             if step==0:
                 tap('先生の宣言を聞く')
                 continue # A reload before dismissal should stay in year five.
-            tap('卒業後の記録も見る')
-            full=check_bars(27)
-            assert current==full[:4] and full[4]==[2004,18,11,29,[13,5,9,2,0,0]]
+            check_handout()
+            tap('科類別・出典')
+            full=check_bars()
+            assert current==full and full[4]==[2004,18,11,29,[13,5,9,2,0,0]]
             assert full[-1]==[2026,6,0,6,[1,5,0,0,0,0]]
             assert [f'{a}+{b}' for _,a,b,_,_ in full]==('17+9 18+5 11+11 21+2 18+11 8+6 9+7 11+6 8+4 10+5 '
                 '9+11 20+6 11+5 7+5 10+8 6+2 9+2 10+6 10+2 7+5 7+1 5+4 6+3 3+3 5+2 7+3 6+0').split()
@@ -106,19 +127,11 @@ with sync_playwright() as pw:
             tap('戻る')
             tap('先生の宣言を聞く')
             assert '来年' in sheet.inner_text() and '俺のクラスから東大に20人入れる' in sheet.inner_text()
-            assert check_bars(4)==current
-            for w,h in [(320,568),(390,844),(480,320),(844,390),(1180,820)]:
-                page.set_viewport_size({'width':w,'height':h})
-                page.wait_for_timeout(230)
-                assert sheet.evaluate("""s=>{
-                    const box=el=>el.getBoundingClientRect();
-                    const chart=box(s.querySelector('figure')),heading=box(s.querySelector('.sheetHead'));
-                    const buttons=box(s.querySelector('.choices'));
-                    const key=box(s.querySelector('figcaption'));
-                    return [...s.querySelectorAll('[data-intake] strong')].every(el=>box(el).top>=key.bottom-1) &&
-                        chart.top>=heading.bottom-1 && chart.bottom<=buttons.top+2 &&
-                        buttons.bottom<=innerHeight && s.scrollWidth<=s.clientWidth+1;
-                }"""),(w,h,'the last lecture must fit without scrolling past the bars')
+            assert check_bars()==current
+            tap('科類別・出典')
+            tap('戻る')
+            assert '東大に20人入れる' in sheet.inner_text() and check_bars()==current
+            check_handout()
             tap('授業を終えて下校する')
             page.locator('#game[data-view=road]').wait_for()
             assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).direction===-1")

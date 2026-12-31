@@ -5,7 +5,8 @@
   const turn = 2 * Math.PI;
   const levels = {
     chalk: .095, door: .145, crunch: .108, stamp: .126, foot: .073,
-    whistle: .052, dust: .086, hit: .116, tap: .062, drive: .105, blast: .17
+    whistle: .052, dust: .086, hit: .116, tap: .062, drive: .105, blast: .17,
+    rattle: .095, scrape: .083, echo: .046, distant: .032, ledger: .064, drip: .047, breath: .058, hum: .034
   };
 
   // Each recording has its own noise source, independent of the game's random events.
@@ -72,10 +73,69 @@
     }
 
     function record(cue) {
-      const sound = context.createBuffer(1, samples(cue === 'blast' ? 1.5 : .42), rate);
+      const sound = context.createBuffer(1, samples(cue === 'blast' ? 1.5 : cue === 'hum' ? 3 : cue === 'breath' ? 1.32 : .42), rate);
       const d = sound.getChannelData(0);
       const noise = texture(841 + cue.charCodeAt(0) * 97 + cue.length);
       switch (cue) {
+        case 'echo':
+          // A heavy shoe just behind you. The two wall reflections arrive late.
+          for(const [at,level] of [[0,1],[.083,.32],[.164,.12]]){
+            knock(d,at,87,.029,.69*level);
+            brush(d,noise,at+.018,.202,125,1230,level,.018);
+          }
+          break;
+        case 'distant':
+          // Air and a muffled whistle behind the wired glass.
+          brush(d,noise,0,.36,510,2060,.72,.076);
+          layer(d,.032,.368,(t,u)=>.35*Math.sin(Math.PI*u)**2*
+            Math.sin(turn*(1570*t-68*t*t)+.74*Math.sin(turn*27*t)));
+          break;
+        case 'ledger':
+          // The second cover shuts a fraction of a second after the first.
+          for(const [at,level] of [[0,1],[.232,.58]]){
+            brush(d,noise,at,.14,360,3720,level,.047);
+            knock(d,at+.046,144,.017,level);
+          }
+          break;
+        case 'hum': {
+          // The transformer stays on in the ruined corridor. Integer cycles
+          // and faded ends keep the looping sound free of clicks.
+          let air=0;
+          layer(d,0,3,(t,u)=>{
+            air+=.033*(noise()*2-1-air);
+            const wobble=.84+.12*Math.sin(turn*3*u)+.04*Math.sin(turn*5*u);
+            return wobble*(.52*Math.sin(turn*50*t)+.37*Math.sin(turn*100*t)+
+              .15*Math.sin(turn*201*t))+.58*air;
+          });
+          break;
+        }
+        case 'drip':
+          for(const [at,level] of [[0,1],[.061,.24],[.22,.09]]){
+            layer(d,at,.14,t=>level*Math.exp(-39*t)*Math.sin(turn*(766*t+3010*t*t)));
+            brush(d,noise,at,.068,830,5700,.29*level,.002);
+          }
+          break;
+        case 'breath': {
+          let low=0,high=0;
+          layer(d,.015,1.28,(t,u)=>{
+            const n=noise()*2-1,pressure=Math.sin(Math.PI*u);
+            low+=.027*(n-low);high+=(.092+.062*pressure)*(n-high);
+            return pressure**2*(high-low)*(.76+.21*Math.sin(t*16.5)+.08*Math.sin(t*49));
+          });
+          break;
+        }
+        case 'rattle':
+          // A second latch answers from down the passage.
+          for(const t of [0,.082,.241]){
+            knock(d,t,123,.042,t===0?.75:.38);
+            knock(d,t+.006,633,.017,t===0?.24:.11);
+          }
+          break;
+        case 'scrape':
+          brush(d,noise,0,.4,150,1150,.56,.09);
+          layer(d,0,.39,(t,u)=>.12*Math.sin(Math.PI*u)*Math.sin(turn*(209*t+71*t*t)+.55*Math.sin(89*t)));
+          knock(d,.26,117,.039,.43);
+          break;
         case 'chalk':
           brush(d, noise, 0, .109, 1400, 8400, .85, .038);
           knock(d, .055, 1120, .007, .49);
@@ -163,7 +223,16 @@
           brush(d, noise, 0, .043, 1150, 6500, .93, .001);
           break;
       }
-      return normalize(sound, levels[cue]);
+      normalize(sound, levels[cue]);
+      if (cue === 'hum') {
+        // The high-pass filter above leaves a tiny DC tail. Fade the seam.
+        const n = samples(.006);
+        for (let i = 0; i < n; i++) {
+          d[i] *= i / n;
+          d[d.length-1-i] *= i / n;
+        }
+      }
+      return sound;
     }
 
     // A metal leg and a wooden seat resonate differently as the rubber feet
@@ -258,7 +327,7 @@
       return cache.get(key);
     }
 
-    return function play(cue, count = 49) {
+    function play(cue, count = 49) {
       if (context.state === 'closed') return;
       if (cue === 'chairs' ? ![1,48,49].includes(count) : !Object.hasOwn(levels, cue)) return;
       const key = cue === 'chairs' ? count : cue;
@@ -270,7 +339,29 @@
       if (cue !== 'chairs') source.playbackRate.value = .96 + .08 * vary();
       source.connect(destination);
       source.start();
+    }
+
+    let room;
+    play.hum = active => {
+      if (!!room === active || context.state === 'closed') return;
+      const t = context.currentTime;
+      if (!active) {
+        room.fader.gain.setTargetAtTime(0, t, .027);
+        room.source.stop(t + .17);
+        room = null;
+        return;
+      }
+      const source = context.createBufferSource(), fader = context.createGain();
+      source.buffer = buffer('hum');
+      source.loop = true;
+      fader.gain.value = 0;
+      fader.gain.setTargetAtTime(1, t, .12);
+      source.connect(fader);
+      fader.connect(destination);
+      source.start();
+      room = {source, fader};
     };
+    return play;
   }
 
   window.JohokuSounds = {create};

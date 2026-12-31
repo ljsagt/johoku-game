@@ -170,16 +170,21 @@
         line('#eff1c914', 2 + rand(4), x, y + 4, x + 56, y - 1, x + 98, y + 1);
       }
     }
-    writing(label, 480, 81, 28, 232, '#fff7dc', true);
-    line('#ffb19d', 2, 394, 100, 472, 99, 563, 97, 535, 100);
+    const studio=label.endsWith('美術室'),lab=label==='第1化学室';
+    const center=lab&&side?537:480;
+    writing(label,center,81,28,232,'#fff7dc',true);
+    line('#ffb19d',2,center-86,100,center-8,99,center+83,97,center+55,100);
     const typo = kind === 'classroom' && year === 5 && label === '高2C組';
     const note = {
-      classroom: typo ? 'パジェロ、糖結注意' : '着実　勤勉　自主',
+      classroom: lab ? '角砂糖の観察' : studio ? 'J北祭　夜空に金の月を' : typo ? 'パジェロ、糖結注意' : '着実　勤勉　自主',
       shorinjiMatch: '終わったら机を元の位置へ',
       festival: 'ご来場ありがとうございます', infirmary: '手洗い　うがい　早寝早起き'
     };
-    writing(note[kind], 480, 117, typo ? 15 : 13, 224, typo ? '#ff9884' : '#f3d587');
-    if (kind === 'classroom' && label !== '卒業おめでとう') {
+    writing(note[kind],center,117,typo?15:13,224,typo?'#ff9884':'#f3d587');
+    if(lab){
+      for(const [a,b] of [[621,76],[630,66]])line('#ffffffae',1.6,a,b,a+21,b,a+21,b+21,a,b+21,a,b);
+      for(const x of [621,642])for(const y of [76,97])line('#ffffffae',1.6,x,y,x+9,y-10);
+    }else if (kind === 'classroom' && label !== '卒業おめでとう') {
       for (const x of [307, 336]) {
         const y = x === 307 ? 52 : 55;
         box(x + 2, y + 2, 23, 32, '#142b3e80');
@@ -191,7 +196,7 @@
       line('#f7f5daac', 1.5, 314, 122, 345, 94, 359, 122, 314, 122, 339, 112, 345, 94);
       line('#f7f5daac', 1.5, 339, 112, 359, 122);
       box(607, 51, 1, 76, '#fffee093');
-      const duty = globalThis.JohokuHall?.duty(label);
+      const duty = !studio&&globalThis.JohokuHall?.duty(label);
       if (duty) {
         writing('日', 645, 60, 13, 16);
         writing('直', 645, 77, 13, 16);
@@ -229,7 +234,7 @@
         box(419,7,122,19,'#ffedc0');
         writing(title,480,17,14,110,ink,true);
       }
-      if (!junior && grade === '一') {
+      if (!studio && !lab && !junior && grade === '一') {
         g.save();
         if (painted) {
           g.translate(724,103);
@@ -597,6 +602,113 @@
     oval(x, y - 25, 6, 2, light ? '#abc5ac' : '#535662');
   }
 
+  // Reuse the drawing on the board in the first-year art memory. Keep
+  // the hands, the class and Xavier himself outside the frame in both views.
+  function xavierSketch(){
+    const image=document.getElementById('artClassArt');
+    if(image?.naturalWidth&&image.complete)return {id:'xavierSketch',image,crop:[704,193,301,428]};
+  }
+  function studioWindow(){
+    const sketch=xavierSketch();
+    // Store casts, drying papers and long brushes against the window sill.
+    for(const x of [105,686]){
+      box(x,98,170,56,'#69442b');
+      box(x-2,96,174,6,'#c08b52');
+      for(let i=0;i<3;i++){
+        box(x+4+i*55,104,51,48,'#8c5c39');
+        for(let j=0;j<4;j++){
+          const y=107+j*11;
+          box(x+5+i*55,y,49,8,j%2?'#a7754b':'#bd8655');
+          box(x+23+i*55,y+2,12,3,'#5a412b');
+        }
+      }
+      if(sketch){
+        box(x+11,22,67,76,'#66442e');
+        box(x+12,23,65,74,'#342819');
+        if(x<300)g.drawImage(sketch.image,1339,1,183,223,x+16,27,57,70);
+        else g.drawImage(sketch.image,1356,260,155,240,x+20,27,51,70);
+      }
+      for(let i=0;i<7;i++)box(x+124+i%3,91-5*i,38,5,['#705644','#bcad88','#efddb1'][i%3]);
+      for(let i=0;i<5;i++){
+        const dx=x+95+(i-2)*8,y=33+((i*7)%13);
+        line('#694428',2,x+95,88,dx,y+7);
+        line(i%2?'#552918':'#25415e',4,dx,y+9,dx+(i-2),y);
+      }
+      box(x+84,70,23,27,wash(70,97,'#739491','#365864'));
+      oval(x+95,70,12,3,'#294444');
+      box(x+86,73,4,19,'#c7e4eb55');
+    }
+    for(const x of [339,605]){
+      for(const s of [-1,1])line('#80532e',6,x+s*43,154,x+s*12,32);
+      box(x-3,19,6,127,'#6d4225');
+      box(x-39,29,78,105,'#92724c');
+      box(x-37,31,74,101,'#f7eacc');
+      if(x===339&&sketch)g.drawImage(sketch.image,...sketch.crop,x-35,33,70,98);
+      else{
+        box(x-34,34,68,95,wash(34,129,'#16274c','#336493','#d99165'));
+        for(let i=0;i<26;i++)oval(x+rand(60)-30,39+rand(60),.9,.9,'#fef5c8');
+        for(let j=-4;j<4;j++){
+          const h=8+(j*j+7)%14;
+          box(x+j*8,129-h,8,h,'#152038');
+          box(x+j*8+2,131-h,2,3,'#f6d87c');
+        }
+      }
+      box(x-7,27,14,6,'#615039');
+      box(x-44,134,88,5,'#ae7341');
+    }
+  }
+
+  function labWindow(){
+    // Deep reagent cupboards, each with two sliding glass doors.
+    for(const x of [111,675]){
+      box(x,25,191,128,'#6a4831');
+      box(x+4,29,183,100,'#374947');
+      for(let j=0;j<3;j++){
+        const y=57+34*j;
+        for(let i=0;i<10;i++){
+          const u=x+9+18*i,h=13+(i*5+j*17)%9;
+          const color=(i+j)%3?'#92511f':'#99bdc6';
+          box(u,y-h,10,h,color);
+          box(u+2,y-h-4,6,5,color);
+          box(u+1,y-h-6,8,3,'#334247');
+          box(u,y-h+4,10,7,'#eee1ca');
+          box(u+1,y-h+6,5,1,'#5c6256');
+          box(u+1,y-h,1,h,'#fff4d95a');
+        }
+        box(x+3,y,185,4,'#936444');
+      }
+      poly('#b9dcdf40',x+31,29,x+73,29,x+48,127,x+6,127);
+      box(x+94,27,4,101,'#a27d58');
+      for(const s of [-1,1])box(x+94+s*7,80,3,16,'#dcd4bc');
+      for(let i=0;i<4;i++)box(x+4+i*46,130,43,20,'#966e46');
+    }
+    box(318,113,341,41,'#6d6553');
+    for(let i=0;i<6;i++)box(321+i*56,116,54,36,'#b6ad94');
+    box(317,104,343,11,'#243336');
+    for(const x of [346,465,584]){
+      oval(x+33,107,31,4,'#91a6a2');
+      oval(x+33,107,27,3,'#213238');
+      line('#616867',6,x,106,x,78,x+25,78,x+25,87);
+      line('#f4f7ed',1.6,x-1,106,x-1,76,x+25,76,x+25,84);
+      line('#ad4430',4,x-7,91,x+5,91);
+    }
+  }
+  function sugarTray(){
+    // Floor contact (936,302), raised just above the first bench.
+    box(894,257,66,74,'#684325');
+    box(896,265,63,61,'#95603e');
+    box(892,229,68,61,'#293c3c');
+    box(897,233,59,52,'#dfa14d');
+    box(900,236,53,46,'#7a5525');
+    for(const x of [908,931])for(const y of [243,264]){
+      box(x,y,16,13,'#c1cbcb');
+      poly('#fffeed',x,y,x+5,y-5,x+21,y-5,x+16,y);
+      poly('#a4abb1',x+16,y,x+21,y-5,x+21,y+8,x+16,y+13);
+      box(x+1,y,2,12,'#fffbed');
+    }
+    writing('角砂糖',927,306,14,58,'#fff2bd');
+  }
+
   function sideClassroom(art,label,year) {
     const {board:chalk,door}=JohokuHall.seating;
     // A row of aluminium sashes looks across the courtyard. Keep a whole
@@ -642,6 +754,8 @@
       box(x,3,139,9,'#756e62');
       box(x+4,4,131,5,'#fffae5');
     }
+    if(label.endsWith('美術室'))studioWindow();
+    if(label==='第1化学室')labWindow();
 
     // Reuse the square parquet crop only, without the old north-facing wall.
     if(art){
@@ -673,6 +787,7 @@
     board('classroom',label,year,false,true);
     g.restore();
     for(let i=0;i<88;i++)oval(chalk.x-7+rand(16),chalk.y-151+rand(302),.45,rand(1.3),'#fff9d552');
+    if(label==='第1化学室')sugarTray();
 
     // The corridor-side wall is cut down to the sill to leave the exit visible.
     const {x,y}=door;
@@ -2652,7 +2767,8 @@
         g.save();g.translate(left,0);
         const art=document.getElementById('classroomArt');
         sideClassroom(art?.naturalWidth?art:null,door.label,door.year);
-        for(const desk of room.desks)JohokuHallArt.desk(g,{x:desk.x,y:desk.y,tile:desk.tile%4});
+        for(const desk of room.desks)JohokuHallArt.desk(g,{x:desk.x,y:desk.y,tile:desk.tile%4,
+          studio:door.label.endsWith('美術室'),lab:door.label==='第1化学室'});
         g.restore();
       }else{
         box(left,0,960,600,wash(0,600,'#3e3e3a','#8d8272','#48473e'));
@@ -2677,5 +2793,5 @@
     g.restore();
   }
 
-  window.JohokuRooms = { draw, service, surround };
+  window.JohokuRooms = { draw, service, surround, xavierSketch };
 })();

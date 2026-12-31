@@ -54,6 +54,8 @@ with sync_playwright() as pw:
                         martial:appearance.martial,forecast:!!actor.cast};
                       log.thrown ||= f.frame.people[0].appearance.thrown>0;
                       log.kickboard ||= f.frame.shots.some(shot=>shot.type==='kickboard');
+                      log.twist ||= !actor.cast && appearance.melee==='twist' &&
+                        f.frame.effects.some(effect=>effect.text==='乳首捻り');
                       log.closeHit ||= !actor.cast&&['fists','kick'].includes(appearance.melee);
                       log.violence ||= !!actor.cast||['attack','bow','down'].includes(appearance.pose);
                     };
@@ -93,30 +95,42 @@ with sync_playwright() as pw:
             finally:
                 page.keyboard.up("Space")
             assert page.evaluate("bouts[1].first.coach==='pool' && bouts[1].closeHit && bouts[1].f.status==='won'")
+            assert page.evaluate("bouts[1].twist"), "Otsuka must use his named close move in ordinary play"
             assert saved()['stage']==1 and saved()['won']==1
             page.locator("#dock [data-do=guide]").filter(has_text="柔道場").wait_for()
             resume(2,1)
             page.locator("#game[data-combat]").wait_for()
             page.wait_for_timeout(380)
             assert page.evaluate("bouts[0].first")==dict(hp=84,coach='dojo',pose='throw',martial='judo',forecast=False)
-            assert '柔道が大好き' in page.locator("#words").inner_text()
+            assert '柔道部顧問「俺は柔道が大好き' in page.locator("#words").inner_text()
             assert page.evaluate("window.speakerArt")=="judoCoachArt"
             page.keyboard.press("q")
             page.locator("#game:not([data-combat])").wait_for()
-            assert page.evaluate("bouts[0].f.frame.leader==='丸山先生' && bouts[0].thrown")
+            assert page.evaluate("bouts[0].f.frame.leader==='柔道部顧問' && bouts[0].thrown")
             assert saved()['hp']==100 and saved()['stage']==1
             resume(2,2)
             page.wait_for_timeout(550)
             assert page.evaluate("!bouts.length"), "a cleared dojo should be free for training"
 
+            def quiet_class():
+                assert "クラスメイト" not in page.locator("#dock").inner_text()
+                assert not page.locator("#dock [data-do=use]").count()
+                page.keyboard.press("e")
+                page.locator("dialog[open]").filter(has_text="黒板の伝言").wait_for()
+                tap("教室に戻る")
+
+            literature=page.evaluate("JohokuSchool.stages[4].findIndex(s=>s.exam==='literature')")
+            resume(5,0,"高2I組")
+            quiet_class()
+            assert not page.locator("#dock [data-do=review]").count()
             for manual in [True,False]:
                 page.set_viewport_size({"width":390,"height":844} if manual else {"width":1024,"height":720})
-                resume(5,2,"高2I組",1)
+                resume(5,literature,"高2I組",1)
                 before=saved()
                 page.locator('#game[data-combat]').wait_for()
                 assert page.evaluate("bouts[0].f.friendly && bouts[0].f.frame.leader==='倉本先生'")
                 assert page.evaluate("window.speakerArt")=="kuramotoArt"
-                assert all(s in page.locator('#words').inner_text() for s in ['浅子','チンリー','田村','倉光'])
+                assert all(s in page.locator('#words').inner_text() for s in ['A子','チンリー','T村','K光'])
                 assert not page.locator('#dock [data-do=area],#dock [data-do=door]').count()
                 if manual:
                     page.locator("#menu").tap()
@@ -131,7 +145,7 @@ with sync_playwright() as pw:
                     page.mouse.click(209,458,button='right')
                     if manual:
                         page.locator("#speech").tap()
-                    page.locator("#words").filter(has_text="おう、倉光お前もか").wait_for()
+                    page.locator("#words").filter(has_text="おう、K光お前もか").wait_for()
                     assert "セ◯クス" in page.locator("#words").text_content()
                     if manual:
                         page.locator("#speech").tap()
@@ -140,7 +154,8 @@ with sync_playwright() as pw:
                 finally:
                     page.keyboard.up("Space")
                 assert page.evaluate("!bouts[0].violence && bouts[0].f.frame.people.every(a=>a.appearance.pose==='idle')")
-                assert saved()['stage']==3 and saved()['won']==before['won']
+                assert saved()['stage']==literature+1 and saved()['won']==before['won']
+                assert '正門脇の白いパジェロ' in popup.inner_text()
                 assert saved()['bento']==before['bento']+1 and saved()['weapons']==before['weapons']
                 tap("約束の日へ")
                 assert 'ゴールデン街' in popup.inner_text() and '二十歳' in popup.inner_text()
@@ -151,25 +166,21 @@ with sync_playwright() as pw:
                     assert popup.locator(".sheetText").evaluate("el=>el.scrollHeight<=el.clientHeight+1"), "punch line is offscreen"
                     page.set_viewport_size({"width":390,"height":844})
                 tap("高2I組に戻る")
-                assert "高2C組" in page.locator("#dock").inner_text()
-                for name,word in [('浅子','行間'),('チンリー','倉本'),('田村','スケート'),('倉光','空白')]:
-                    tap('クラスメイト')
-                    tap(name)
-                    popup.filter(has_text=word).wait_for()
-                    tap('教室に戻る')
+                assert "パジェロ" in page.locator("#dock [data-do=guide]").inner_text()
+                quiet_class()
                 page.reload()
                 tap("続きから")
                 tap("高2I組に入る")
                 page.locator('#game[data-view=study]').wait_for()
                 assert not page.locator('#game[data-combat]').count(), 'replayed a completed encounter'
+                quiet_class()
             # A graduate of this classroom can revisit the conversation without
             # advancing the current physics practical or earning a second lunch.
             resume(6,1,"高2I組",65)
             old=saved()
             page.keyboard.press("t")
             page.locator('#dock [data-do=door]').filter(has_text='設置済み').wait_for()
-            tap("クラスメイト")
-            tap("倉本先生の授業を振り返る")
+            tap("倉本先生の授業")
             page.locator('#game[data-combat]').wait_for()
             page.keyboard.press("e")
             page.keyboard.press("e")
@@ -179,6 +190,6 @@ with sync_playwright() as pw:
             for stat in ('year','stage','hp','bento','won','money'):
                 assert saved()[stat]==old[stat],stat
             assert not errors,errors
-            print(engine,mode,"pool battle, immediate dojo throw, friendly encounter, reunion, four classmates, reload PASS",flush=True)
+            print(engine,mode,"pool battle, immediate dojo throw, friendly encounter, reunion, quiet 高2I組, reload PASS",flush=True)
             page.close()
         browser.close()

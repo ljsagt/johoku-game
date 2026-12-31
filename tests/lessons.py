@@ -65,7 +65,7 @@ with sync_playwright() as pw:
         page.locator("#game[data-view=physics]").wait_for()
         dialogue=page.locator("dialog[open]")
         check=dialogue.inner_text()
-        assert all(term in check for term in ("高3I組","最初の物理","倉光","私立文系","担任","20人")),check
+        assert all(term in check for term in ("高3I組","最初の物理","K光","私立文系","担任","20人")),check
         assert 'ファインマン' not in check
         tap("先生の返事を聞く")
         assert "担任" in dialogue.inner_text() and "物理" in dialogue.inner_text()
@@ -92,7 +92,7 @@ with sync_playwright() as pw:
         assert "EINSTEIN" in pause and "えー、なんだっけ" in pause and "λ" not in pause
         tap("前の席を見る")
         answer=dialogue.inner_text()
-        assert "田村君「先生、そこはλです」" in answer and "−λT" in answer and "アキ〇" not in answer
+        assert "T村君「先生、そこはλです」" in answer and "−λT" in answer and "アキ〇" not in answer
         # The lecturer stands behind the front row. Both pupils in front of
         # the raised desk must keep their dark hair in all three lessons.
         assert page.evaluate("""async()=>{
@@ -141,7 +141,7 @@ with sync_playwright() as pw:
         assert not page.locator("dialog[open]").count()
         # A second fight in the room must still leave time to talk after the lecture.
         tap("クラスメイト")
-        tap("田村")
+        tap("T村")
         assert "フィギュアスケート" in dialogue.inner_text()
         tap("教室に戻る")
         page.locator("#dock [data-do=guide]").tap()
@@ -168,12 +168,17 @@ with sync_playwright() as pw:
         page.evaluate("""()=>{
             const draw=JohokuPeople.draw;
             window.portraits=[];
+            const image=CanvasRenderingContext2D.prototype.drawImage;
+            CanvasRenderingContext2D.prototype.drawImage=function(art,...args){
+                if(art.id==='geographyArt')portraits.push(this.canvas.id);
+                return image.call(this,art,...args);
+            };
             JohokuPeople.draw=(g,x,y,a)=>{
                 if(a.kind==='cartographer'){
                     if(g.canvas===field){
                         const m=g.getTransform(),p=m.transformPoint({x,y});
                         window.aisleMargin=Math.min(p.x,field.width-p.x)/Math.hypot(m.a,m.b);
-                    }else portraits.push(g.canvas.id);
+                    }
                 }
                 return draw(g,x,y,a);
             };
@@ -187,7 +192,7 @@ with sync_playwright() as pw:
         page.locator("#speech").tap()
         assert all(w in page.locator("dialog[open]").inner_text() for w in ("ビームライフル","ビームサーベル","経線"))
         tap("戻る")
-        assert page.evaluate("portraits.includes('speaker')&&portraits.includes('actor')"), "the HUD and the notes need the same suit"
+        assert page.evaluate("portraits.includes('speaker')&&portraits.includes('actor')"), "the HUD and notes must show the same teacher portrait"
         page.wait_for_function("()=>frame3D.people.some(p=>p.kind==='cartographer')")
         assert page.evaluate("""()=>{
             const boss=frame3D.state.fight.frame.people.find(p=>p.chief).actor;

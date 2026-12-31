@@ -181,7 +181,9 @@
         const offset=d.link?0:H.scale*3.35;
         // Push the corner stair labels outwards to clear the first and last rooms.
         const corner=senior&&stair&&!side?(d.x===left?-10:10):0;
-        const cx=x+d.dx*(width/2+11)-d.dy*offset*sx+corner;
+        // Keep the staffroom door directly opposite the infirmary side.
+        // Its long label extends to the left of the B stair.
+        const cx=x+d.dx*(width/2+11)-d.dy*offset*sx+corner-(d.link==='office'?width/2-12:0);
         const cy=y+d.dy*(height/2+10)+d.dx*offset*sy;
         path(`M${x} ${y}L${x+d.dx*13} ${y+d.dy*13}`,'jamb');
         rect({x:cx-width/2,y:cy-height/2,w:width,h:height},goal?'marked':stair?'stair':d.link?'facility':'room');

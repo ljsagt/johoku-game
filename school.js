@@ -6,8 +6,8 @@
   const titles=['見学だけでもＯＫ','静座中に、声がでかい','模試より難しい一行','三組ぶんの「なんで？」','白い悪魔を止めろ','最後の自主練'];
   const grade=['中１','中２','中３','高１','高２','高３'];
   const teachers={
-    recruit:'二宮先生',mentor:'根上先生',english:'サザエさん',pool:'大塚先生',dojo:'丸山先生',kendo:'ヒャックマン',
-    pe:'近藤先生',math:'ジャミ',soccer:'ハルヲ',relay:'久保先生',artist:'ザビエル',proof:'佐伯先生',
+    recruit:'二宮先生',mentor:'ムチオ先生',english:'サザエさん',pool:'大塚先生',dojo:'柔道部顧問',kendo:'ヒャックマン',
+    pe:'近藤先生',math:'ジャミ',soccer:'ハルオ',relay:'根上先生',artist:'ザビエル',proof:'チョウサ先生',
     geography:'ガンダム',literature:'倉本先生',physics:'ハッタリ先生',turf:'肉'
   };
   const stages=[
@@ -15,22 +15,22 @@
       {kind:'classroom',coach:'recruit',name:'二宮先生の見学者名簿',label:'中1A組',room:'中1A組',
         hint:'二宮先生が下がったら入部届が２枚飛んでくる。１枚は正面、もう１枚は斜めだ。',
         line:'隣の席の小川「ラグビー部の見学、お前の名前も書いといたぞ！」　仮入部担当の二宮先生、通称ニノキン「見学者は全員入部！」　小川「まずい。腕章の生徒から名簿を取り返そう！」',drop:'shield'},
-      {kind:'exam',exam:'mentor',coach:'mentor',name:'根上先生の帰宅部特訓',room:'中1B組',label:'中1B組',face:'mentor',
-        line:'ラグビー部の根上先生「帰宅部か。なら、誰より早く家に帰る練習をしよう」　小川「先生、それ試合ですか？」　根上「パスは後ろ、帰宅は前だ！」',
-        hint:'遠くではパスの落下地点から離れよう。間合いに入るとパンチと蹴りだ。',
-        ending:'根上先生「帰る場所があるのはいいことだ。気をつけて帰れよ」　廊下から「イギリス最高！」　小川「帰れるかなあ」'},
+      {kind:'exam',exam:'mentor',coach:'mentor',name:'ムチオ先生の帰宅部特訓',room:'中1B組',label:'中1B組',face:'mentor',
+        line:'ハンドボール部顧問のムチオ先生「帰宅部か。お前らのゴールはどこだ？」　小川「家です！」　ムチオ先生「よし、俺のシュートをかわせたら帰っていいぞ！」',
+        hint:'ムチオ先生のループシュートは頭上を越えて落ちてくる。床の赤い円から出よう。近くではパンチと蹴りに注意。',
+        ending:'小川「先生、俺、キーパー向きですか？」　ムチオ先生「一球も触っとらんだろ。帰宅部向きだ。気をつけて帰れよ」'},
       {kind:'exam',exam:'english',coach:'english',name:'サザエさんの追試',room:'中1D組',label:'中1D組',face:'english',
-        line:'黒板の裏にまた「イギリス最高」。英語のサザエさん「書いた人、英語で名乗りなさい」　小川「アイ……」　後ろの四人「ウィー……」',
+        line:'英語のサザエさん「また黒板の裏に『イギリス最高』って書いたのは誰だ！　英語で名乗りなさい！」　小川「アイ……」　後ろの四人「ウィー……」',
         hint:'「I」は直線、「We」は扇状。横か背後へ回り込もう。近くでは拳と蹴り。',
         ending:'小川「We love England！」　先生は初めて笑った。「よろしい。では５人で黒板を消して帰りなさい」　俺、６人目でよかった。'}
     ],
     [
       {kind:'pool',coach:'pool',name:'大塚先生の永久補習',label:'共通棟・温水プール',
-        hint:'ビート板の進路を見て横へ。水の中は動きが鈍る。プールサイドからチョークで狙おう。',
+        hint:'ビート板は横によける。近くでは「乳首捻り」で袖を取られ、一瞬体勢を崩す。受け流すか、プールサイドからチョークで狙おう。',
         line:'静座中に鳴った携帯は１台。補習は学年全員。大塚先生「水に流してやる。まず25メートル泳げ！」　小川「先生、ビート板って投げる物でしたっけ？」',drop:'watch'},
-      {kind:'dojo',coach:'dojo',name:'丸山先生の一本勝負',label:'柔道場',
+      {kind:'dojo',coach:'dojo',name:'柔道部顧問の一本勝負',label:'柔道場',
         hint:'最初の一本背負いは入った瞬間に来る。投げ、パンチ、蹴りの順だ。離れたら帯を横によけよう。',
-        line:'柔道部顧問の丸山先生「俺は柔道が大好きだ！　畳に上がったな？　一本背負い！」　俺「まだ片足です！」',drop:'slipper'},
+        line:'柔道部顧問「俺は柔道が大好きだ！　畳に上がったな？　一本背負い！」　俺「まだ片足です！」',drop:'slipper'},
       {kind:'exam',exam:'kendo',coach:'kendo',name:'ヒャックマンのあと一本',spot:'kendo',label:'剣道場',face:'kendo',
         line:'剣道部顧問のヒャックマン「あと一本で帰っていいぞ」　先輩「それ、僕が中１のときから言ってます」　今日は顧問本人から一本取って、全員で帰る。',
         hint:'近くの打撃と面は予告なし。遠くからの踏み込み面は赤い帯の横にかわして反撃。',
@@ -44,42 +44,44 @@
         line:'数学のジャミ「点Ｐが毎秒２センチで……」　後ろの席「昼、何食う？」「カツ丼！」「俺も！」　ジャミ「うるさい！　動くのは点Ｐだけだ！」',
         hint:'近くでは予告なしの蹴りとパンチ。離れると机を投げる。赤い予告が出たら横へ。',
         ending:'俺「先生、机も動きました」　ジャミ「……では、その机をＱとする」　小川「問題が増えた」'},
-      {kind:'soccer',coach:'soccer',name:'ハルヲの漢字地獄',label:'校庭・サッカー部',
-        hint:'近くでは蹴りが先。離れると漢字ノートとシュートが交互に来る。ノートの落下地点を出たら、次は横へ。',
-        line:'サッカー部顧問・ハルヲ「一字間違えたら同じ字を十ページ！ 整列！ 右向け右！」 サッカー部顧問の号令は絶対だ。俺「先生、命令書の『漢字』が『幹事』なんですが」',drop:'ruler'}
+      {kind:'soccer',coach:'soccer',name:'ハルオの漢字地獄',label:'校庭・サッカー部',
+        hint:'近くでは「体罰」の蹴りとパンチ。「パワハラ」の漢字ノートは円の外へ。「カスハラ」の怒号は文字の間を抜けよう。',
+        line:'サッカー部顧問・ハルオ「一字間違えたら同じ字を十ページ！ 整列！ 右向け右！」 サッカー部顧問の号令は絶対だ。俺「先生、命令書の『漢字』が『幹事』なんですが」',drop:'ruler'}
     ],
     [
-      {kind:'relay',coach:'relay',name:'久保先生の全員アンカー',label:'校庭・クラブ対抗リレー',
+      {kind:'relay',coach:'relay',name:'根上先生の全員アンカー',label:'ラグビー場・クラブ対抗リレー',
         hint:'突進のコースを横切って背後へ。距離を取ったら、次に飛んでくるのはバトンだ。',
-        line:'高入生３クラスが加わり９クラスに。高校から来た同級生のカノ「自主練なのに出欠とるの？」　陸上部の久保先生が掲示の「６人×２組」に赤字で「計10名」と足した。ヨウスケ「２人どこ行った？」　久保先生「全員アンカー！　位置について！」',drop:'stamp'},
-      {kind:'exam',exam:'artist',coach:'artist',name:'ザビエルの金の絵の具',room:'高1A組',label:'高1A組',face:'artist',
-        line:'J北祭の大看板。青い夜空に月がない。美術のザビエル「金の絵の具なら、私の頭の上にある。取れるかね？」　小川「やっぱり先生にも見えてたんだ」',
+        line:'高入生３クラスが加わり９クラスに。高校から来た同級生のカノ「自主練なのに出欠とるの？」　ラグビー部の根上先生が掲示の「６人×２組」に赤字で「計10名」と足した。ヨウスケ「２人どこ行った？」　根上先生「全員アンカー！　位置について！」',drop:'stamp'},
+      {kind:'exam',exam:'artist',coach:'artist',name:'ザビエルの金の絵の具',room:'美術室',label:'美術室',face:'artist',
+        line:'共通棟５階、美術室。J北祭の大看板。青い夜空に月がない。美術のザビエル「金の絵の具なら、私の頭の上にある。取れるかね？」　小川「やっぱり先生にも見えてたんだ」',
         hint:'「天使の輪」は金色の縁だけに当たる。内側に飛び込むときは拳と足元に注意。',
         ending:'輪を青い紙に移す。ザビエル「なかなかいい月だ」　俺「先生、頭の上にもう一個出てますよ」　先生「来年の分だ」'},
       {kind:'festival',name:'自動改札の中に、友達がいる',label:'一度きりのJ北祭',line:'同級生のカノ「帰宅部の展示、駅でいいよな？」　小川「改札の中の人は俺だ」　男子校に他校からお客さんが来る日。今日は武器をしまって、少しだけ遠回りしよう。'}
     ],
     [
-      {kind:'classroom',coach:'proof',name:'佐伯先生の赤ペン三本',label:'高2C組',room:'高2C組',
-        hint:'赤ペンは平行に３本飛んでくる。予告線の間に飛び込むか、机の列に沿って外へ。',
-        line:'ラグビー部顧問の肉が黒板に「パジェロ、糖結注意」と書いた。ヨウスケ「消すな。あの先生の誤字は現実になる！」　書道の佐伯先生「赤ペン三本あれば一瞬だ」',drop:'eraser'},
+      {kind:'classroom',coach:'proof',name:'チョウサ先生のリトマス試験',label:'高2C組',room:'高2C組',
+        hint:'リトマス紙が平行に３枚飛んでくる。予告線の間に飛び込むか、机の列に沿って外へ。',
+        line:'ラグビー部顧問の肉が黒板に「パジェロ、糖結注意」と書いた。ヨウスケ「消すな。あの先生の誤字は現実になる！」　化学のチョウサ先生「はい、いいかなー。赤か青か、反応を見ます」　小川「俺たちのですか？」',drop:'eraser'},
+      {kind:'lab',name:'実験の余りもの',label:'第1化学室',room:'第1化学室',
+        line:'チョウサ先生「はい、いいかなー。角砂糖を一個ずつ取って、よく観察すること」　小川「先生。僕の、もうありません」'},
       {kind:'exam',exam:'geography',coach:'geography',name:'ガンダムの社会科実技',room:'高2C組',label:'高2C組',face:'cartographer',
         line:'社会科のガンダム（RX-78-2）が白地図を広げた。「砂糖の産地を示せ」　小川「先生、その指し棒、地図を貫通してます」',
         hint:'遠くではビームライフルの赤い帯から横へ。近くのビームサーベルは予告なし。間合いの外から狙おう。',
-        ending:'ガンダムがサーベルをしまった。小川「砂糖の産地、高２Ｃ組、黒板の右端です」　先生「……地産地消か。合格」　廊下から田村の声。「次、倉本先生の国語だぞ。高2I組、急げ！」'},
+        ending:'ガンダムがサーベルをしまった。小川「砂糖の産地、高校棟５階、第1化学室です」　先生「……地産地消か。合格」　廊下からT村の声。「次、倉本先生の国語だぞ。高2I組、急げ！」'},
       {kind:'exam',exam:'literature',coach:'literature',face:'kuramoto',name:'倉本先生の国語　行間を読め',room:'高2I組',label:'高2I組',
-        line:'倉本「この二人、手をつないだ。次の一行は空白だ。行間、読めたやつ？」　浅子「はい」　チンリー「はいっ」　田村「先生、倉光も！」　倉光「……僕も、まあ」',
-        hint:'先生とみんなの会話を最後まで聞こう。倉光は空白の一行をどう読んだ？',
+        line:'倉本「この二人、手をつないだ。次の一行は空白だ。行間、読めたやつ？」　A子「はい」　チンリー「はいっ」　T村「先生、K光も！」　K光「……僕も、まあ」',
+        hint:'先生とみんなの会話を最後まで聞こう。K光は空白の一行をどう読んだ？',
         ending:'倉本「正解は作者にしか分からん。俺も続きを聞きたいな。お前ら、二十歳になったら新宿のゴールデン街で一杯やろう。俺のおごりだ」'},
-      {kind:'sugar',name:'角砂糖の魔法',label:'高2C組　黒板',room:'高2C組',line:'体育科が書いた言葉は、誤字まで現実になる。'}
+      {kind:'sugar',name:'角砂糖の魔法',label:'正門脇の白いパジェロ',spot:'car',line:'正門脇の白いパジェロに、黒板と同じ「糖結注意」の札がある。'}
     ],
     [
       {kind:'physics',coach:'physics',name:'ハッタリ先生の特別授業',label:'高3I組　選抜クラス',room:'高3I組',line:'高校棟５階。高３最初の物理だ。あの先生、去年の最後の授業で何て言ったっけ。'},
       {kind:'exam',exam:'physics',coach:'physics',name:'ハッタリ先生の実演授業',room:'高3I組',label:'高3I組',face:'physics',
-        line:'ハッタリ先生「さっきの式だが、時間がたつほど小さくなる。えー、何がだっけ」　田村「先生、波の振幅です」　先生「そうだ。ちょっとそこに立ってくれ」',
+        line:'ハッタリ先生「さっきの式だが、時間がたつほど小さくなる。えー、何がだっけ」　T村「先生、波の振幅です」　先生「そうだ。ちょっとそこに立ってくれ」',
         hint:'「λ減衰波」は３方向。予告線の間に立ち、遅くなった波を回り込もう。接近時は拳と蹴り。',
         ending:'最後に残った小さな波が、窓をコツンと鳴らした。先生「時間がたっても消えないものもある。あの２人の名前とかな」。校庭で笛が鳴った。'},
       {kind:'turf',coach:'turf',name:'肉の無限点呼',label:'土のグラウンド',
-        hint:'笛の円から離れ、次のタックルを横へかわす。肉が人数を数え直している間は攻撃力が２倍だ。',
+        hint:'点呼の円から離れ、タックルを横へかわす。密着すると胸筋で圧迫される。肉が数え直す間は攻撃力２倍だ。',
         line:'得点板の「自主練は全員参加」に、ラグビー部顧問の体育教師が書き足した。「卒業生も含む」\n肉「17＋6は21だ！」\n高１のスポーツ大会でも消えた２人。俺は点呼表を広げ、二人の名前を読み上げた。「先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
     ]
   ];
@@ -266,11 +268,13 @@
   function flipScreens(state,index){
     return state ^ [0b001011,0b010111,0b100110,0b011001,0b111010,0b110100][index];
   }
-  const favor=p=>styles[p.outfit||'standard'].favor;
+  const favor=p=>styles[p.outfit||'standard'].favor+(p.makeover&&!p.bald?1:0);
   const skills=[['着実','被ダメージを８％軽減'],['勤勉','投げる技の威力＋10％'],['自主','移動速度＋５％']];
   function nextStage(p){
     return stages[p.year-1][p.stage]||null;
   }
+  // The cube travels with its pupil between the lab visit and the car.
+  const hasSugar=p=>p.year===5&&p.stage>=2&&p.stage<stages[4].length;
   const melee=['wipe','ruler','broom','bag'],weapons=['chalk',...melee];
   function rightAction(p,id=p.rightAction){
     if(id==='area'||id==='special'||id==='fist')return id;
@@ -304,12 +308,12 @@
     if(data?.version!==1||!Number.isInteger(data.year)||!stages[data.year-1])return null;
     // Normalize older calendars to the last one with two collection tasks first.
     const revision=data.curriculum??1;
-    if(!Number.isInteger(revision)||revision<1||revision>5||
+    if(!Number.isInteger(revision)||revision<1||revision>6||
       data.entries!==undefined&&!Array.isArray(data.entries))return null;
     const oldCourse=revision<5,early=revision===1&&data.entries===undefined;
     const inserted=Number(revision===1||revision===2&&data.year===3)+Number(revision<4&&data.year===5);
     const oldLength=[4,5,5,5,6,5][data.year-1]-inserted;
-    const limit=oldCourse?oldLength-(early?2:0):stages[data.year-1].length;
+    const limit=oldCourse?oldLength-(early?2:0):stages[data.year-1].length-(revision===5&&data.year===5?1:0);
     if(!Number.isInteger(data.stage)||data.stage<0||data.stage>limit||
       !['road','campus','walk','corridor','sweets','north','nurse','graduation','ending'].includes(data.place)||
       !['owned','evidence','ability','practiced'].every(k=>Array.isArray(data[k]))||
@@ -325,6 +329,7 @@
     }
     p.hp=Math.min(p.hp,p.maxHp);
     if(count(data.bad))p.bad=Math.min(100,data.bad);
+    p.makeover=p.year>=5&&data.makeover===true;
     for(const key of ['styleYear','sampleYear','summonYear']){
       if(count(data[key])&&data[key]<=p.year)p[key]=data[key];
     }
@@ -347,7 +352,7 @@
       if(data.outside.disengaged===true)p.outside.disengaged=true;
     }
     const place=data.hall?.label;
-    const label=homeroom(place)||(typeof place==='string'&&/^(?:(?:中学|高校)棟1階|共通棟[123]階)$/.test(place)?place:'');
+    const label=homeroom(place)||(typeof place==='string'&&/^(?:(?:中学|高校)棟1階|共通棟[1-5]階|書道室|美術室|中学美術室|第1化学室)$/.test(place)?place:'');
     if(label&&position(data.hall))p.hall={label,x:data.hall.x,y:data.hall.y};
     else if(label&&data.hall.x===undefined&&data.hall.y===undefined)p.hall={label};
     if(p.hall&&Number.isFinite(data.hall.stair)&&Math.abs(data.hall.stair)<1)p.hall.stair=data.hall.stair;
@@ -373,7 +378,7 @@
     p.memories=ids(data.memories,['chemistry','english','art','rugby','omura']);
     p.chalk=p.weapons.includes('chalk')&&count(data.chalk)?Math.min(12,data.chalk):0;
     const bag=data.bag;
-    if(count(bag?.food)&&['classroom','pool','dojo','soccer','relay','turf'].includes(bag.kind)){
+    if(count(bag?.food)&&['classroom','corridor','pool','dojo','soccer','relay','turf'].includes(bag.kind)){
       p.bag={food:bag.food,kind:bag.kind,label:homeroom(bag.label)};
       if(bag.confiscated===true)p.bag.confiscated=true;
     }else if(p.place==='nurse')return null;
@@ -388,6 +393,9 @@
       const sequence=p.year===1?[0,1,1,2,3]:p.year===2?[0,1,1,1,1,3]:[0,1,1,1,2,3,4];
       p.stage=sequence[p.stage];
     }else if(p.year===2&&p.stage===1&&data.kendoPassed===true)p.kendoPassed=true;
+    // A v5 save just after chemistry can visit the lab. Preserve later
+    // exam wins, the older migrated retries and already-charred cars.
+    if(p.year===5&&revision<6&&(p.stage>=2||oldCourse&&p.stage===1))p.stage++;
     // The old sixth year went straight to the field. Keep its result and retries.
     if(p.year===6){
       if(p.place==='graduation'||p.place==='ending')p.stage=stages[5].length;
@@ -402,9 +410,9 @@
   }
   function profile() {
     return {
-      version:1,curriculum:5,name:'',face:0,year:1,stage:0,place:'road',direction:1,roadVersion:2,m:0,side:0,trip:0,
+      version:1,curriculum:6,name:'',face:0,year:1,stage:0,place:'road',direction:1,roadVersion:2,m:0,side:0,trip:0,
       hp:100,maxHp:100,money:500,weapon:0,melee:'wipe',rightAction:'chalk',weapons:[...weapons],chalk:12,bento:3,level:1,points:0,
-      ability:[0,0,0],bald:false,baldDays:0,day:1,phone:'visible',tidy:false,outfit:'standard',
+      ability:[0,0,0],makeover:false,bald:false,baldDays:0,day:1,phone:'visible',tidy:false,outfit:'standard',
       bad:0,suspensions:0,summons:0,motherDue:false,styleYear:0,sampleYear:0,summonYear:0,
       evidence:[],lawUsed:false,owned:[],equipped:'',bag:null,psyWins:0,
       scolded:0,shaves:0,won:0,encounters:0,festival:'',arcadeBest:0,arcadeWin:false,
@@ -526,6 +534,7 @@
     const s=nextStage(p);
     if(!s||s.kind!==kind||exam!==undefined&&exam!==s.exam)return '';
     p.stage++;
+    if(kind==='lab')return '';
     if(kind==='dojo'&&p.kendoPassed){p.stage++;delete p.kendoPassed;}
     // The first fight of each term now carries the old training benefit.
     if(kind!=='physics'&&(p.stage===1||s.exam==='physics')){
@@ -561,7 +570,9 @@
   function mischief(p,source,rng=Math.random) {
     const result={used:false,gain:0,caught:false,summoned:false,healed:0};
     let points;
-    if(source==='style'&&favor(p)>0&&p.styleYear!==p.year){
+    if(source==='makeover'&&p.year>=5&&!p.makeover&&!p.bald){
+      p.makeover=true;points=10;
+    }else if(source==='style'&&styles[p.outfit].favor>0&&p.styleYear!==p.year){
       p.styleYear=p.year;points=8;
     }else if(source==='date')points=12;
     else if(source==='arcade')points=5;
@@ -606,7 +617,7 @@
   function allocate(p,id) {
     if(p.points>0 && id>=0 && id<3){p.points--;p.ability[id]++;}
   }
-  globalThis.JohokuSchool={fresh,restore,arm,rightAction,clubs,join,teachers,pupilName,grade,titles,stages,admissions,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
+  globalThis.JohokuSchool={fresh,restore,arm,rightAction,hasSugar,clubs,join,teachers,pupilName,grade,titles,stages,admissions,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
     begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,streetResult,omuraResult,
     techniques,unspent,learn,repairing};
 })();

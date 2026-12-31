@@ -28,12 +28,12 @@ test('a club gives a personal technique, independently of the ally sent to help'
 
 test('walk straight to each teacher, with a single battle instead of a collection loop in the same room',()=>{
   const roster=[
-    ['二宮先生','根上先生','サザエさん'],['大塚先生','丸山先生','ヒャックマン'],
-    ['近藤先生','ジャミ','ハルヲ'],['久保先生','ザビエル',null],
-    ['佐伯先生','ガンダム','倉本先生',null],['ハッタリ先生','ハッタリ先生','肉']
+    ['二宮先生','ムチオ先生','サザエさん'],['大塚先生','柔道部顧問','ヒャックマン'],
+    ['近藤先生','ジャミ','ハルオ'],['根上先生','ザビエル',null],
+    ['チョウサ先生',null,'ガンダム','倉本先生',null],['ハッタリ先生','ハッタリ先生','肉']
   ];
   const p=S.fresh();
-  assert.equal(p.curriculum,5);
+  assert.equal(p.curriculum,6);
   assert.doesNotMatch(JSON.stringify(S.stages),/rounds|errand|代筆屋|校正委員長|点検主任|札を|テープ|聞き込み/);
   for(const [i,chapter] of S.stages.entries()){
     S.inspect(p);
@@ -64,8 +64,22 @@ test('walk straight to each teacher, with a single battle instead of a collectio
   assert.equal(S.stages.flat().filter(i=>i.kind==='festival').length,1);
 });
 
+test('the handball lesson ends in 中1B組 before the English teacher gets his own joke',()=>{
+  const [,handball,english]=S.stages[0];
+  assert.equal(handball.room,'中1B組');
+  assert.match(handball.line,/ハンドボール部.*ムチオ先生/);
+  assert.match(handball.ending,/ムチオ先生/);
+  assert.doesNotMatch(JSON.stringify(handball),/ラグビー|イギリス|パスは後ろ/);
+  assert.deepEqual(S.stages.flat().filter(s=>JSON.stringify(s).includes('イギリス最高')),[english]);
+  assert.match(english.line,/サザエさん/);
+  assert.equal(english.room,'中1D組');
+  const [,dojo]=S.stages[1];
+  assert.match(dojo.line,/^柔道部顧問「/);
+  assert.equal(S.teachers.dojo,'柔道部顧問');
+});
+
 test('open the right door for each demonstration and award it only once',()=>{
-  for(const [year,index,exam,destination] of [[1,1,'mentor','中1B組'],[1,2,'english','中1D組'],[2,2,'kendo','kendo'],[3,1,'math','中3A組'],[4,1,'artist','高1A組'],[5,1,'geography','高2C組'],[6,1,'physics','高3I組']]){
+  for(const [year,index,exam,destination] of [[1,1,'mentor','中1B組'],[1,2,'english','中1D組'],[2,2,'kendo','kendo'],[3,1,'math','中3A組'],[4,1,'artist','美術室'],[5,2,'geography','高2C組'],[6,1,'physics','高3I組']]){
     const p=S.restore({...S.fresh(),year,stage:index,memories:['english','art'],sparred:['kendo']});
     const lesson=S.nextStage(p);
     assert.equal(lesson.kind,'exam');
@@ -96,7 +110,7 @@ test('the pool, mat and 中3F組 each have one named opponent before the next te
   assert.match(math.line,/うるさい|静かにしろ/);
   assert.match(math.hint,/蹴り/);assert.match(math.hint,/机/);
   assert.match(math.ending,/俺「/);
-  assert.match(soccer.line,/ハルヲ/);
+  assert.match(soccer.line,/ハルオ/);
 });
 
 test('v4 players are sent to a real fight instead of resuming errands or repeating a completed teacher',()=>{
@@ -112,7 +126,7 @@ test('v4 players are sent to a real fight instead of resuming errands or repeati
   for(const [i,sequence] of expected.entries()){
     for(const [stage,key] of sequence.entries()){
       const p=S.restore({...old,year:i+1,stage});
-      assert.equal(p.curriculum,5);
+      assert.equal(p.curriculum,6);
       const lesson=S.nextStage(p);
       assert.equal(lesson?.exam==='physics'?'physics-exam':lesson?.exam||lesson?.kind||null,key,i+1+'/'+stage);
       assert.deepEqual([p.money,p.hp,p.bento],[621,53,7],'migration cannot pay a second reward');
@@ -148,8 +162,36 @@ test('a nurse retry and a completed third year migrate correctly even before the
   assert.equal(S.nextStage(S.restore(old)).kind,'soccer','reclaimed bags retain the ten-page order as proof');
 });
 
-test('geography leads to a conversation with Kuramoto in 高2I組 before the blackboard back in 高2C組',()=>{
-  const p=S.restore({...S.fresh(),year:5,stage:1,place:'corridor',hall:{label:'高2C組'}});
+test('the chemistry demonstration awards one sugar cube to carry until the car at the gate',()=>{
+  const p={...S.fresh(),year:5};
+  assert.equal(S.hasSugar(p),false);
+  S.win(p,'classroom');
+  assert.equal(S.nextStage(p).room,'第1化学室');
+  assert.equal(S.nextStage(p).kind,'lab');
+  const {money,won,level,points,bento}=p;
+  S.win(p,'sugar');S.win(p,'exam','geography');
+  assert.equal(p.charred,false);
+  assert.equal(S.hasSugar(p),false);
+  S.win(p,'lab');S.win(p,'lab');
+  assert.deepEqual([p.money,p.won,p.level,p.points,p.bento],[money,won,level,points,bento]);
+  assert.equal(S.hasSugar(S.restore(p)),true);
+  assert.equal(S.nextStage(p).exam,'geography');
+});
+
+test('v5 saves pick up the missing lab trip after chemistry and never replay a completed exam or blast',()=>{
+  for(const [stage,key] of ['classroom','lab','literature','sugar',null].entries()){
+    const p=S.restore({...S.fresh(),year:5,curriculum:5,stage});
+    const lesson=S.nextStage(p);
+    assert.equal(lesson?.exam||lesson?.kind||null,key);
+    assert.equal(p.charred,stage===4);
+    assert.equal(S.hasSugar(p),stage===2||stage===3);
+    assert.deepEqual(S.restore(p),p);
+  }
+  assert.equal(S.restore({...S.fresh(),year:5,curriculum:5,stage:5}),null);
+});
+
+test('geography leads to Kuramoto in 高2I組 before the magic at the parked car',()=>{
+  const p=S.restore({...S.fresh(),year:5,stage:2,place:'corridor',hall:{label:'高2C組'}});
   assert.equal(S.nextStage(p).exam,'geography');
   S.win(p,'exam','geography');
   const lesson=S.nextStage(p);
@@ -159,7 +201,7 @@ test('geography leads to a conversation with Kuramoto in 高2I組 before the bla
   assert.equal(lesson.room,'高2I組');
   assert.equal(lesson.label,lesson.room);
   assert.match(lesson.name,/倉本先生の国語/);
-  for(const name of ['浅子','チンリー','田村','倉光'])assert.ok(lesson.line.includes(name));
+  for(const name of ['A子','チンリー','T村','K光'])assert.ok(lesson.line.includes(name));
   assert.match(lesson.hint,/会話/);
   assert.doesNotMatch(JSON.stringify(lesson),/戦闘|対決|予告|攻撃|辞書|句読点|倒す/);
   assert.match(lesson.ending,/二十歳.*新宿.*ゴールデン街/);
@@ -170,11 +212,14 @@ test('geography leads to a conversation with Kuramoto in 高2I組 before the bla
   S.win(p,'exam','literature');
   assert.equal(p.bento,before.bento+1);
   assert.equal(S.nextStage(S.restore(p)).kind,'sugar');
-  assert.equal(S.nextStage(p).room,'高2C組');
+  assert.equal(S.nextStage(p).spot,'car');
+  assert.equal(S.nextStage(p).room,undefined);
+  assert.equal(S.hasSugar(p),true);
   assert.equal(p.charred,false);
   S.win(p,'sugar');
   assert.equal(S.nextStage(S.restore(p)),null);
   assert.ok(p.charred);
+  assert.equal(S.hasSugar(p),false);
 });
 
 test('the new lesson preserves earlier geography wins and completed years, including the car',()=>{
@@ -235,7 +280,7 @@ test('legacy saves at the end of a term and mid-retry do not repeat events or br
   }
   const q=S.restore({...old,year:2,stage:1,place:'nurse',bag:{kind:'dojo',food:1}});
   assert.equal(S.nextStage(q).kind,'dojo');
-  assert.match(S.nextStage(q).name,/丸山先生/);
+  assert.match(S.nextStage(q).name,/柔道部顧問/);
   assert.equal(S.nextStage(S.restore({...old,year:3,stage:1,place:'walk'})).exam,'math');
   assert.equal(S.nextStage(S.restore({...old,year:1,stage:0,place:'walk'})).kind,'classroom');
   assert.equal(S.restore({...old,year:4,stage:3}),null);
@@ -265,12 +310,26 @@ test('the same gate tells the story of this save alone',()=>{
   assert.equal(JohokuWalk.spots.find(s=>s.id==='car').name,early.near.name);
 });
 
+test('the high school chemistry lesson belongs to Chosa before the other fifth-year teachers',()=>{
+  const [lesson,lab,geography,literature]=S.stages[4];
+  assert.equal(lab.kind,'lab');
+  assert.equal(S.teachers[lesson.coach],'チョウサ先生');
+  assert.equal(lesson.room,'高2C組');
+  assert.match(lesson.line,/化学のチョウサ先生/);
+  assert.match(lesson.hint,/リトマス紙/);
+  assert.equal(geography.exam,'geography');
+  assert.equal(literature.exam,'literature');
+});
+
 test('the transfer student on the relay team is the same カノ who helps build the festival gates',()=>{
   const p=S.restore({...S.fresh(),year:4,stage:0,name:'直人'});
   const relay=S.nextStage(p);
   assert.equal(relay.kind,'relay');
   assert.match(relay.line,/同級生のカノ/);
-  assert.match(relay.line,/久保先生/);
+  assert.match(relay.line,/ラグビー部の根上先生/);
+  assert.match(relay.label,/ラグビー/);
+  assert.equal(S.teachers[relay.coach],'根上先生');
+  assert.notEqual(S.teachers[relay.coach],S.teachers.mentor);
   p.stage=2;
   assert.match(S.nextStage(p).line,/同級生のカノ「/);
 });
