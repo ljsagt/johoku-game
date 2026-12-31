@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-for(const file of ['route','school','campus','walk','walk-art','hallway','combat','landmarks','locations-3d','combat-3d','errands'])require('../'+file+'.js');
+for(const file of ['route','school','campus','walk','walk-art','hallway','combat','landmarks','locations-3d','combat-3d'])require('../'+file+'.js');
 const S=JohokuSchool,H=JohokuHall,W=JohokuWalk,C=JohokuCombat,P=JohokuWalkArt.pitch,A=JohokuWalkArt.artwork;
 
 test('the outdoor encounter preserves position, facing and gait on the campus even at a phone aspect ratio',()=>{
@@ -330,7 +330,6 @@ test('withdrawal, a quick rematch, the album, and a second save never jump or sh
   const side=frame(trip,7,match);
   assert.deepEqual(frame(trip,7,null,true),frame(other,7,null,true),'album keeps normal practice');
   const fresh=frame(other,7);
-  assert.deepEqual(frame(other,7,{frame:{runners:[]},targets:[]}),fresh,'high-school ticket trial is not a fight');
   assert.notDeepEqual(side.get(0),fresh.get(0),'no state leaks to another pupil');
   const release=frame(trip,7);
   for(const i of tracks)assert.deepEqual(release.get(i),side.get(i));
@@ -493,6 +492,26 @@ test('a held unarmed attack follows the rotated aisles through story and practic
   }
 });
 
+test('a full classroom fight creates room for the teacher’s signature shot even when the pupil holds attack',()=>{
+  for(const [year,level,type] of [[1,1,'roster'],[3,4,'dodge'],[5,7,'pen']]){
+    const lesson=S.stages[year-1][0],space=H.study(lesson.room);
+    const profile={...S.fresh(),year,level};
+    const game=C.create({kind:'classroom',year,label:lesson.room,space,profile});
+    const seen=new Set();
+    for(let tick=0;tick<30*35&&game.status==='playing';tick++){
+      game.step(1/30,{fire:true,run:true});
+      const teacher=game.frame.people.find(a=>a.chief);
+      if(!teacher)continue;
+      const {actor,appearance}=teacher;
+      assert.ok(space.walkable(actor.x,actor.y),'teachers have to stay in a real aisle');
+      seen.add(appearance.melee);
+      for(const shot of game.frame.shots)if(shot.source===actor)seen.add(shot.type);
+      if(['fists','kick',type].every(move=>seen.has(move)))break;
+    }
+    for(const move of ['fists','kick',type])assert.ok(seen.has(move),lesson.name+' should show '+move);
+  }
+});
+
 test('the 3D trap shows the true trigger radius and falls from the lower lintel toward the visitor',()=>{
   require('../combat-3d.js');
   const space=H.study('中1A組'),g=canvas();
@@ -560,7 +579,7 @@ test('club practice starts on the floor that the student entered and keeps both 
   }
 });
 
-test('a tap on an armband and on each painted ticket label goes to the rendered actor or gate',()=>{
+test('a tap on a relay armband still targets the rendered opponent instead of a checkpoint',()=>{
   const trip=atField(),profile={...S.fresh(),year:4};
   const people=[],labels=[],g=pitchCanvas,w=1080,h=680;
   const prepare=observePitch({profile,lettering:labels});
@@ -577,11 +596,5 @@ test('a tap on an armband and on each painted ticket label goes to the rendered 
     const hit=P.point(trip.actor,w,h,q.x,q.y-45,fight);
     assert.ok(fight.isEnemy(hit.x,hit.y),'torso taps must still hit after projection');
   }
-  const challenge=JohokuErrands.create({year:4,name:'真'});
-  JohokuWalkArt.draw(g,w,h,trip,profile,1,'field',0,challenge);
-  for(const gate of challenge.targets){
-    const q=cam.project(gate);
-    assert.ok(labels.includes(gate.label),'the cardboard gate has a caption');
-    assert.ok(distance(gate,P.point(trip.actor,w,h,q.x,q.y-66,challenge))<.01,'tapping the caption walks to the gate');
-  }
+  assert.ok(!labels.some(s=>s.includes('改札')),'the relay should be the only activity on the pitch');
 });

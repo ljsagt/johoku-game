@@ -17,7 +17,7 @@ with sync_playwright() as pw:
         for mode in ("2d","3d"):
             page.evaluate("""()=>{
                 // The senior's physics lesson has the longest teacher introduction.
-                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,level:10,stage:3,place:'corridor',
+                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,level:10,stage:1,place:'corridor',
                     hp:350,maxHp:350,hall:{label:'高3I組'}});
                 localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
             }""")

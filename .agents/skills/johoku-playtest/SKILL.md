@@ -21,8 +21,8 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 高２の魔法から車の外観維持・別の枠 | `python3 -B tests/blast.py webkit chrome firefox` |
 | 入学初日の名簿、説明、初戦開始と引き返し | `python3 -B tests/introduction.py webkit chrome firefox` |
 | 上級生に絡まれる条件、選抜、勝利と再訪 | `python3 -B tests/seniors.py webkit chrome firefox` |
-| 各学年の先生戦６つの開始・作戦・再挑戦・勝利・保存とハルヲの敗北場面 | `python3 -B tests/exams.py webkit` |
-| 柔道場の出迎えと本戦、高2I組で攻撃せず終わる国語、同級生４人と授業の再生 | `python3 -B tests/teachers.py webkit chrome firefox` |
+| 根上先生を含む実技７戦の開始・作戦・再挑戦・勝利・保存とハルヲの敗北場面 | `python3 -B tests/exams.py webkit` |
+| 大塚先生のビート板と接近戦、丸山先生の開幕の投げ、高2I組で攻撃せず終わる国語、同級生４人と授業の再生 | `python3 -B tests/teachers.py webkit chrome firefox` |
 | 主人公の顔の選択、表示、変更とセーブ枠 | `python3 -B tests/portraits.py webkit` |
 | 左右の攻撃、持ち替え・歩行・小画面と再開 | `python3 -B tests/bindings.py webkit` |
 | Chrome で移動と左右の攻撃の同時タッチ、両ボタンとキー入力 | `python3 -B tests/controls.py` |
@@ -32,7 +32,7 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | タイトルの2Dと3D、同一セーブと戦闘中の切り替え、WebGLのない端末 | `python3 -B tests/display-modes.py webkit chrome firefox` |
 | 2Dでも同じ机を回り込み、黒板・入口を押す。表示切替と回転後の教室 | `python3 -B tests/aisles.py webkit chrome firefox 2d` と `python3 -B tests/rooms-2d.py webkit chrome firefox` |
 | 2Dの左右の攻撃と移動、主武器を変えない右操作 | `python3 -B tests/controls.py 2d` |
-| 両方の表示で校庭の腕章・接敵・勝利・撤退・高１の改札３か所 | `python3 -B tests/field-parity.py webkit chrome firefox` |
+| 両方の表示で校庭の腕章・接敵・勝利・撤退・高１の久保先生と旧セーブの移行 | `python3 -B tests/field-parity.py webkit chrome firefox` |
 | 図書館・講堂・中庭の歩行と切り替え、正門側の街への復帰 | `python3 -B tests/services.py webkit chrome firefox` と `python3 -B tests/plazas.py webkit chrome firefox` |
 | スマホの階段の行先、廊下の追跡中の表示切り替えと先輩の帰路 | `python3 -B tests/hall-phone.py webkit chrome firefox` |
 | 表示切り替えの保存、教室・校庭・通学路の WebGL 2 中断と復帰 | `python3 -B tests/graphics.py chrome firefox webkit` |
@@ -40,12 +40,12 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 自由探索、教室に入る判定、向きの切り替えと戦闘 | `python3 -B tests/explore.py webkit chrome firefox` |
 | 階段、ＰＣ室、案内中断、敗北とカバンの回収 | `python3 -B tests/stairs.py webkit chrome firefox` |
 | 校内図からの再開、吹き抜けの手動移動と案内 | `python3 -B tests/landing.py webkit chrome firefox` |
-| 廊下の４方向と右向きの16席、中央のＭＤから４席までをタップで回る | `python3 -B tests/rooms-3d.py webkit chrome firefox` |
+| 廊下の４方向と右向きの16席、丸山先生の柔道場でのタップ位置と高2I組の机 | `python3 -B tests/rooms-3d.py webkit chrome firefox` |
 | 教室の横通路３本と中央の縦通路、黒板と出口をスマホ幅とＰＣ幅で往復 | `python3 -B tests/aisles.py webkit chrome firefox` |
 | 高3I組の見学、特別授業と再開、画面内の数式 | `python3 -B tests/lessons.py webkit chrome firefox` |
 | 習得条件、付け替え、再開、戦闘中の技と７画面サイズ | `python3 -B tests/techniques.py webkit chrome firefox` |
 | 金家くん、小川、大村先輩の思い出、中断と再生 | `python3 -B tests/recollections.py webkit chrome firefox` |
-| 体育館、柔道場、剣道場、弓道場の入退室、聞き込み、同じ場所で手合わせ | `python3 -B tests/training.py webkit chrome firefox` |
+| 体育館、柔道場、剣道場、弓道場の入退室と同じ場所で手合わせ | `python3 -B tests/training.py webkit chrome firefox` |
 | 勝利地点の倒れた相手、再戦、退出・再入室、両描画の一致 | `python3 -B tests/fallen.py webkit chrome firefox` |
 | 卒業の日、校内から公道へ、無人の車、卒業証書と旧記録 | `python3 -B tests/last-day.py webkit chrome firefox` |
 | 校内図と縦横の切り替え | `python3 -B tests/campus-touch.py` |

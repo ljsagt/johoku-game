@@ -62,17 +62,19 @@ test('the common sweep hits surrounding students once, including those behind, a
   assert.ok(fight.specialWait>2.99);
 });
 
-test('moves cannot circumvent the noncombat pool objective or run after a result',()=>{
+test('pool combat allows both skills, but a resolved fight cannot spend a charge',()=>{
   const pool=duel('broadcast','pool');
-  const lost=duel('home','relay',{hp:1});
-  lost.fight.step(8);
-  assert.equal(lost.fight.status,'lost');
-  for (const {fight} of [pool,lost]) {
-    assert.equal(fight.act('area'),false);
-    assert.equal(fight.act('special'),false);
-    assert.equal(fight.areaWait,0);
-    assert.equal(fight.specialWait,0);
-  }
+  const chief=pool.fight.frame.people.find(a=>a.chief).actor;
+  pool.stand(chief.x+60,chief.y);
+  assert.equal(pool.fight.act('area'),true);
+  assert.equal(pool.fight.act('special'),true);
+  const {fight}=duel('home','relay',{hp:1});
+  fight.step(8);
+  assert.equal(fight.status,'lost');
+  assert.equal(fight.act('area'),false);
+  assert.equal(fight.act('special'),false);
+  assert.equal(fight.areaWait,0);
+  assert.equal(fight.specialWait,0);
 });
 
 test('home provides a short dodge while the track sprint increases speed only during its four seconds',()=>{

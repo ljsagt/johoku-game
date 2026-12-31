@@ -35,12 +35,14 @@ function encounter(id,{kind='classroom',positions,items={}}={}) {
 
 test('only a learned, equipped technique with its prerequisite can be used in a live encounter',()=>{
   for(const options of [{items:{learned:[]}},{items:{technique:''}},{items:{learned:['return']}},
-    {items:{level:2}},{items:{technique:'unknown',learned:['unknown']}},{kind:'pool'}]){
+    {items:{level:2}},{items:{technique:'unknown',learned:['unknown']}}]){
     const {fight,use,profile}=encounter('return',options);
     assert.equal(use(),false);
     assert.equal(fight.techniqueWait,0);
     assert.equal(profile.chalk,12);
   }
+  const pool=encounter('guard',{kind:'pool'});
+  assert.equal(pool.use(),true,'the pool is a normal teacher battle');
   const lost=encounter('guard',{kind:'judoMatch',items:{hp:1}});
   lost.fight.step(6);
   assert.equal(lost.fight.status,'lost');
@@ -193,6 +195,8 @@ test('a throw stops the rest of a flurry but cannot recall chalk already in flig
     const coach=f.frame.people.find(a=>a.chief).actor;
     // Start a skill a fraction of a second before the coach's second throw.
     f.step(1/60);
+    // He mixes a punch and a kick between throws.
+    for(let i=0;i<2;i++)f.step(coach.wait+.1);
     f.step(coach.wait-.07);
     const before=coach.resolve;
     assert.ok(f.act(id==='shorinji'?'special':'technique'),id);

@@ -22,8 +22,14 @@ with sync_playwright() as pw:
 
             def resume(year,stage,room=None,hp=100):
                 page.evaluate("""([year,stage,room,hp])=>{
-                  const p=Object.assign(JohokuSchool.fresh(),{year,stage,hp,name:'北野',tidy:true,phone:'hidden'},
-                    room?{place:'corridor',hall:{label:room}}:{place:'walk',outside:{x:46,y:216}});
+                  const hall={label:room};
+                  if(room==='温水プール'){
+                    const H=JohokuHall,service=H.services.pool;
+                    hall.label=H.floor(service.wing,service.floor).label;
+                    Object.assign(hall,H.inset(H.create(hall.label).doors.find(d=>d.link==='pool'),103));
+                  }
+                  const p=Object.assign(JohokuSchool.fresh(),{year,stage,hp,level:year,name:'北野',tidy:true,phone:'hidden'},
+                    room?{place:'corridor',hall}:{place:'walk',outside:{x:46,y:216}});
                   localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
                 }""",[year,stage,room,hp])
                 page.reload()
@@ -41,10 +47,14 @@ with sync_playwright() as pw:
                     bouts.push(log);
                     f.step=(dt,input)=>{
                       step(dt,input);
-                      const {actor,appearance}=f.frame.people.find(a=>a.chief);
+                      const chief=f.frame.people.find(a=>a.chief);
+                      if(!chief)return;
+                      const {actor,appearance}=chief;
                       log.first??={hp:options.profile.hp,coach:appearance.coach,pose:appearance.melee,
                         martial:appearance.martial,forecast:!!actor.cast};
                       log.thrown ||= f.frame.people[0].appearance.thrown>0;
+                      log.kickboard ||= f.frame.shots.some(shot=>shot.type==='kickboard');
+                      log.closeHit ||= !actor.cast&&['fists','kick'].includes(appearance.melee);
                       log.violence ||= !!actor.cast||['attack','bow','down'].includes(appearance.pose);
                     };
                     return f;
@@ -52,7 +62,7 @@ with sync_playwright() as pw:
                 }""")
                 tap("続きから")
                 page.locator(f'#game[data-graphics="{mode}"]:not([data-view=title])').wait_for()
-                if room:
+                if room and room!='温水プール':
                     tap(room+"に入る")
                 else:
                     page.keyboard.press("e")
@@ -60,14 +70,32 @@ with sync_playwright() as pw:
 
             if mode=='2d':
                 tap("2D 軽量")
-            resume(2,2)
-            # Immediate input should queue the tapes, never cut the greeting short.
-            page.keyboard.press("f")
-            page.locator("#game[data-errand]").wait_for()
-            assert page.evaluate("bouts.length===1 && bouts[0].first.pose==='throw' && bouts[0].thrown && bouts[0].f.frame.time>=.4"), "no greeting throw"
-            assert not page.locator('[data-combat]').count() and saved()['hp']==100
-            assert saved()['stage']==2
-            resume(2,4)
+            resume(2,0,"温水プール")
+            page.locator("#game[data-combat]").wait_for()
+            assert page.evaluate("bouts[0].f.frame.leader")== "大塚先生", "the pool should be a teacher fight, not a searchlight puzzle"
+            for action in ('fire','secondary','area'):
+                page.locator(f'#dock [data-do={action}]').wait_for()
+            assert "札" not in page.locator('#dock').inner_text()
+            assert "大塚" in page.locator("#words").inner_text()
+            assert page.evaluate("window.speakerArt")=="instructorsArt"
+            # Stay at range for the opening shot, then test melee on retry.
+            page.wait_for_function("()=>bouts[0].kickboard")
+            page.keyboard.press("q")
+            page.locator("#game:not([data-combat])").wait_for()
+            assert saved()['stage']==0 and saved()['hp']==100
+            # Re-enter through the same door. Attacking alone must resolve
+            # the pool and reveal the dojo, even with no items picked up.
+            page.keyboard.press("e")
+            page.locator("#game[data-combat]").wait_for()
+            page.keyboard.down("Space")
+            try:
+                page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=30000)
+            finally:
+                page.keyboard.up("Space")
+            assert page.evaluate("bouts[1].first.coach==='pool' && bouts[1].closeHit && bouts[1].f.status==='won'")
+            assert saved()['stage']==1 and saved()['won']==1
+            page.locator("#dock [data-do=guide]").filter(has_text="柔道場").wait_for()
+            resume(2,1)
             page.locator("#game[data-combat]").wait_for()
             page.wait_for_timeout(380)
             assert page.evaluate("bouts[0].first")==dict(hp=84,coach='dojo',pose='throw',martial='judo',forecast=False)
@@ -75,14 +103,15 @@ with sync_playwright() as pw:
             assert page.evaluate("window.speakerArt")=="judoCoachArt"
             page.keyboard.press("q")
             page.locator("#game:not([data-combat])").wait_for()
-            assert saved()['hp']==100 and saved()['stage']==4
-            resume(2,5)
+            assert page.evaluate("bouts[0].f.frame.leader==='丸山先生' && bouts[0].thrown")
+            assert saved()['hp']==100 and saved()['stage']==1
+            resume(2,2)
             page.wait_for_timeout(550)
             assert page.evaluate("!bouts.length"), "a cleared dojo should be free for training"
 
             for manual in [True,False]:
                 page.set_viewport_size({"width":390,"height":844} if manual else {"width":1024,"height":720})
-                resume(5,4,"高2I組",1)
+                resume(5,2,"高2I組",1)
                 before=saved()
                 page.locator('#game[data-combat]').wait_for()
                 assert page.evaluate("bouts[0].f.friendly && bouts[0].f.frame.leader==='倉本先生'")
@@ -111,7 +140,7 @@ with sync_playwright() as pw:
                 finally:
                     page.keyboard.up("Space")
                 assert page.evaluate("!bouts[0].violence && bouts[0].f.frame.people.every(a=>a.appearance.pose==='idle')")
-                assert saved()['stage']==5 and saved()['won']==before['won']
+                assert saved()['stage']==3 and saved()['won']==before['won']
                 assert saved()['bento']==before['bento']+1 and saved()['weapons']==before['weapons']
                 tap("約束の日へ")
                 assert 'ゴールデン街' in popup.inner_text() and '二十歳' in popup.inner_text()
@@ -135,7 +164,7 @@ with sync_playwright() as pw:
                 assert not page.locator('#game[data-combat]').count(), 'replayed a completed encounter'
             # A graduate of this classroom can revisit the conversation without
             # advancing the current physics practical or earning a second lunch.
-            resume(6,3,"高2I組",65)
+            resume(6,1,"高2I組",65)
             old=saved()
             page.keyboard.press("t")
             page.locator('#dock [data-do=door]').filter(has_text='設置済み').wait_for()
@@ -150,6 +179,6 @@ with sync_playwright() as pw:
             for stat in ('year','stage','hp','bento','won','money'):
                 assert saved()[stat]==old[stat],stat
             assert not errors,errors
-            print(engine,mode,"instant greeting, tape, dojo, friendly encounter, reunion, four classmates, reload PASS",flush=True)
+            print(engine,mode,"pool battle, immediate dojo throw, friendly encounter, reunion, four classmates, reload PASS",flush=True)
             page.close()
         browser.close()

@@ -1,4 +1,4 @@
-"""Check the same desks from the hall and from inside, then walk the last school assignment."""
+"""Check the same desks from the hall and from inside, then tap through combat and classroom visits."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
@@ -93,102 +93,84 @@ with sync_playwright() as pw:
                 page.locator('#game[data-view=corridor]').wait_for()
             page.wait_for_function("name=>frame3D.state.hall.near?.label===name",arg=label)
 
-        # In the dojo the label above the senior would intercept tape B.
-        # The same doorway serves free sparring and the second-year mission.
+        # The dojo must enter the live fight through the same physical door
+        # as free sparring. Keep open mat taps clear of the teacher's label.
         page.evaluate("""()=>{
-          const p=Object.assign(JohokuSchool.fresh(),{name:'小川',year:2,stage:2,
+          const p=Object.assign(JohokuSchool.fresh(),{name:'小川',year:2,stage:1,
             place:'walk',outside:{x:46,y:216},tidy:true,phone:'hidden'});
           localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
         }""")
         page.reload()
         page.locator('#start').tap()
         page.keyboard.press("e")
-        page.locator('#game[data-view=study]:not([data-errand]) #location').filter(has_text="柔道場").wait_for()
-        page.keyboard.press("f")
-        page.wait_for_function("()=>frame3D.state?.errand?.targets.length>0")
+        page.locator('#game[data-view=study][data-combat]').wait_for()
+        page.wait_for_function("()=>frame3D.state?.fight?.frame.leader==='丸山先生'")
         assert page.evaluate("""()=>{
-          const {scene,state}=frame3D;
-          return state.errand.targets.every(t=>{
-            const q=scene.project(t),hit=scene.point(q.x,q.y);
-            return Math.hypot(t.x-hit.x,t.y-hit.y)<1;
-          });
-        }"""), "a practice partner must not steal taps from the recording assignment"
+          const {scene,people}=frame3D;
+          return people.length===2&&people.some(a=>a.coach==='dojo'&&a.martial==='judo')&&
+            [{x:171,y:415},{x:423,y:224},{x:763,y:312}].every(t=>{
+              const q=scene.project(t),hit=scene.point(q.x,q.y);
+              return Math.hypot(t.x-hit.x,t.y-hit.y)<1;
+            });
+        }"""), "the free-sparring partner must not appear in the teacher fight or steal mat taps"
 
-        # A freshly projected envelope used to sit under the bottom two pixels
-        # of the help button. Track it across the turn, before it reaches the aisle.
-        page.set_viewport_size({"width":1280,"height":800})
-        stand_at("中3F組",2,3)
+        # Follow the left aisle through the camera turn. The HUD must leave
+        # that route open for a tap even during the teacher's first line.
+        stand_at("中3F組",0,3)
         page.evaluate("""()=>{
           window.doorTaps=[];
           frame3D.onFrame=({state,screen})=>{
-            const t=state.errand?.targets.find(t=>t.active);
-            if(t?.label!=='星印')return;
-            const [x,y]=screen(t);
+            if(!state.inside||!state.fight)return;
+            const [x,y]=screen({x:130,y:403});
             doorTaps.push([x,y,document.elementFromPoint(x,y)?.id]);
           };
         }""")
         page.keyboard.press("e")
-        page.locator("#game[data-errand] #speech").wait_for()
+        page.locator("#game[data-combat] #speech").wait_for()
         page.wait_for_timeout(550)
         points=page.evaluate("()=>{frame3D.onFrame=null;return doorTaps}")
         assert points and points[-1][1]-points[0][1]>100, "the camera must still turn smoothly"
         assert all(hit=="field" for _,_,hit in points),[p for p in points if p[2]!="field"]
         page.locator("#speech").tap()
-        page.locator("dialog[open] h2",has_text="開封厳禁、本人限定").wait_for()
+        page.locator("dialog[open] h2",has_text="近藤先生").wait_for()
         page.get_by_role("button",name="戻る",exact=True).tap()
         page.touchscreen.tap(*points[-1][:2])
-        page.locator("#location",has_text="三角の封筒").wait_for()
+        page.wait_for_function("""()=>{
+          const hero=frame3D.state.fight.frame.people[0].actor;
+          return Math.hypot(hero.x-130,hero.y-403)<8;
+        }""")
         assert not page.locator('dialog[open]').count()
 
-        # At running speed the fourth seat in the normal camera used to be
-        # under the nine-second introduction, reopening the instructions.
+        # Verify all four real classmates are reachable directly. Alternate
+        # between the name over the pupil and the physical desk on the floor.
         for width,height,overview in [(844,390,False),(1280,800,False),(1280,800,True),(390,844,True)]:
             page.set_viewport_size({"width":width,"height":height})
-            # The portrait hall camera culls the students furthest inside.
-            stand_at("高3I組",2)
+            stand_at("高2I組",3,5)
             page.keyboard.press("e")
-            page.locator("#game[data-view=study][data-errand]").wait_for()
+            page.locator("#game[data-view=study]:not([data-combat])").wait_for()
             if overview:
                 page.get_by_role("button",name="全景",exact=True).tap()
                 page.wait_for_function("() => frame3D.state.fullScene")
-                assert len(readers("高3I組"))==10
-            if overview or width!=1280:
-                page.locator("#speech").wait_for()
-            for name in ["ＭＤ再生","17番","６番","48番","49番"]:
-                page.wait_for_function("label=>frame3D.state.errand?.targets.some(t=>t.label===label&&t.active)",arg=name)
-                if name=="17番":
-                    assert page.locator("#speech").is_hidden(),"leave the seats clear once the MD starts"
-                    if height==390:
-                        # As the camera follows the pupil, seat 49 crosses the
-                        # footer. Keep its short reminder in the mission panel.
-                        assert page.locator("#hint").is_hidden(),"keep the path to seat 49 visible"
-                        page.locator("#detail",has_text="忘れたら").wait_for()
-                        page.keyboard.press("e")
-                    else:
-                        assert page.locator("#hint").is_visible()
-                        if overview:
-                            page.get_by_role("button",name="やり方",exact=True).tap()
-                    if overview or height==390:
-                        page.locator("dialog[open] h2",has_text="49脚目の音").wait_for()
-                        page.get_by_role("button",name="戻る",exact=True).tap()
-                x,y,hit=page.evaluate("""() => {
-                  const t=frame3D.state.errand.targets.find(t=>t.active);
-                  const [x,y]=frame3D.screen(t);
+                assert len(readers("高2I組"))==10
+            for name,reply,desk in [("浅子","行間",True),("チンリー","倉本",False),
+                                    ("田村","スケート",True),("倉光","空白",False)]:
+                x,y,hit=page.evaluate("""([name,desk])=>{
+                  const {inside}=frame3D.state,a=inside.classmates.find(a=>a.name===name);
+                  const [x,y]=desk?frame3D.screen(inside.desks[a.seat],.75):frame3D.screen(a,1.88);
                   return [x,y,document.elementFromPoint(x,y)?.id];
-                }""")
+                }""",[name,desk])
                 assert hit=="field",(name,width,overview,x,y,hit)
-                if name=="ＭＤ再生" and width==1280 and not overview:
-                    # The door camera is still turning. Hold across the turn,
-                    # then release on the screen pixel where we first saw the MD.
+                if name=="浅子" and width==1280 and not overview:
+                    # Release on the original pixel after the camera turns.
                     page.mouse.move(x,y)
                     page.mouse.down()
                     page.wait_for_timeout(390)
                     page.mouse.up()
                 else:
                     page.touchscreen.tap(x,y)
-            page.locator("#game:not([data-errand])").wait_for()
-            assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage===3")
+                page.locator("dialog[open]").filter(has_text=reply).wait_for()
+                page.get_by_role("button",name="教室に戻る",exact=True).tap()
             assert not errors,errors
-        print("PASS",engine,"four physical approaches, right-facing seats, pool, nurse, MiniDisc replay and four desk targets",flush=True)
+        print("PASS",engine,"four physical approaches, right-facing seats, pool, nurse, dojo, teacher fight and four classmates",flush=True)
         page.close()
         browser.close()

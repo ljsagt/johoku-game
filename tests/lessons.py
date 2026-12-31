@@ -139,14 +139,23 @@ with sync_playwright() as pw:
         tap("授業を終える")
         page.locator("#game[data-view=study] #location").filter(has_text="高3I組").wait_for()
         assert not page.locator("dialog[open]").count()
+        # A second fight in the room must still leave time to talk after the lecture.
+        tap("クラスメイト")
+        tap("田村")
+        assert "フィギュアスケート" in dialogue.inner_text()
+        tap("教室に戻る")
+        page.locator("#dock [data-do=guide]").tap()
+        page.locator("#game[data-combat] #words").filter(has_text="ハッタリ先生").wait_for()
+        page.keyboard.press("q")
+        page.locator("#game[data-view=corridor]").wait_for()
         page.reload()
         tap("続きから")
         page.locator("#game[data-view=corridor] #location").filter(has_text="高3I組").wait_for()
         assert not page.locator("dialog[open]").count()
         assert page.evaluate("""() => {
             const p=JSON.parse(localStorage.getItem('johoku.rokunen.v1'));
-            return p.won===9 && JohokuSchool.nextStage(p).kind==='rounds'
-                && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='rounds,errand,exam,turf';
+            return p.won===9 && JohokuSchool.nextStage(p).exam==='physics'
+                && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='exam,turf';
         }""")
         # The first-year practice is optional. The required demonstration is in 高２.
         page.set_viewport_size({"width":390,"height":844})

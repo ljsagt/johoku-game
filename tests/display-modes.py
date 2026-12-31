@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         assert page.evaluate("world.hidden&&world.width*world.height<=1"),"retire the large 3D drawing buffer"
         page.evaluate("""()=>{
             const p=Object.assign(JohokuSchool.fresh(),{place:'corridor',hall:{label:'高1A組'},name:'長谷川',
-                year:4,stage:3,tidy:true,phone:'hidden',face:3});
+                year:4,stage:1,tidy:true,phone:'hidden',face:3});
             localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
         }""")
         page.reload()
@@ -133,7 +133,7 @@ with sync_playwright() as pw:
         choose("3D 立体")
         press("続きから")
         mode("3d")
-        assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage") == 3
+        assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage") == 1
         # A missing graphics driver still permits the same game and position.
         page.add_init_script("window.withoutGL=true")
         page.reload()

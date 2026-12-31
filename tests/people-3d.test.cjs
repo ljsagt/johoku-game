@@ -302,6 +302,81 @@ test('subject teachers keep their own faces and equipment on the moving rig',()=
   people.dispose();
 });
 
+test('five more teachers keep distinct equipment and portrait cells on the same combat rig',t=>{
+  const {frame,bodies,bone,people}=crowd();
+  t.after(()=>people.dispose());
+  const faces=new Set(),width={};
+  for(const coach of ['pool','pe','proof','mentor','relay']){
+    const actor={kind:'teacher',coach,dir:Math.PI/2};
+    frame(actor);
+    const m=bodies()[0],{position,color,uv,skinIndex}=m.geometry.attributes;
+    width[coach]=bone('left sleeve').distanceTo(bone('right sleeve'));
+    assert.ok(m.geometry.index.count<40000,'one compact skin, including accessories');
+    const face=new THREE.Box2(),points=[];
+    for(let i=0;i<position.count;i++){
+      const part=m.skeleton.bones[skinIndex.getX(i)].name;
+      const u=uv.getX(i),v=uv.getY(i);
+      if(part==='head'&&(u!==.875||v!==.125))face.expandByPoint(new THREE.Vector2(u,v));
+      points.push({part,x:position.getX(i),y:position.getY(i),z:position.getZ(i),
+        r:color.getX(i),g:color.getY(i),b:color.getZ(i)});
+    }
+    assert.ok(!face.isEmpty()&&!face.containsPoint(new THREE.Vector2(.875,.125)));
+    faces.add(face.getCenter(new THREE.Vector2()).toArray().join('/'));
+    const head=points.filter(p=>p.part==='head');
+    const sleeves=points.filter(p=>p.part.endsWith('sleeve'));
+    if(coach==='pool')for(const side of [-1,1])
+      assert.ok(head.some(p=>p.y>14&&p.z>8&&p.x*side>2&&p.b>.42&&p.g>.34&&p.r<.12),'blue goggles above both eyes');
+    if(coach==='relay')
+      assert.ok(head.some(p=>p.y>14&&p.z>14&&p.r>p.g*2),'the cap brim extends past his forehead');
+    if(coach==='pe')assert.ok(sleeves.some(p=>p.g>p.r*3&&p.g>p.b*1.5),'green tracksuit');
+    if(coach==='proof'){
+      assert.ok(sleeves.some(p=>Math.min(p.r,p.g,p.b)>.57),'pale shirt sleeves');
+      assert.ok(head.some(p=>p.z>9.5&&p.r<.06&&p.y>11&&p.y<14),'dark spectacle frames');
+    }
+    if(coach==='mentor')assert.ok(sleeves.some(p=>p.r>.7&&p.g>.5&&p.b<.12),'gold shoulder trim');
+  }
+  assert.equal(faces.size,5);
+  assert.ok(width.pe>width.proof*1.1,'the PE teacher has broader shoulders than the teacher with the red pen');
+});
+
+test('each human teacher alternates distinct high and low attacks without changing skins',t=>{
+  const {frame,bodies,people}=crowd();
+  t.after(()=>people.dispose());
+  for(const coach of ['pool','pe','proof','mentor','relay','recruit','english','dojo','kendo','math','soccer','artist','physics','turf']){
+    const actor={kind:'teacher',coach,dir:Math.PI/2};
+    frame(actor);
+    const mesh=bodies()[0];
+    for(const punchSide of [-1,1]){
+      const jab=frame({...actor,punchSide,pose:'attack',melee:'fists',swing:.32})[0];
+      const kick=frame({...actor,punchSide,pose:'kick',melee:'kick',swing:.4})[0];
+      assert.ok(jab.y>7.58&&kick.y>7.77&&jab.lift>kick.lift+.17,coach+' changes striking height');
+      assert.equal(bodies()[0],mesh,'same skin for both strikes');
+    }
+  }
+});
+
+test('the kendo teacher swings down through men and keeps both hands on the shinai, even for the regular thrust',t=>{
+  const {frame,bodies,bone,people}=crowd();
+  t.after(()=>people.dispose());
+  for(const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    const stroke=(melee,swing)=>{
+      const [hit]=frame({kind:'teacher',coach:'kendo',dir,pose:'attack',melee,punchSide:-1,swing});
+      const grip=bodies()[0].skeleton.getBoneByName('grip');
+      const h=bone('grip'),tip=grip.localToWorld(new THREE.Vector3(0,0,102));
+      for(const hand of ['left hand','right hand']){
+        const palm=bodies()[0].skeleton.getBoneByName(hand).localToWorld(new THREE.Vector3(0,-5.17,0));
+        const local=grip.worldToLocal(palm);
+        assert.ok(Math.hypot(local.x,local.y)<1.8&&Math.abs(local.z)<14,'both palms wrap the bamboo handle');
+      }
+      const reach=(tip.x-h.x)*Math.cos(dir)+(tip.z-h.z)*Math.sin(dir);
+      return {hit,tip,reach};
+    };
+    const men=stroke('men',.32),finish=stroke('men',.55),thrust=stroke('fists',.32);
+    assert.ok(men.hit.lift>thrust.hit.lift+.14&&finish.tip.y<men.tip.y-.45,'men follows through after contact');
+    assert.ok(men.reach>.82&&thrust.reach>.94,'both strokes aim at the opponent');
+  }
+});
+
 test('Kuramoto carries a schoolbook against his chest as he walks',t=>{
   const {frame,bone,people}=crowd();
   t.after(()=>people.dispose());

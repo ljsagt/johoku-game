@@ -117,9 +117,11 @@ with sync_playwright() as pw:
         assert not any(word in page.locator("dialog[open]").text_content() for word in ("上板橋", "カミイタバシ"))
         page.keyboard.press("Escape")
 
-        start("walk", year=4, stage=2, outside={"x": 292, "y": 154})
-        page.locator("#game[data-errand]").wait_for()
-        assert "ゆき" in page.locator("#words").text_content()
+        # The students still mention the station during free exploration.
+        # The field should be clear after the relay, even in the same spot.
+        start("walk", year=4, stage=1, outside={"x": 302, "y": 148})
+        page.keyboard.press("e")
+        page.locator("#words").filter(has_text="改札").wait_for()
         assert page.locator("#words .stationBadge").count() == 1
         assert "上板橋" not in page.locator("#words").text_content()
 
@@ -163,7 +165,7 @@ with sync_playwright() as pw:
         panes=page.evaluate("panes")
         assert panes and all(blue>9 for y,blue in panes),(engine, "office glass disappeared", panes)
 
-        start("walk", year=3, stage=4, outside={"x": 310, "y": 211})
+        start("walk", year=3, stage=2, outside={"x": 310, "y": 211})
         page.keyboard.down("ArrowUp")
         page.locator("#game[data-view=walk][data-combat]").wait_for()
         page.keyboard.up("ArrowUp")

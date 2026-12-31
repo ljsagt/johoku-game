@@ -32,10 +32,10 @@ test('named readers own their desks without replacing identical seats in the nex
   room.classmates=people;
   for(const d of room.desks)d.tile=0;
   JohokuPeople.draw=(g,x,y,look)=>{poses.push(look);return draw(g,x,y,look);};
-  function frame(errand){
+  function frame(){
     poses.length=0;
     const view=canvas();
-    JohokuHallArt.study(view.getContext(),room,{year:6},2,errand);
+    JohokuHallArt.study(view.getContext(),room,{year:6},2);
     return view.images;
   }
   try{
@@ -48,7 +48,6 @@ test('named readers own their desks without replacing identical seats in the nex
     assert.ok(first[0].colors.includes('#82e7fc'),'the droplet lands only on the sleeping boy’s desk');
     assert.ok(first.slice(1).every(c=>!c.colors.includes('#82e7fc')));
     assert.equal(frame()[0],first[0],'no need to rebuild sleeping and reading poses each frame');
-    assert.ok(frame({}).every(c=>c===first[3]),'keep the memory exercise visible');
     delete room.classmates;
     assert.ok(frame().every(c=>c===first[3]),'ordinary seats remain empty after leaving');
   }finally{JohokuPeople.draw=draw;}

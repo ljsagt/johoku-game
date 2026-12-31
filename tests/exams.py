@@ -63,20 +63,21 @@ with sync_playwright() as pw:
             assert "授業の手合わせ" in page.locator("dialog[open]").inner_text()
             button("戦闘に戻る").click()
 
-    for year,room,teacher,hint in [
-        (1,"中1D組","サザエさん","We"),
-        (2,"剣道場","ヒャックマン","踏み込み面"),
-        (3,"中3A組","ジャミ","机"),
-        (4,"高1A組","ザビエル","金色の縁"),
-        (5,"高2C組","ガンダム","ビームサーベル"),
-        (6,"高3I組","ハッタリ先生","λ減衰波")
+    for year,stage,room,teacher,hint in [
+        (1,1,"中1B組","根上先生","パス"),
+        (1,2,"中1D組","サザエさん","We"),
+        (2,2,"剣道場","ヒャックマン","踏み込み面"),
+        (3,1,"中3A組","ジャミ","机"),
+        (4,1,"高1A組","ザビエル","金色の縁"),
+        (5,1,"高2C組","ガンダム","ビームサーベル"),
+        (6,1,"高3I組","ハッタリ先生","λ減衰波")
     ]:
-        page.evaluate("""([year,room,key])=>{
-          const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year,stage:3,tidy:true,phone:'hidden',
+        page.evaluate("""([year,stage,room,key])=>{
+          const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year,stage,tidy:true,phone:'hidden',
             memories:['english','art'],hp:year===4?1:100,place:'corridor',hall:{label:room}});
           if(year===2)Object.assign(p,{place:'walk',outside:{x:75,y:96}});
           localStorage.setItem(key,JSON.stringify(p));
-        }""",[year,room,key])
+        }""",[year,stage,room,key])
         resume()
         enter()
         if year==4:
@@ -84,17 +85,21 @@ with sync_playwright() as pw:
             page.keyboard.press("1")
             page.keyboard.press("Space")
             button("もう一度挑む").wait_for(timeout=30000)
-            assert stored()["stage"] == 3
+            assert stored()["stage"] == stage
             assert stored()["weapons"] == before["weapons"] and stored()["bad"] == 0
             button("もう一度挑む").click()
             page.locator("#game[data-combat]").wait_for()
         page.keyboard.press("q")
         page.locator("#game:not([data-combat])").wait_for()
-        assert stored()["stage"] == 3 and not stored()["bag"]
+        assert stored()["stage"] == stage and not stored()["bag"]
         resume()
         enter()
         before=stored()
         page.keyboard.press("4")
+        if year==4:
+            # The deliberate one-HP loss above left us at one HP again.
+            # Eat a second bento before closing to punch/kick range.
+            page.keyboard.press("4")
         page.keyboard.press("0")
         page.keyboard.down("Space")
         try:
@@ -102,8 +107,10 @@ with sync_playwright() as pw:
         finally:
             page.keyboard.up("Space")
         assert not page.locator("dialog[open]").count(), teacher
-        assert stored()["stage"] == 4 and stored()["bento"] == before["bento"]+1
-        assert stored()["hp"] == before["maxHp"] and not stored()["bag"]
+        assert stored()["stage"] == stage+1 and stored()["bento"] == before["bento"]+1
+        # The physics demonstration carries the last year’s training bonus.
+        assert stored()["hp"] == stored()["maxHp"] == before["maxHp"] + (5 if year==6 else 0)
+        assert not stored()["bag"]
         assert page.locator("#more").text_content() == "顛末"
         page.locator("#speech").click()
         assert "弁当" in page.locator("dialog[open]").inner_text()
@@ -112,12 +119,12 @@ with sync_playwright() as pw:
             assert "高2I組" in page.locator("#dock").inner_text()
             assert "高2I組" in page.locator("#words").inner_text(), "the geography teacher must send the player to Japanese before the car"
         resume()
-        assert stored()["stage"] == 4
+        assert stored()["stage"] == stage+1
         assert not errors, errors
         print(engine,year,room,teacher,"PASS")
     # A loss on the pitch must not turn the soccer coach into the kendo instructor.
     page.evaluate("""key=>{
-        const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year:3,stage:4,hp:1,
+        const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year:3,stage:2,hp:1,
             place:'walk',outside:{x:291,y:154},phone:'hidden'});
         localStorage.setItem(key,JSON.stringify(p));
     }""",key)

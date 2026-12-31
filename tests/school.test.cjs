@@ -19,10 +19,7 @@ test('Omura takes at most one hundred yen per save, separate from all other stre
 });
 
 function finish(p,stage){
-  if(stage.kind==='rounds'){
-    S.visit(p,stage.stops[0].id);
-    S.visit(p,stage.stops[2].id);
-  }else S.win(p,stage.kind);
+  S.win(p,stage.kind,stage.exam);
 }
 function finishFirstYear(p){
   for(const stage of S.stages[0])finish(p,stage);
@@ -32,8 +29,8 @@ function finishFirstYear(p){
 test('the first classroom sets up the unwanted rugby signup before the player agrees to fight', () => {
   const opening=S.nextStage(S.fresh());
   assert.equal(opening.room,'中1A組');
-  assert.equal(opening.name,'見学者名簿を取り返す');
-  for(const term of ['小川','ラグビー部','見学','名前','体育教師','ニノキン','全員入部'])assert.ok(opening.line.includes(term),term);
+  assert.equal(opening.name,'二宮先生の見学者名簿');
+  for(const term of ['小川','ラグビー部','見学','名前','仮入部担当','二宮先生','ニノキン','全員入部'])assert.ok(opening.line.includes(term),term);
   assert.doesNotMatch(JSON.stringify([S.stages,S.snacks]),/オカ/);
 });
 
@@ -133,7 +130,7 @@ test('only a PE defeat confiscates weapons, and recovering the school bag or adv
   assert.equal(q.melee,'ruler');
   assert.equal(q.weapon,0,'picking something up does not force a switch');
   q.weapon=3;
-  S.lose(q,'pool','',false);
+  S.lose(q,'classroom','高2C組',false);
   assert.ok(!q.bag.confiscated);
   assert.deepEqual(q.weapons,['ruler']);
   assert.equal(q.chalk,0);
@@ -314,7 +311,7 @@ test('the coach tips give no false promise of a floor warning at close range',()
     assert.doesNotMatch(S.martial[style].hint,/赤い円/);
     assert.match(S.martial[style].hint,/予告なし/);
   }
-  for(const hint of [S.martial.kendo.hint,S.stages[1][3].hint,S.stages[4][3].hint]){
+  for(const hint of [S.martial.kendo.hint,S.stages[1][2].hint,S.stages[4][1].hint]){
     assert.match(hint,/予告なし/);
     assert.match(hint,/帯/,'the distant lunge and rifle can still be sidestepped');
   }
@@ -440,12 +437,10 @@ test('the senior calculus lecture only starts in 高3I組 and adds no battle or 
   assert.equal(S.nextStage(p).kind,'physics');
   S.win(p,'physics');
   assert.deepEqual(p,{...before,stage:1});
-  assert.equal(S.nextStage(S.restore(p)).kind,'rounds');
+  assert.equal(S.nextStage(S.restore(p)).exam,'physics');
   S.win(p,'physics');
   assert.deepEqual(p,{...before,stage:1},'repeating the class cannot skip the final battle');
-  finish(p,S.nextStage(p));
-  finish(p,S.nextStage(p));
-  assert.equal(S.nextStage(p).exam,'physics','the practical follows the MD task, not the lecture');
+  assert.equal(S.nextStage(p).exam,'physics','the practical follows the lecture in the same classroom');
   S.win(p,'exam');
   assert.equal(S.nextStage(p).kind,'turf');
   S.win(p,'turf');
@@ -687,7 +682,7 @@ test('rare command responds to a PE teacher only, and proof and exhaustion survi
 });
 
 test('only the fictional PE opponents have three distinct orders to challenge', () => {
-  for(const id of ['recruit','dojo','soccer','turf','practice']) {
+  for(const id of ['recruit','pool','dojo','pe','relay','soccer','turf','practice']) {
     const questions=S.orders[id];
     assert.equal(questions.length,3);
     assert.equal(new Set(questions.map(q=>q[0])).size,3);
@@ -696,7 +691,7 @@ test('only the fictional PE opponents have three distinct orders to challenge', 
       assert.notEqual(reason,other);
     }
   }
-  for(const id of ['relay','pool','student'])assert.equal(S.orders[id],undefined);
+  for(const id of ['proof','mentor','student'])assert.equal(S.orders[id],undefined);
   assert.ok(S.orders.turf[2][1].includes('17'));
   const [claim,reply]=S.orders.turf[1];
   assert.match(claim,/17＋6.*21/);

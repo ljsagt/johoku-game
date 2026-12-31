@@ -1015,8 +1015,8 @@
   // Use the shared fight frame for damage forecasts, loot, labels and hit
   // areas. Keep the painted students upright while the dirt turns below them.
   function playOnField(cam,w,h,trip,p,action,waypoint,time){
-    const marks=[],fight=action.player?{player:action.player,frame:action.frame}:null;
-    if(fight)fight.frame.people.sort((a,b)=>cam.project(a.actor).y-cam.project(b.actor).y);
+    const marks=[],fight={player:action.player,frame:action.frame};
+    fight.frame.people.sort((a,b)=>cam.project(a.actor).y-cam.project(b.actor).y);
     actions.set(action,marks);
     const hit=(q,w,h,target,priority=0)=>marks.push({x:q.x,y:q.y,w:w/2,h:h/2,target,priority});
     const visible=(q,r=0)=>q.x>=-r&&q.x<=w+r&&q.y>=-r&&q.y<=h+r;
@@ -1030,17 +1030,9 @@
       const q=cam.foot(plan);
       if(!visible(q,160))return;
       const a={...look,height:(look.height||70)*cam.base,dir:dir+angle,t:time};
-      if(key.startsWith('runner')){a.kind='student';a.hasBag=false;}
       pupilShadow(q.x,q.y,JohokuPeople.apparentHeight?.(a)??a.height,a.moving,a.phase);
       if(key==='hero')marker(q.x,q.y,time);
       JohokuPeople.draw(g,q.x,q.y,a);
-    }
-    function tag(q,text,color,t){
-      const pos=cam.project(t);
-      if(!visible(pos,100))return;
-      g.textAlign='center';g.textBaseline='middle';
-      JohokuErrands.drawItem(g,{...t,...pos},time,false,cam.foot(trip.actor),0,w);
-      hit({x:pos.x,y:pos.y-23},120,118,t,4);
     }
     function pointer(q,color,target){
       const x=w*.5,y=h*.52,u=q.x-x,v=q.y-y;
@@ -1053,7 +1045,7 @@
       g.restore();hit(tip,55,55,target,2);
     }
     JohokuCombat3D.draw({g,w,h,area:{to:pitch.plan},scale:cam.scale,project:cam.project,
-      person,visible,pointer,ring,hit,tag},{p,trip,fight,errand:fight?null:action,waypoint});
+      person,visible,pointer,ring,hit},{p,trip,fight,waypoint});
   }
 
   function draw(ctx,w,h,trip,profile,time,objective,albumScale=0,action=null,rivals=[],waypoint=null) {
@@ -1083,7 +1075,7 @@
     const [ax,ay]=place(a.x*6,a.y*4);
     const hero={...a,x:ax,y:ay};
     const sprite=album?1:cam.base/cam.zoom;
-    const actors=[],spectators=[],practiceTime=!album&&practice(trip,time,!!action?.player);
+    const actors=[],spectators=[],practiceTime=!album&&practice(trip,time,!!action);
     function pupil(x,y,dir,variant,moving,phase,teacher=false,track=false){
       const [u,v]=place(x,y);
       const student={x:u,y:v,dir,variant,moving,phase,teacher};
@@ -1168,7 +1160,7 @@
       const p=pitch.plan({x,y}),[u,v]=project(p.x*6,p.y*4);
       if(visible(u,v))actors.push({x:u,y:v,dir:1.7,variant,sport,phase:0,rival:true});
     }
-    if(!action?.player)actors.push(hero);
+    if(!action)actors.push(hero);
     function shadows(group){
       for(const u of group){
         u.kind=u.rival?'enemy':u===hero?'hero':u.teacher?'teacher':'student';
@@ -1184,7 +1176,7 @@
         const dir=Math.atan2(Math.sin(a.dir)/58,Math.cos(a.dir)/72)+angle;
         JohokuPeople.draw(g,...place(a.x*6,a.y*4),{...a,height:a.height*sprite,dir});
       }
-      if(!action?.player){
+      if(!action){
         g.save();g.translate(ax,ay);g.scale(sprite,sprite);marker(0,0,time);g.restore();
       }
       if(visible(carX,carY))actors.push({x:carX,y:carY,car:true});

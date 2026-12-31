@@ -54,11 +54,17 @@ with sync_playwright() as playwright:
     caption = page.evaluate("window.albumCaption")
     assert "平成十一年四月一日" in caption and "平成十六年三月" in caption, caption
     assert page.evaluate("window.mathCaption"), "the album should identify Jami by his maths lesson"
-    assert page.evaluate("""['ジャミ','倉本先生','柔道部顧問','肉','ハッタリ','ニノキン'].every(n=>facultyNames.has(n))"""), "the teachers get separate entries"
+    assert page.evaluate("""['ジャミ','倉本先生','丸山先生','肉','ハッタリ先生','二宮先生'].every(n=>facultyNames.has(n))"""), "the teachers get separate entries"
     assert page.evaluate("facultyPictures.has('kuramotoArt') && facultyPictures.has('judoCoachArt')"), "show the new portraits large, even before starting a save"
     assert covered()
     page.locator("#field").tap()
     assert "ドラッグ" in page.locator("#hint").inner_text()
+    page.locator("#field").tap()
+    tap("前へ")
+    location("先生たちの得意技")
+    assert page.evaluate("""['大塚先生','近藤先生','根上先生','佐伯先生','久保先生'].every(n=>facultyNames.has(n))""")
+    assert page.evaluate("facultyPictures.has('instructorsArt') && facultyPictures.has('mentorArt')")
+    assert covered()
     tap("全景図")
     location("校内全景")
     # The left building is the junior school on the same plan used for walking.
@@ -100,28 +106,30 @@ with sync_playwright() as playwright:
     assert save() is None
     page.evaluate("""() => {
         const pupil = JohokuSchool.fresh();
-        Object.assign(pupil, { name: '帰宅太郎', year: 5, place: 'campus', stage: 1 });
+        Object.assign(pupil, { name: '帰宅太郎', year: 5, place: 'campus', stage: 1,
+            curriculum:4, entries:[[],[],[],[],['car'],[]] });
         localStorage.setItem('johoku.rokunen.v1', JSON.stringify(pupil));
     }""")
     page.reload()
     initial = save()
     tap("校内アルバム")
     visited = set()
-    for _ in range(24):
+    for _ in range(25):
         title = page.locator("#location").inner_text()
         assert title not in visited
         visited.add(title)
         assert covered(), title
         tap("次へ")
     location("校内全景")
-    assert {"先生たち", "文実の夏", "J北祭の朝", "物理の授業", "理科の授業", "英語の授業", "ＰＣルーム", "少林寺拳法部", "売店", "弓道場"} <= visited
+    assert {"先生たち","先生たちの得意技", "文実の夏", "J北祭の朝", "物理の授業", "理科の授業", "英語の授業", "ＰＣルーム", "少林寺拳法部", "売店", "弓道場"} <= visited
     page.evaluate("window.dispatchEvent(new Event('pagehide'))")
     page.keyboard.press("Escape")
     assert save() == initial, "browsing the album must leave even a legacy map save untouched"
     tap("続きから")
     page.locator("#game[data-view=walk]").wait_for()
     location("正門")
-    assert "「糖」を守る会" in page.locator("#detail").inner_text()
+    assert "高2C組" in page.locator("#detail").inner_text(), "a former clue hunt now points to the next teacher"
+    assert page.evaluate("JohokuSchool.nextStage(JSON.parse(localStorage.getItem(JohokuSaves.key))).exam==='geography'")
     assert not page.locator("dialog[open]").count()
     assert not errors, errors
     print(f"PASS {len(visited)} views, aerial hit, zoom, pan, rotation, index, arrows and unchanged save")

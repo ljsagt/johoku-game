@@ -23,7 +23,6 @@ with sync_playwright() as pw:
 
         def restore(year,grade_stage,spot,lost=False):
             page.evaluate("""([year,stage,outside,lost]) => {
-                stage=Math.min(stage,JohokuSchool.stages[year-1].length-1);
                 const p = Object.assign(JohokuSchool.fresh(),{name:'直人',place:outside?'walk':'corridor',year,stage,outside,
                     hall:{label:'中1A組'},tidy:true,phone:'hidden',hp:150,maxHp:150});
                 if(lost)JohokuSchool.lose(p,'turf','',true);
@@ -79,7 +78,7 @@ with sync_playwright() as pw:
 
         # Recovering the bag after a defeat is a chance to restock, not
         # permission to start the very same fight with empty hands.
-        restore(6,4,{"x":291,"y":154},lost=True)
+        restore(6,2,{"x":291,"y":154},lost=True)
         tap("カバンを取りに行く")
         tap("受け取る")
         page.locator("#game[data-view=walk]").wait_for()
@@ -88,22 +87,22 @@ with sync_playwright() as pw:
         tap("カバン")
         assert "素手" in page.locator("dialog[open]").inner_text()
 
-        # Cancelling a trial inside the playing area must survive a reload.
+        # Cancelling the match inside the playing area must survive a reload.
         # Re-entering is a deliberate step, not a pop-up loop on the same tile.
-        restore(4,2,{"x":291,"y":154})
-        page.locator("#game[data-view=walk][data-errand]").wait_for()
-        tap("離れる")
-        page.locator("#game[data-view=walk]:not([data-errand])").wait_for()
+        restore(4,0,{"x":291,"y":154})
+        active('walk')
+        page.keyboard.press("q")
+        page.locator("#game[data-view=walk]:not([data-combat])").wait_for()
         page.reload()
         tap("続きから")
         page.locator("#game[data-view=walk]").wait_for()
         page.wait_for_timeout(300)
-        assert not page.locator("#game[data-errand]").count(), "the player's decision to leave was lost"
+        assert not page.locator("#game[data-combat]").count(), "the player's decision to leave was lost"
         page.keyboard.press("f")
-        page.locator("#game[data-view=walk][data-errand]").wait_for()
+        active('walk')
 
         # Walk across a real boundary using the keyboard only. Guidance is not necessary.
-        for year,stage in [(3,4),(4,0),(6,4)]:
+        for year,stage in [(3,2),(4,0),(6,2)]:
             restore(year,stage,{"x":310,"y":211})
             frame=page.locator('#field').bounding_box()
             assert not page.locator('[data-combat]').count()

@@ -16,12 +16,12 @@ with sync_playwright() as pw:
         observe(page)
         page.goto(game)
 
-        def at_entrance(club, mode, inquiry_year=0):
-            page.evaluate("""([club, mode, inquiryYear])=>{
+        def at_entrance(club, mode, year=6):
+            page.evaluate("""([club, mode, year])=>{
               const p=Object.assign(JohokuSchool.fresh(),{name:'鈴木',place:'walk',
-                tidy:true,phone:'hidden',threat:null,year:6,level:14,
+                tidy:true,phone:'hidden',threat:null,year,level:14,
                 owned:['stamp'],equipped:'stamp',ability:[3,0,0],hp:mode==='2d'?1:100});
-              if(inquiryYear){p.year=inquiryYear;p.stage=1;}
+              if(year!==6)p.stage=1;
               if(club==='basket'){
                 const H=JohokuHall,label='共通棟3階',gym=H.create(label).doors.find(d=>d.link==='gym');
                 p.place='corridor';
@@ -31,7 +31,7 @@ with sync_playwright() as pw:
               }
               localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
               localStorage.setItem(JohokuSaves.key+'.graphics',mode==='2d'?'classic':'auto');
-            }""", [club, mode, inquiry_year])
+            }""", [club, mode, year])
             page.reload()
             # Observe the room actually painted by either renderer and the exact
             # instant combat starts, before the opponent takes its first step.
@@ -76,19 +76,15 @@ with sync_playwright() as pw:
         def tap_dialog(name):
             page.locator("dialog[open]").get_by_role("button", name=name, exact=True).tap()
 
-        # A story lead does not turn the doorway into a forced conversation.
-        for club, year, clue in (("judo", 1, "道着の刺繍"), ("archery", 4, "的紙の月")):
+        # Former clue locations only offer optional sparring on a side visit.
+        for club, year, destination in (("judo", 1, "中1B組"), ("archery", 4, "高1A組")):
             at_entrance(club, "3d", year)
+            assert destination in page.locator("#dock [data-do=guide]").inner_text()
             page.keyboard.press("e")
-            page.locator("dialog[open]").filter(has_text=clue).wait_for()
-            tap_dialog("あとで来る")
-            page.keyboard.press("f")
-            page.locator("dialog[open]").get_by_role("button").filter(has_text=clue).tap()
-            page.locator("#game[data-view=study] dialog[open]").filter(has_text=clue).wait_for()
-            tap_dialog("名簿の裏に記録")
-            assert page.evaluate("y=>JSON.parse(localStorage.getItem(JohokuSaves.key)).entries[y-1]", year) == [
-                "budo" if club == "judo" else club]
-            print("PASS", engine, club, "manual entry, optional clue and guided inquiry", flush=True)
+            tap_dialog("手合わせ")
+            page.get_by_role("button", name="稽古開始", exact=True).wait_for()
+            assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage") == 1
+            print("PASS", engine, club, "optional sparring without interrupting the next teacher", flush=True)
 
         for mode in ("3d", "2d"):
             if mode == "2d":

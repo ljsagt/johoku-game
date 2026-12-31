@@ -119,8 +119,8 @@ test('an older browser cannot turn the new Haruo checkpoint into a completed thi
 
 test('an older browser reopening the latest save forks once instead of skipping the high-two sugar event',async()=>{
   const {post}=testServer(),a=await post('register',alice),first=write(a);
-  Object.assign(first.profile,{year:5,stage:5,place:'corridor',hall:{label:'高2C組'},face:3,
-    m:JohokuRoute.shopTurn,threat:390,entries:[[],[],[],[],['car','west'],[]]});
+  Object.assign(first.profile,{year:5,stage:3,place:'corridor',hall:{label:'高2C組'},face:3,
+    m:JohokuRoute.shopTurn,threat:390});
   const original=(await post('write',first,a.cookie)).slot;
   // A client without the Japanese lesson treats the same stage as a finished year.
   const peer=await post('login',alice);
@@ -131,7 +131,7 @@ test('an older browser reopening the latest save forks once instead of skipping 
   });
   await book.connect('session');
   const p=book.open(first.id);
-  p.curriculum=3;
+  p.curriculum=3;p.stage=5;p.entries=[[],[],[],[],['car','west'],[]];
   p.money--;book.save(p);
   assert.ok(await book.flush());
   assert.ok(book.forked,'the old client must keep its progress in a separate slot');

@@ -78,8 +78,8 @@ with sync_playwright() as pw:
         tap("タイトルへ")
 
         page.evaluate("""() => {
-            const stage=JohokuSchool.stages[4].findIndex(s=>s.kind==='errand');
-            const p=Object.assign(JohokuSchool.fresh(),{name:'五年目',year:5,stage,place:'corridor',
+            const p=Object.assign(JohokuSchool.fresh(),{name:'五年目',year:5,stage:0,place:'corridor',
+                level:7,hp:125,maxHp:125,ability:[3,0,0],
                 hall:{label:'高2C組'},phone:'hidden',tidy:true});
             localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
         }""")
@@ -94,24 +94,18 @@ with sync_playwright() as pw:
         }""")
         tap("続きから")
         tap("高2C組に入る")
-        page.locator("#game[data-view=study][data-errand]").wait_for()
-        page.wait_for_function("()=>frame3D.state?.errand?.targets.some(t=>t.label==='糖'&&t.active)")
-        # Wait for the right board to settle inside the frame after entry.
-        page.wait_for_timeout(520)
-        page.touchscreen.tap(*page.evaluate("frame3D.screen(JohokuHall.seating.board)"))
-        ready = page.locator("#hint").filter(has_text="今だ")
-        for wave in range(1, 4):
-            current = page.locator("#location").filter(has_text=f"第{wave}波")
-            current.wait_for()
-            # A pen from the back can enter the ring before the others.
-            # Respond to the next signal if the first sweep misses a flank.
-            for _ in range(2):
-                ready.wait_for(state="attached")
-                tap("範囲技")
-                ready.wait_for(state="detached")
-                if not current.count():
-                    break
-            assert not current.count(), (engine, wave)
+        page.locator("#game[data-view=study][data-combat]").wait_for()
+        assert page.evaluate("frame3D.state.fight.frame.leader")=="佐伯先生"
+        assert not page.locator('#dock [data-do=object]').count(), "the writing teacher is not a PE coach"
+        # The red pens are his attacks. Winning the fight unlocks geography
+        # without a blackboard interaction or separate object-collection step.
+        page.keyboard.down("Space")
+        try:
+            page.wait_for_function("()=>frame3D.state.fight?.frame.people.some(a=>a.chief&&a.appearance.coach==='proof')")
+            page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=30000)
+        finally:
+            page.keyboard.up("Space")
+        assert saved()['stage']==1 and not saved().get('charred')
         page.locator("#dock [data-do=guide]").tap()
         page.locator("#game[data-view=study][data-combat]").wait_for()
         assert "RX-78-2" in page.locator("#words").text_content()

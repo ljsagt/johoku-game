@@ -8,8 +8,8 @@
     person(key,m,look,Math.atan2(n.y-m.y,n.x-m.x));
   }
   function draw({g,w,h,person,area,project,hit,tag,ring,pointer,visible,scale},s){
-    const {fight,errand,inside,trip,waypoint}=s;
-    const hero=fight?.player||inside?.actor||JohokuLocations3D.pitch.locate(trip.actor);
+    const {fight,waypoint}=s;
+    const hero=fight.player;
     const shape=(points,stroke,fill,line=2,z=.025)=>{
       g.beginPath();
       for(const a of points){
@@ -41,51 +41,15 @@
     }
     g.save();
     g.lineJoin=g.lineCap='round';
-    if(errand){
-      const {runners,pens,ring:field,ready,range,time,cast}=errand.frame;
-      for(const [i,a] of runners.entries()){
-        person('runner'+i,area.to(a),{moving:true,sport:'track',phase:time*12,variant:i},a.sign*Math.PI/2);
-        ring(project(a),red,.45);
-      }
-      if(field){
-        shape(arc(hero,range),ready?mint:gold,'#74d1e021');
-        for(const a of pens){
-          const q=project(a,.68);
-          shape([a,offset(a,-.54,29)],'#ce2919',null,5,.68);
-          dot(q,5,'#fff0cf');dot(q,3,red);
-        }
-        if(cast&&time-cast.born<.36)shape(arc(cast,range*Math.sqrt((time-cast.born)/.36)),mint,'#e7fff336');
-      }
-      for(const t of errand.targets){
-        const color=t.lit?'#fff68b':gold;
-        const q=project(t);
-        ring(q,color,t.lit?.65:.43);
-        if(t.lit)dot(q,12,'#ffe468');
-        const z=t.kind==='gate'?1.72:t.kind==='desk'?1.13:.8;
-        const label=project(t,z);
-        tag(label,t.label,color,t,t.lit);
-        hit(q,65,62,t,2);
-        if(t.lit||t.active&&s.p.year!==1)pointer(q,color,t);
-      }
-      g.restore();return;
-    }
     const frame=fight.frame;
-    const {people,leader,time,focus,inspector,cards,mastery,technique,entrance,trap}=frame;
+    const {people,leader,time,focus,mastery,technique,entrance,trap}=frame;
     if(frame.hurt){
       const stain=g.createRadialGradient(w*.5,h*.5,0,w*.5,h*.5,Math.hypot(w,h)*.5);
       stain.addColorStop(0,'#ad160000');stain.addColorStop(.61,'#ad160000');stain.addColorStop(1,'#ad16009c');
       g.fillStyle=stain;g.fillRect(0,0,w,h);
     }
     if(waypoint)ring(project(waypoint),mint,.22);
-    if(inspector){
-      const a=inspector;
-      shape([a,...arc(a,250,a.dir-.56,a.dir+.56)],gold,frame.alert>.45?'#ed68085e':'#ffda8143');
-      for(const item of cards){
-        tag(project(item,.73),item.text,gold,item);ring(project(item),gold,.45);
-      }
-      bar(project(a,2.09),frame.alert,80,gold);
-      if(!cards.length)tag(project({x:480,y:168},1.32),'掲示板',mint,{x:480,y:168});
-    }
+    if(frame.supply)tag(project(frame.supply,1.18),'チョーク補給',mint,{...frame.supply,board:true});
     function halo(a,progress){
       const outside=arc(a,a.radius),inside=arc(a,a.inner,tau,0);
       shape([...outside,...inside],null,'#ffa6274a');
@@ -93,51 +57,37 @@
       shape(inside,gold,null,2.5);
       shape(arc(a,a.inner+(a.radius-a.inner)*progress),'#fff1d0',null,3);
     }
-    function forecast(a,chief){
+    function forecast(a){
       const {radius,type,dir,start,end,length}=a;
       const progress=Math.min(1,(time-start)/(end-start));
       const edge=progress>.8?'#ffebae':red;
       if(a.path){
-        const tint=type==='rifle'?'#ffe0ee':type==='arrow'?gold:'#ff90c0';
+        const tint=type==='rifle'?'#ffe0ee':type==='arrow'||type==='belt'?gold:'#ff90c0';
         shape(a.path,edge,'#e22c1c45',2.4);
         shape(a.path.map(p=>({x:a.x+progress*(p.x-a.x),y:a.y+progress*(p.y-a.y)})),tint,'#da342137',1.8);
       }else if(a.rays){
-        for(const {dir,range} of a.rays){
-          shape([a,offset(a,dir,range)],'#9b1c1aa8',null,5);
-          shape([a,offset(a,dir,range*progress)],edge,null,2.5);
+        function lane(ray){
+          shape([ray,offset(ray,ray.dir,ray.range)],'#9b1c1aa8',null,5);
+          shape([ray,offset(ray,ray.dir,ray.range*progress)],edge,null,2.5);
+        }
+        for(const ray of a.rays){
+          lane(ray);
+          if(ray.bounce)lane(ray.bounce);
         }
       }else if(type==='halo'){
         halo(a,progress);
       }else if(radius){
         shape(arc(a,radius),edge,'#cb22192f',2.6);
         shape(arc(a,radius*progress),red,'#d6312125');
-        if(type==='three'){
-          const q=project({x:a.from.x+(a.x-a.from.x)*progress,y:a.from.y+(a.y-a.from.y)*progress},
-            1.48*(1-progress)+2.36*Math.sin(progress*Math.PI));
-          const r=Math.max(5,.135*scale);
-          dot(q,r+1.2,'#492317');dot(q,r,'#ed822e');
-          g.strokeStyle='#603323';g.lineWidth=1.4;
-          g.beginPath();g.arc(q.x-r,q.y,r*1.14,-.8,.8);g.stroke();
-        }
       }else if(type==='dash'){
         const b=(r,u)=>offset(a,dir,r,u);
         shape([b(0,-44),b(length,-44),b(length,44),b(0,44)],'#b32014','#ee331c25',4.4);
         shape([b(0,-44),b(length,-44),b(length,44),b(0,44)],edge,'#d62b220e',1.65);
         for(let r=progress*58;r<length-16;r+=58)shape([b(r,-23),b(r+16,0),b(r,23)],edge,null,2.4);
-      }else{
-        const angle=type==='pen'?Math.PI:type==='pages'?.7425:type==='letter'?.58:chief&&type!=='baton'?.29:0;
-        const d=type==='pen'?245:chief?380:290;
-        if(angle)shape([a,...arc(a,d,dir-angle,dir+angle)],null,'#ed301821');
-        const n=type==='pen'?12:type==='pages'?10:type==='letter'?5:angle?3:1;
-        for(let i=0;i<n;i++){
-          const theta=dir-angle+angle*2*i/(n===12?n:Math.max(1,n-1));
-          shape([a,offset(a,theta,d)],'#9b1c1aa8',null,4);
-          shape([a,offset(a,theta,d*progress)],edge,null,1.7);
-        }
       }
     }
     if(trap)shape(arc(trap,trap.radius),gold,'#ffcf5f27');
-    for(const {actor:a,chief} of people)if(a.cast)forecast(a.cast,chief);
+    for(const {actor:a} of people)if(a.cast)forecast(a.cast);
     if(entrance&&!people.some(x=>x.chief)){
       ring(project(entrance),red,.71);
       words(project(entrance,.63),'あと '+Math.max(1,Math.ceil(6-time))+' 秒',gold);
@@ -146,38 +96,32 @@
       const q=project(item,.27);
       ring(project(item),item.color);words(q,item.title,item.color,15);hit(q,71,42,item,1);
     }
+    const pupilHead=project(hero,2.04),pupilFeet=project(hero);
     for(const {actor:a,appearance,chief} of people){
       const hero=a===fight.player,q=project(a);
       const kind=s.encounter?.street&&!hero&&!s.encounter.adult?'rival':appearance.kind;
       fighter(person,hero?'hero':'opponent'+a.slot,area.to,a,{...appearance,kind});
-      if(hero||a===inspector||!a.resolve)continue;
+      if(hero||!a.resolve)continue;
       if(fight.friendly){
         ring(q,gold,.54);
         const label=project(a,2.11);
         bar(label,1,102,gold);words({x:label.x,y:label.y-16},leader,gold);
         continue;
       }
-      const top=project(a,kind==='cartographer'?2.45:chief?2.11:1.97),color=a.weak>time?gold:red;
+      const head=project(a,kind==='cartographer'?2.45:chief?2.11:1.97),color=a.weak>time?gold:red;
       if(!visible(q,70)){pointer(q,red,{x:a.x,y:a.y-23});continue;}
+      // On a narrow screen the nearer fighter's bar can cross the pupil's
+      // face. Lift the label only, leaving both feet and hit targets in place.
+      const overlaps=Math.abs(head.x-pupilHead.x)<(chief?73:44)&&head.y>pupilHead.y&&head.y<pupilFeet.y+20;
+      const top=overlaps?{x:head.x,y:pupilHead.y}:head;
       ring(q,a===focus?'#fff0b8':color,chief?.54:.42);
       bar(top,a.resolve/a.max,chief?102:46,a.weak>time?'#d9a84b':'#e53d26');
       if(a.cast||chief)words({x:top.x,y:top.y-16},a.cast?.text||leader,a.cast?gold:'#fff3d1');
       hit(project(a,.82),Math.max(43,scale*.97),Math.max(58,scale*1.68),{x:a.x,y:a.y-23},7);
     }
-    for(const a of frame.shots){
-      if(a.type==='desk'){
-        JohokuCombat.drawDesk(g,a,project);
-        continue;
-      }
-      const q=project(a,.94);
-      const tail=project({x:a.x-a.vx*.057,y:a.y-a.vy*.057},.94);
-      g.beginPath();g.moveTo(tail.x,tail.y);g.lineTo(q.x,q.y);g.lineWidth=4;g.strokeStyle='#e64220bf';g.stroke();
-      if(a.glyph){
-        dot(q,14,a.type==='lambda'?mint:gold);
-        dot(q,12,'#161719');
-        words(q,a.glyph,'#fff1d0',16);
-      }else{dot(q,6,'#8b2115');dot(q,3.3,gold);}
-    }
+    const size=Math.min(1.45,Math.max(.72,scale/77));
+    for(const {actor:a} of people)if(a.cast?.from)JohokuCombat.drawShot(g,a.cast,project,time,size);
+    for(const a of frame.shots)JohokuCombat.drawShot(g,a,project,time,size);
     for(const a of mastery?.rays||[])if(!a.spent){
       dot(project(a,.87),5,a.color||mint);
       shape([a,offset(a,a.dir,mastery.back?32:-32)],'#fbffe6b7',null,3,.87);
@@ -193,7 +137,13 @@
     for(const fx of frame.effects){
       const t=fx.age/fx.life,color=fx.color||mint;
       g.save();g.globalAlpha=1-t*t;
-      if(fx.path){
+      if(fx.type==='shout'){
+        for(const n of [0,.16,.32])if(t>n)
+          shape(arc(fx,fx.radius*Math.sqrt(t-n)),n?gold:'#fff1d0',null,4-2*t,1.44*(1-t));
+      }else if(fx.type==='belt'){
+        shape([fx,fx.target],gold,null,12*size,.72);
+        shape([fx,fx.target],color,null,9*size,.72);
+      }else if(fx.path){
         const saber=fx.type==='saber',rifle=fx.type==='rifle';
         const stroke=saber?fx.path.slice(1):[rifle?fx.muzzle:fx,fx.target];
         const z=saber?1.05:1.335;

@@ -128,7 +128,7 @@ with sync_playwright() as playwright:
     assert saved()["summons"] == 1 and not dialog.count()
 
     for outcome, action in [("friends", None), ("caught", "今すぐ行く"), ("stars", "カノと当番を交代する")]:
-        load(place="walk", year=4, stage=4, outside={"x":330,"y":452})
+        load(place="walk", year=4, stage=2, outside={"x":330,"y":452})
         # The assembly hall stays accessible. Only the passage hosts the preparations.
         page.keyboard.press("h")
         page.locator("#game[data-view=study] #location").filter(has_text="講堂").wait_for()
@@ -158,7 +158,7 @@ with sync_playwright() as playwright:
         assert ("彼女" in dialog.inner_text()) == (outcome == "stars")
         tap("ＭＤをしまう")
         p=saved()
-        assert p["festival"] == outcome and p["stage"] == 5
+        assert p["festival"] == outcome and p["stage"] == 3
         assert p["bad"] == (12 if action else 0) and p["scolded"] == (1 if outcome == "caught" else 0)
     assert not errors, errors
     assert not outbound, outbound

@@ -42,7 +42,8 @@ with sync_playwright() as pw:
             if mode=='2d':
                 tap('2D 軽量')
             page.evaluate("""()=>{
-                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,stage:1,
+                // Visit after physics, with the final field match still pending.
+                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,stage:2,
                     place:'corridor',hall:{label:'高3I組'},tidy:true,phone:'hidden'});
                 localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
             }""")
@@ -86,7 +87,7 @@ with sync_playwright() as pw:
             assert '睡眠学習の単語帳' in popup.inner_text()
             tap('教室に戻る')
             after=saved()
-            assert after['owned']==['flashcards'] and after['stage']==1
+            assert after['owned']==['flashcards'] and after['stage']==2
             page.set_viewport_size({'width':390,'height':844})
             visit()
             for name,words in [('畑の机',['あと５分']),('浅子',['達也','ウフーウフフーアサコー']),

@@ -4,12 +4,14 @@ const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 const { join } = require('node:path');
 
+require('../school.js');
 const source = readFileSync(join(__dirname, '../combat.js'), 'utf8');
 function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomTag = '', seniorYear, armed = false, space, roomYear) {
   // Capture only what the renderer and the main game receive.
   const notices = [], actors = [], labels = [], sounds = [], numbers = [], rings = [];
   let room, origin, rotation, lane, heroBar;
   const host = {
+    JohokuSchool,
     JohokuRooms: { draw(ctx, scene, options) { room = { scene, ...options }; } },
     JohokuPeople: { draw(ctx, x, y, options) { actors.push({x, y, ...options}); } }
   };
@@ -51,7 +53,7 @@ function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomT
 
 test('only a teacher encounter has the coach portrait, including during the countdown', () => {
   for (const [kind,year,expected] of [['classroom',1,true],['dojo',2,true],['turf',6,true],
-    ['classroom',3,false],['relay',4,false],['pool',2,false],['kendoMatch',1,false]]) {
+    ['classroom',3,true],['classroom',5,true],['relay',4,true],['pool',2,true],['kendoMatch',1,false]]) {
     const {view,run}=fight(kind,year);
     assert.equal(view().labels.includes('顧問の肖像'),expected,kind);
     run(6.1);
@@ -486,17 +488,19 @@ test('an empty ranged attack switches to fists without dragging the shooter acro
   assert.deepEqual(close.sounds,['hit']);
 });
 
-test('a confiscated inventory does not turn the pool inspection into a fight', () => {
-  const f = fight('pool',2,{weapon:0,weapons:[],chalk:0});
-  assert.equal(f.game.act('fire'),false);
-  f.run(.65,{fire:true});
-  assert.equal(f.game.player.x,480);
-  assert.equal(f.game.player.y,450);
-  assert.equal(f.view().actors.find(a=>a.kind==='hero').melee,'');
-  f.game.act('board');
-  f.run(2);
-  assert.deepEqual(f.profile.weapons,[]);
-  assert.equal(f.profile.chalk,0);
+test('bare fists still follow the pool teacher after confiscation, and the poolside board only refills chalk',()=>{
+  const {game,view,run,profile}=fight('pool',2,{weapon:0,weapons:[],chalk:0});
+  const enemy=game.frame.people.find(a=>a.chief).actor;
+  const before={x:game.player.x,y:game.player.y};
+  run(1.5,{fire:true});
+  assert.ok(enemy.resolve<enemy.max);
+  assert.ok(Math.hypot(before.x-game.player.x,before.y-game.player.y)>60);
+  assert.equal(view().actors.find(a=>a.kind==='hero').melee,'fists');
+  assert.ok(game.act('board'));
+  run(2.4);
+  assert.deepEqual(profile.weapons,['chalk']);
+  assert.equal(profile.chalk,12);
+  assert.equal(game.status,'playing');
 });
 
 test('the movement stick, a floor destination and the refill command have priority over melee pursuit', () => {
@@ -543,7 +547,7 @@ test('confiscated weapons cannot be selected, used in traps or restored by an ol
 });
 
 test('only a teacher who actually entered can confiscate gear, including on the defeat frame', () => {
-  const early=fight('classroom',1,{hp:1}), late=fight(), peer=fight('classroom',3);
+  const early=fight('classroom',1,{hp:1}), late=fight(), subject=fight('classroom',5);
   assert.ok(early.game.isTeacher && !early.game.teacherPresent);
   early.run(10);
   assert.equal(early.game.status,'lost');
@@ -551,8 +555,9 @@ test('only a teacher who actually entered can confiscate gear, including on the 
   late.run(60);
   assert.equal(late.game.status,'lost');
   assert.equal(late.game.teacherPresent,true);
-  peer.run(7);
-  assert.equal(peer.game.teacherPresent,false);
+  subject.run(7);
+  assert.equal(subject.game.teacherPresent,false,'Saeki is an instructor but not a PE disciplinarian');
+  assert.ok(subject.game.frame.people.some(a=>a.appearance.kind==='teacher'));
 });
 
 test('badness only shortens the PE recovery after contact and never delays the welcome throw', () => {
@@ -575,7 +580,7 @@ test('badness only shortens the PE recovery after contact and never delays the w
   assert.equal(high[0],base[0]);
   assert.ok(base[1]>half[1]&&half[1]>high[1]);
   assert.ok(Math.abs(base[1]-high[1]-9)<=1,'at most 0.3 seconds faster');
-  assert.deepEqual(timing('classroom',3,0),timing('classroom',3,100),'student leader');
+  assert.deepEqual(timing('classroom',5,0),timing('classroom',5,100),'subject teacher');
 });
 
 test('a teacher physically entering the marked area can trip the eraser once', () => {
@@ -602,7 +607,9 @@ test('an eraser left by the entrance cannot summon a teacher or teleport a dista
   assert.ok(f.view().labels.some(text=>text.includes('黒板前')));
   f.run(4.8);
   assert.ok(f.game.armed,'a rival arriving at the board does not trip the door');
-  assert.ok(!f.view().actors.some(a=>a.kind==='teacher'));
+  const teachers=f.view().actors.filter(a=>a.kind==='teacher');
+  assert.equal(teachers.length,1,'only the scheduled teacher arrives');
+  assert.ok(teachers[0].x<600,'the teacher stays by the board, not the armed door');
   assert.ok(!f.sounds.includes('door'));
   const late = fight('classroom',1,{hp:350,maxHp:350});
   late.run(10);
@@ -651,14 +658,9 @@ test('field leaders and late arrivals wear their club kit while teachers keep th
     f.run(18.6);
     const {people}=f.game.frame;
     const lead=people.find(a=>a.chief).appearance;
-    if(kind==='relay'){
-      assert.equal(lead.sport,'track');
-      assert.equal(lead.kind,'enemy');
-    }else{
-      assert.equal(lead.kind,'teacher');
-      assert.equal(lead.coach,kind);
-      assert.equal(lead.sport,'');
-    }
+    assert.equal(lead.kind,'teacher');
+    assert.equal(lead.coach,kind);
+    assert.equal(lead.sport,'');
     const pupils=people.filter(a=>a.appearance.kind==='enemy').map(a=>a.appearance);
     if(kind!=='soccer')assert.equal(pupils.filter(a=>a.variant>=4).length,2);
     for(const p of pupils){
@@ -672,13 +674,13 @@ test('field leaders and late arrivals wear their club kit while teachers keep th
 
 test('the legal option only withdraws orders from a teacher in play', () => {
   for (const [kind, year, title, teacher, practice] of [
-    ['classroom',1,'ニノキン',true], ['classroom',3,'代筆屋',false],
-    ['classroom',5,'校正委員長',false], ['classroom',3,'巡回顧問',true,true],
-    ['dojo',2,'柔道部顧問',true], ['soccer',3,'ハルヲ',true],
-    ['relay',4,'カノ',false], ['turf',6,'肉',false]
+    ['classroom',1,'二宮先生',true], ['classroom',3,'近藤先生',true],
+    ['classroom',5,'佐伯先生',false], ['classroom',3,'近藤先生',true,true],
+    ['pool',2,'大塚先生',true], ['dojo',2,'丸山先生',true], ['soccer',3,'ハルヲ',true],
+    ['relay',4,'久保先生',true], ['turf',6,'肉',false]
   ]) {
     const { game, run, view } = fight(kind, year, {}, practice);
-    if(kind==='dojo')assert.equal(game.canLawyer,true,'the instructor is already present');
+    if(kind==='dojo'||kind==='pool')assert.equal(game.canLawyer,true,'the instructor is already present');
     else assert.equal(game.act('lawyer'),false);
     run(8);
     assert.ok([game.objective, ...view().labels].join('').includes(title));
@@ -696,8 +698,9 @@ test('the rugby adviser appears under his one-character nickname without an inve
   assert.ok(final.game.objective.startsWith('肉の'));
 });
 
-test('the three coaches keep their own silhouette in the fight, separate from patrol duty', () => {
-  for(const [kind,year,role,patrol] of [['classroom',1,'recruit'],['dojo',2,'dojo'],['turf',6,'turf'],['classroom',1,'',true]]){
+test('the coach named in the encounter is also the on-floor actor in both views',()=>{
+  for(const [kind,year,role,patrol] of [['classroom',1,'recruit'],['dojo',2,'dojo'],['turf',6,'turf'],
+    ['classroom',1,'pe',true],['classroom',3,'pe'],['classroom',5,'proof'],['pool',2,'pool'],['relay',4,'relay']]){
     const f=fight(kind,year,{},patrol);
     f.run(6.3);
     const actors=f.view().actors;
@@ -732,33 +735,38 @@ test('the bento box heals fully and lunch is never wasted at full HP', () => {
   assert.equal(profile.bento, 1);
 });
 
-test('pool pickups and the board can be reached using only interact, without attacking', () => {
-  const { game, profile, run, view } = fight('pool', 2);
-  assert.equal(game.act('fire'), false);
-  assert.equal(game.act('lawyer'), false);
-  game.act('board');
-  run(2, {fire: true});
-  assert.equal(game.status, 'playing');
-  assert.ok(view().actors.some(a => a.kind === 'teacher'));
-  for (let i = 0; i < 5 && game.status === 'playing'; i++) {
+test('the pool fight opens on Otsuka and can be won without interacting with a single prop',()=>{
+  const {game,profile,run,view}=fight('pool',2,{weapon:0,weapons:[],chalk:0});
+  assert.equal(game.frame.leader,'大塚先生');
+  assert.equal(game.frame.people.length,2);
+  assert.ok(game.isTeacher&&game.teacherPresent);
+  assert.match(game.objective,/大塚先生/);
+  assert.doesNotMatch(game.objective+game.hint+view().labels.join(''),/点検|札|回収/);
+  assert.ok(!game.frame.cards&&!game.frame.inspector);
+  run(24,{fire:true,run:true});
+  assert.equal(game.status,'won');
+  assert.ok(profile.hp>0&&profile.hp<100);
+  assert.equal(profile.chalk,0);
+});
+
+test('the pool takes real damage, cannot be cleared with interact, and allows normal attacks and skills',()=>{
+  const {game,run,profile}=fight('pool',2,{membership:'hand'});
+  const enemy=game.frame.people.find(a=>a.chief).actor;
+  assert.ok(game.act('fire'));
+  assert.equal(profile.chalk,11);
+  assert.ok(enemy.resolve<enemy.max);
+  assert.ok(game.act('special'));
+  for(let n=0;n<5;n++){
     game.act('use');
-    run(4, {fire: true});
+    run(2);
   }
-  assert.equal(game.status, 'won');
-  assert.equal(profile.chalk, 12);
+  assert.equal(game.status,'playing');
+  assert.ok(profile.hp<100);
+  Object.assign(game.player,{x:enemy.x+55,y:enemy.y});
+  assert.ok(game.act('area'));
 });
 
-test('the inspector can interrupt a pickup until the patrol looks away', () => {
-  const {game, run, profile} = fight('pool',2);
-  game.act('use');
-  run(1.1);
-  assert.match(game.objective, /0 \/ 3/);
-  run(2);
-  assert.ok(profile.hp < 100);
-  assert.match(game.objective, /1 \/ 3/);
-});
-
-test('touch targeting includes the armband and feet, never the hero or the pool inspector', () => {
+test('touch targeting includes the armband, the feet and the pool teacher, never the hero',()=>{
   const {game, view} = fight();
   const student = view().actors.find(a => a.kind === 'enemy');
   assert.ok(game.isEnemy(student.x + 24, student.y - 52));
@@ -766,7 +774,7 @@ test('touch targeting includes the armband and feet, never the hero or the pool 
   assert.equal(game.isEnemy(game.player.x, game.player.y), false);
   const pool = fight('pool', 2);
   const guard = pool.view().actors.find(a => a.kind === 'teacher');
-  assert.equal(pool.game.isEnemy(guard.x, guard.y), false);
+  assert.equal(pool.game.isEnemy(guard.x, guard.y), true);
 });
 
 test('a tackle that ends the battle must stop movement and all pending attacks', () => {
@@ -866,7 +874,7 @@ test('the special eraser doubles the ambush and slippers soften the rugby shout'
   const normal = fight('turf',6);
   const slippers = fight('turf',6,{equipped:'slipper'});
   for(const f of [normal,slippers]){
-    f.game.player.y=320; // Within the shout, outside the initial charge lane.
+    f.game.player.y=420; // Within the shout, outside his new melee reach.
     for(const {actor} of f.game.frame.people.slice(1))actor.silence=30;
     f.run(8.2);
   }
@@ -888,10 +896,12 @@ test('the watch slows the squad, and the three skills each affect the right acti
   assert.ok(trained.view().labels.includes('−18'));
 });
 
-test('ten copybook pages and the final arithmetic mistake are readable combat events', () => {
-  const soccer = fight('soccer',3);
-  soccer.run(8.2);
-  assert.equal(soccer.view().labels.filter(x => x === '字').length, 10);
+test('a single notebook landing and the final arithmetic mistake are readable combat events', () => {
+  const soccer=fight('soccer',3);
+  soccer.run(7.5);
+  assert.equal(soccer.view().labels.filter(x=>x==='字').length,1);
+  soccer.run(.7);
+  assert.ok(!soccer.game.frame.shots.some(a=>a.source===soccer.game.frame.people.find(b=>b.chief).actor));
   const final = fight('turf',6);
   final.run(12);
   assert.ok(final.view().labels.some(x => x.includes('計算ミス')));
@@ -1011,8 +1021,8 @@ test('study allies extend the warning and give one more second to exploit the mi
   const normal = fight('soccer',3), study = fight('soccer',3,{club:'study'});
   normal.run(8.2);
   study.run(8.2);
-  assert.ok(!normal.view().labels.includes('一字につき十頁だ！'));
-  assert.ok(study.view().labels.includes('一字につき十頁だ！'));
+  assert.ok(!normal.view().labels.includes('漢字ノート！'));
+  assert.ok(study.view().labels.includes('漢字ノート！'));
   function opening(club) {
     const f = fight('turf',6,{club});
     f.run(10);
@@ -1037,26 +1047,26 @@ test('the final legal option needs both a witnessed mistake and at least half th
   f.game.act('board');
   f.run(5.8,{fire:true});
   f.game.act('board');
-  f.run(4.9,{fire:true});
-  f.game.act('board');
-  f.run(.4,{fire:true});
+  f.run(4.5,{fire:true});
+  f.game.act('board'); // Refill before running out switches the held weapon to fists.
+  f.run(.7,{fire:true});
   const [, current, max] = /威勢　(\d+) \/ (\d+)/.exec(f.view().labels.join(' '));
   assert.ok(Number(current) * 2 <= Number(max));
   assert.equal(f.game.canLawyer, false, 'early damage cannot skip the first count');
   assert.equal(f.game.act('lawyer'), false);
-  f.run(4);
+  f.run(9); // Two instant body blows can precede the first count from this close.
   assert.equal(f.game.canLawyer, true, 'the opening stays unlocked after the double-damage window ends');
   assert.equal(f.game.act('lawyer'), true);
   assert.equal(f.game.status, 'won');
 });
 
 test('three valid objections settle every teacher battle without a shot or a cleared squad', () => {
-  for (const [kind, year, practice] of [['classroom',1],['dojo',2],['soccer',3],
-    ['turf',6],['classroom',5,true]]) {
+  for (const [kind, year, practice] of [['classroom',1],['pool',2],['dojo',2],['classroom',3],['soccer',3],
+    ['relay',4],['turf',6],['classroom',5,true]]) {
     const {game, profile, run, view, notices} = fight(kind, year, {chalk:0}, practice);
     assert.equal(game.isTeacher, true);
     assert.equal(game.objected, 0);
-    if(kind==='dojo'){
+    if(kind==='dojo'||kind==='pool'){
       assert.ok(game.canObject);
       run(.1);
     }else{
@@ -1090,12 +1100,12 @@ test('three valid objections settle every teacher battle without a shot or a cle
   }
 });
 
-test('an eraser cannot summon a teacher in a student chapter, and the pool inspector cannot be challenged', () => {
-  for (const [kind, year] of [['classroom',3],['classroom',5],['relay',4],['pool',2]]) {
+test('a subject teacher can be caught in the eraser but is exempt from PE objections', () => {
+  for (const [kind, year] of [['classroom',5]]) {
     const {game, run, view} = fight(kind, year);
     if (kind === 'classroom') game.act('door');
     run(6.3);
-    assert.equal(view().actors.some(a => a.kind === 'teacher'),kind==='pool');
+    assert.ok(view().actors.some(a => a.kind === 'teacher'&&a.coach==='proof'));
     assert.equal(game.isTeacher, false);
     assert.equal(game.canObject, false);
     assert.equal(game.act('object'), false);
@@ -1377,8 +1387,8 @@ test('the geography practical is optional and only replaces the 中1C組 practic
   assert.equal(game.frame.leader,'ガンダム');
   assert.equal(game.frame.people.length,2);
   assert.equal(view().actors.find(a=>a.kind==='cartographer').height,85);
-  assert.equal(fight('classroom',1,{},false,'',undefined,false,room).game.frame.leader,'ニノキン');
-  assert.equal(fight('classroom',1,{},true).game.frame.leader,'巡回顧問');
+  assert.equal(fight('classroom',1,{},false,'',undefined,false,room).game.frame.leader,'二宮先生');
+  assert.equal(fight('classroom',1,{},true).game.frame.leader,'近藤先生');
   run(7);
   assert.equal(game.frame.people.length,2,'no PE teacher enters during geography');
   assert.ok(!game.act('object')&&!game.act('lawyer'));
@@ -1491,7 +1501,7 @@ test('the judo fan is alone by the entrance and throws on the first frame, with 
     const actor={x:802,y:188,phase:0,dir:2.2};
     const {game,profile,view}=fight('dojo',2,{clothes},false,'',undefined,false,{actor,partner:{x:520,y:337}});
     assert.equal(game.player,actor);
-    assert.equal(game.frame.leader,'柔道部顧問');
+    assert.equal(game.frame.leader,'丸山先生');
     assert.ok(game.teacherPresent&&game.canObject);
     assert.equal(game.frame.people.length,2,'no roster of unrelated students ahead of the instructor');
     assert.doesNotMatch(game.objective,/登場/);

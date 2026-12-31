@@ -7,7 +7,7 @@
   const gold='#ffdc8c',ivory='#fff2cc',mint='#91e3ba',red='#ffa185';
   const places=['road','walk','north','sweets','corridor','study'];
 
-  function space({view,trip,hall,inside,p,flight,encounter,fight,errand}){
+  function space({view,trip,hall,inside,p,flight,encounter,fight}){
     if(flight)return {to:identity,from:identity,turn:0,base:M.stepPoint(flight.offset)};
     if(view==='road'){
       const base=L.street(R.position(p));
@@ -18,7 +18,7 @@
     if(view==='walk'){
       const base=L.ground(trip.actor);
       if(encounter?.outdoor)return {to:a=>L.ground(encounter.toCampus(a)),from:a=>encounter.fromCampus(L.plan(a)),turn:0,base};
-      return fight||errand?{to:L.pitchToWorld,from:L.worldToPitch,turn:0,base}:
+      return fight?{to:L.pitchToWorld,from:L.worldToPitch,turn:0,base}:
         {to:L.ground,from:L.plan,turn:0,base};
     }
     if(view==='corridor')return {to:L.hall,from:L.onFloor,turn:0,base:L.hall(hall.actor)};
@@ -67,7 +67,7 @@
       }
       if(best)return best;
       let p=cam.unproject(x,y);
-      if(state.view==='walk'&&!state.fight&&!state.errand){
+      if(state.view==='walk'&&!state.fight){
         // The stairs are a height field. Walk down from the highest landing
         // and pick the first tread under the cursor.
         for(let n=20;n>0;n--){
@@ -124,7 +124,7 @@
       const repairing=JohokuSchool.repairing(p);
       display.layer('campus-'+(repairing?'repair':p.charred)+'-'+festival,
         w=>JohokuCampus3D.build(w,{charred:p.charred,repairing,festival}),open?'hall':'');
-      JohokuCampus3D.practice(state.trip,now,state.view==='walk'&&!!(state.fight||state.errand),person);
+      JohokuCampus3D.practice(state.trip,now,state.view==='walk'&&!!state.fight,person);
       for(let i=0;i<14;i++){
         const row=i<9,phase=i*2.5+now*.32;
         const x=row?256+i*8+5*Math.cos(phase):306+Math.cos(i*8)*10;
@@ -180,8 +180,8 @@
       return {...actor,kind:'hero',face:p.face,year:p.year,bald:p.bald,outfit:p.outfit,untidy:p.tidy===false,hasBag:true};
     }
     function campusPins(){
-      const {trip,objective,rivals,now,p,errand,fight}=state;
-      if(fight||errand)return;
+      const {trip,objective,rivals,now,p,fight}=state;
+      if(fight)return;
       const upper=JohokuWalk.onLanding(trip.actor);
       const markers=upper?[...Object.values(JohokuWalk.upper),trip.spots.find(a=>a.id==='passage')]:trip.spots;
       for(const a of markers){
@@ -251,14 +251,14 @@
       }
     }
     function room(inside,transform,preview=false){
-      const {p,now,fight,errand,encounter}=state;
+      const {p,now,fight,encounter}=state;
       const {origin,yaw,to}=transform;
       display.layer(['room',inside.floor,inside.label,origin.x,origin.y,yaw,preview].join('/'),w=>{
         w.local(origin.x,origin.y,0,yaw,()=>M.build(w,inside,preview&&yaw<0?'side':preview));
       });
       if(inside.floor==='classroom'){
         const group=H.room(inside.label);
-        const classmates=(!fight||fight.friendly)&&!errand&&inside.classmates;
+        const classmates=(!fight||fight.friendly)&&inside.classmates;
         for(const [i,d] of inside.desks.entries())if(d.tile>=4){
           const actor=classmates&&classmates.find(a=>a.seat===i);
           person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),actor||{pose:'sit',year:group.year,variant:d.tile+i,
@@ -278,31 +278,27 @@
       if(inside.partner&&!fight){
         const {partner,actor,activity}=inside,which={x:partner.x,y:partner.y,partner:true};
         person('practice-partner',to(partner),partner,yaw+Math.atan2((actor.y-partner.y)/50,(actor.x-partner.x)/96));
-        if(!errand){
-          hit(project(partner,.85),.92*cam.scale,1.78*cam.scale,which,1);
-          tag(project(partner,2.04),JohokuSchool.martial[activity].name+'の先輩',gold,which);
-        }
+        hit(project(partner,.85),.92*cam.scale,1.78*cam.scale,which,1);
+        tag(project(partner,2.04),JohokuSchool.martial[activity].name+'の先輩',gold,which);
       }
       if(inside.seated)for(const [i,a] of inside.seated.entries()){
         person('reader'+i,to(a),{pose:'sit',year:i%6+1,variant:i+2,hasBag:false},yaw+a.dir);
       }
       const seats=inside.seating,exit=inside.entry?.door;
-      if(!errand){
-        if(exit&&(!fight||fight.isSenior)){
-          const code=fight?'廊下へ逃げる':inside.service==='hall'?'前庭へ':state.hall?'廊下へ':'屋外へ';
-          tag(project(exit,seats?.88:1.75),code,ivory,{...exit,exit:true});
+      if(exit&&(!fight||fight.isSenior)){
+        const code=fight?'廊下へ逃げる':inside.service==='hall'?'前庭へ':state.hall?'廊下へ':'屋外へ';
+        tag(project(exit,seats?.88:1.75),code,ivory,{...exit,exit:true});
+      }
+      if(seats){
+        // Only the vertical face of the board should refill chalk. Keep
+        // the floor next to the board free for movement and melee clicks.
+        if(!fight?.isSenior)for(let i=-2;i<=2;i++){
+          const mark={x:944,y:seats.board.y+51*i};
+          hit(project(mark,1.42),.77*cam.scale,1.16*cam.scale,{...mark,board:true},1);
         }
-        if(seats){
-          // Only the vertical face of the board should refill chalk. Keep
-          // the floor next to the board free for movement and melee clicks.
-          if(!fight?.isSenior)for(let i=-2;i<=2;i++){
-            const mark={x:944,y:seats.board.y+51*i};
-            hit(project(mark,1.42),.77*cam.scale,1.16*cam.scale,{...mark,board:true},1);
-          }
-          const trap={...exit,door:true};
-          hit(project(exit,.18),1.46*cam.scale,.53*cam.scale,trap);
-          if(fight?.armed||!fight&&inside.armed)tag(project(exit,1.85),'黒板消し',gold,trap);
-        }
+        const trap={...exit,door:true};
+        hit(project(exit,.18),1.46*cam.scale,.53*cam.scale,trap);
+        if(fight?.armed||!fight&&inside.armed)tag(project(exit,1.85),'黒板消し',gold,trap);
       }
       if(inside.goal)ring(project(inside.goal),gold,.26);
     }
@@ -360,7 +356,7 @@
     }
     function draw(ctx,w,h,s){
       g=ctx;state=s;width=w;height=h;marks=[];
-      const {view,p,flight,fight,errand,trip,hall,hero,inside,now,fullScene,encounter}=s;
+      const {view,p,flight,fight,trip,hall,hero,inside,now,fullScene,encounter}=s;
       area=space(s);
       g.clearRect(0,0,w,h);
       const indoor=['corridor','study'].includes(view);
@@ -393,7 +389,7 @@
           JohokuCombat3D.fighter(person,'fallen'+i,to,a,look);
         });
       }
-      if(fight||errand)JohokuCombat3D.draw({g,w,h,area,person,project,hit,tag,ring,pointer,visible,scale:cam.scale},s);
+      if(fight)JohokuCombat3D.draw({g,w,h,area,person,project,hit,tag,ring,pointer,visible,scale:cam.scale},s);
       if(view!=='north'&&view!=='sweets')ring(metres(area.base),gold,.38);
       display.render();
     }

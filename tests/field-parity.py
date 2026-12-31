@@ -1,4 +1,4 @@
-"""Play the same high-school match and ticket challenge in both field renderers."""
+"""Approach the relay coach, escape, win and return to a clear field in both renderers."""
 from pathlib import Path
 import os
 import sys
@@ -17,25 +17,27 @@ def exercise(browser, engine, mode):
     observe(page)
     page.goto(url)
 
-    def resume(stage, x, y):
-        page.evaluate("""([mode, stage, x, y])=>{
-          const p=Object.assign(JohokuSchool.fresh(),{name:'直人',place:'walk',year:4,stage,
+    def resume(x, y, legacy=False):
+        page.evaluate("""([mode, x, y, legacy])=>{
+          const p=Object.assign(JohokuSchool.fresh(),{name:'直人',place:'walk',year:4,
             outside:{x,y},hp:125,maxHp:125,level:7,tidy:true,phone:'hidden',threat:null});
+          if(legacy)Object.assign(p,{curriculum:4,stage:2,entries:[[],[],[],['common','south'],[],[]]});
           localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
           localStorage.setItem(JohokuSaves.key+'.graphics',mode==='2d'?'classic':'auto');
-        }""", [mode,stage,x,y])
+        }""", [mode,x,y,legacy])
         page.reload()
         # Observe the active renderers, never advance a timer or issue an in-game order here.
         page.evaluate("""()=>{
           window.seen={count:0,walkOnly:true};
-          function read(trip,p,fight,errand,hero,opponents){
+          function read(trip,p,fight,hero,opponents){
             ++seen.count;
             seen.walkOnly&&=game.dataset.view==='walk';
-            seen.trip=trip;seen.stage=p.stage;seen.fight=fight;seen.errand=errand;
+            seen.trip=trip;seen.stage=p.stage;seen.fight=fight;
             if(!fight&&opponents.length)seen.rival=opponents.find(a=>a.variant===1)?.tap;
             if(fight){
               seen.battle=fight;
               seen.swung||=hero?.pose==='attack';
+              seen.coach||=fight.frame.people.some(a=>a.chief&&a.appearance.kind==='teacher'&&a.appearance.coach==='relay');
               seen.target=opponents.find(a=>a.pose!=='down')?.tap;
             }
           }
@@ -47,8 +49,6 @@ def exercise(browser, engine, mode):
               const pt=g.getTransform().transformPoint({x,y}),r=field.getBoundingClientRect();
               sign=[r.left+pt.x*r.width/field.width,r.top+pt.y*r.height/field.height];
             }
-            if(text.includes('番改札')&&(this.textAlign!=='center'||this.textBaseline!=='middle'))
-              seen.badCaption=true;
             return fill.call(this,text,x,y,...rest);
           };
           JohokuPeople.draw=(g,x,y,look)=>{
@@ -59,28 +59,18 @@ def exercise(browser, engine, mode):
             }
             return person(g,x,y,look);
           };
-          art.draw=(g,w,h,trip,p,time,objective,album,action,...rest)=>{
+          art.draw=(g,w,h,trip,p,time,objective,album,fight,...rest)=>{
             people=[];sign=null;
-            draw(g,w,h,trip,p,time,objective,album,action,...rest);
-            const fight=action?.player?action:null,errand=fight?null:action;
-            const r=field.getBoundingClientRect(),cam=art.pitch.camera(trip.actor,w,h);
-            read(trip,p,fight,errand,people.find(a=>a.kind==='hero'),people.filter(a=>a.kind==='enemy'));
+            draw(g,w,h,trip,p,time,objective,album,fight,...rest);
+            read(trip,p,fight,people.find(a=>a.kind==='hero'),people.filter(a=>a.kind==='enemy'));
             seen.covered=!!sign&&people.some(a=>a.kind==='enemy'&&
               Math.abs(a.tap[0]-sign[0])<98&&Math.abs(a.tap[1]-sign[1])<55);
-            const t=errand?.targets.find(a=>a.active);
-            if(t){
-              const q=cam.project(t);
-              const y=q.y-(t.kind==='gate'?66:51);
-              seen.gate=[r.left+q.x*r.width/w,r.top+y*r.height/h,t.label];
-            }
           };
           frame3D.onFrame=({state,people,screen})=>{
             if(state.view!=='walk')return;
             const enemies=people.filter(a=>a.kind==='enemy').map(a=>({...a,tap:screen(
               state.fight?JohokuLocations3D.worldToPitch(a):JohokuLocations3D.plan(a),.82)}));
-            read(state.trip,state.p,state.fight,state.errand,people.find(a=>a.kind==='hero'),enemies);
-            const t=state.errand?.targets.find(a=>a.active);
-            if(t)seen.gate=[...screen(t,t.kind==='gate'?1.72:.8),t.label];
+            read(state.trip,state.p,state.fight,people.find(a=>a.kind==='hero'),enemies);
           };
         }""")
         page.locator('#start').click()
@@ -99,13 +89,13 @@ def exercise(browser, engine, mode):
         page.touchscreen.tap(x,y) if touch else page.mouse.click(x,y)
 
     # A visible armband is tappable just outside the true approach ellipse.
-    resume(0,305,166)
+    resume(305,166)
     assert page.evaluate('!seen.fight && !!seen.rival')
     shot('approach')
     assert not page.evaluate('seen.covered'), 'the field sign covered an armband'
     tap(page.evaluate('seen.rival'))
     page.wait_for_function('()=>!!seen.fight && !!seen.swung')
-    assert page.evaluate('seen.walkOnly && seen.fight.frame.leader==="カノ"')
+    assert page.evaluate('seen.walkOnly && seen.fight.frame.leader==="久保先生"')
     shot('fight')
     # Flee through the handball end of the pitch, going past the old boundary.
     page.keyboard.down('ArrowDown')
@@ -117,7 +107,7 @@ def exercise(browser, engine, mode):
         page.keyboard.up('ArrowDown')
     assert page.evaluate('seen.walkOnly && !JohokuWalk.onField(seen.trip.actor) && seen.stage===0')
 
-    resume(0,296.5,151)
+    resume(296.5,151)
     page.wait_for_function('()=>seen.target')
     tap(page.evaluate('seen.target'))
     page.wait_for_function('()=>seen.swung')
@@ -138,30 +128,24 @@ def exercise(browser, engine, mode):
     finally:
         page.keyboard.up('Space')
     assert not errors, errors
-    assert page.evaluate('seen.walkOnly && seen.stage===1 && seen.battle.status==="won"')
+    assert page.evaluate('seen.walkOnly && seen.coach && seen.stage===1 && seen.battle.status==="won"')
     assert page.evaluate("""()=>seen.trip.fallen.length && seen.trip.fallen.every(p=>
         seen.battle.frame.people.some(({actor})=>actor.retired!=null &&
         Math.hypot(actor.x-JohokuLocations3D.pitch.locate(p).x,
                    actor.y-JohokuLocations3D.pitch.locate(p).y)<.01))""")
     shot('won')
 
-    resume(2,296.5,151)
-    page.wait_for_function('()=>seen.gate')
-    shot('gates')
-    assert not page.evaluate('seen.badCaption'), 'center the caption in the ticket plaque'
-    done=set()
-    for _ in range(70):
-        target=page.evaluate('seen.errand && seen.gate')
-        if not target:
-            break
-        done.add(target[2])
-        tap(target)
-        page.wait_for_timeout(300)
-    assert not errors,errors
-    assert {'１番改札','２番改札','３番改札'}<=done,done
-    assert page.evaluate('seen.walkOnly && !seen.errand && seen.stage===3')
+    # An old save paused on the ticket gates should open at the same location,
+    # with the relay cleared and guidance directly to the art teacher.
+    for legacy in (False,True):
+        if legacy:
+            resume(296.5,151,legacy=True)
+        assert page.evaluate('seen.walkOnly && !seen.fight && seen.stage===1')
+        assert "高1A組" in page.locator("#dock [data-do=guide]").inner_text()
+        assert "改札" not in page.locator("#location").inner_text()
     assert not page.locator('dialog[open]').count()
-    print('PASS',engine,mode,'approach, touch, retreat, victory, fallen coordinates and three ticket gates',flush=True)
+    assert not errors,errors
+    print('PASS',engine,mode,'approach, retreat, relay coach, fallen coordinates and old field save',flush=True)
     page.close()
 
 

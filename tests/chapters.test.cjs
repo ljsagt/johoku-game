@@ -26,54 +26,47 @@ test('a club gives a personal technique, independently of the ally sent to help'
   assert.equal(S.restore({...p,membership:'<img>'}).membership,'home');
 });
 
-test('all six grades need field work and a hands-on task before promotion, with two different stops and a lasting choice',()=>{
-  let p=S.fresh();
-  for(let year=1;year<=6;year++){
+test('walk straight to each teacher, with a single battle instead of a collection loop in the same room',()=>{
+  const roster=[
+    ['二宮先生','根上先生','サザエさん'],['大塚先生','丸山先生','ヒャックマン'],
+    ['近藤先生','ジャミ','ハルヲ'],['久保先生','ザビエル',null],
+    ['佐伯先生','ガンダム','倉本先生',null],['ハッタリ先生','ハッタリ先生','肉']
+  ];
+  const p=S.fresh();
+  assert.equal(p.curriculum,5);
+  assert.doesNotMatch(JSON.stringify(S.stages),/rounds|errand|代筆屋|校正委員長|点検主任|札を|テープ|聞き込み/);
+  for(const [i,chapter] of S.stages.entries()){
     S.inspect(p);
-    const first=S.nextStage(p);
-    S.win(p,first.kind);
-    assert.equal(p.year,year);
-    assert.equal(S.nextStage(p).kind,'rounds');
-    const {stops}=S.nextStage(p);
-    assert.equal(stops.length,3);
-    for(const {id} of stops)assert.ok(JohokuWalk.spots.some(s=>s.id===id),id);
-    const [a,b,c]=stops.map(s=>s.id);
-    assert.equal(S.visit(p,'nevermind'),false);
-    S.win(p,'rounds');
-    assert.equal(S.nextStage(p).kind,'rounds','a location-free win cannot skip an investigation');
-    assert.equal(S.visit(p,c),true);
-    const q=JSON.parse(JSON.stringify(p));
-    assert.equal(S.visit(p,c),false);
-    assert.deepEqual(p,q,'same stop gives no repeated reward');
-    assert.equal(S.nextStage(p).spot,a);
-    p=S.restore(q);
-    assert.deepEqual(p.entries[year-1],[c]);
-    assert.equal(S.visit(p,a),true);
-    assert.equal(S.visit(p,b),false);
-    assert.equal(S.nextStage(p).kind,'errand');
-    const snapshot=S.restore(p);
-    S.homeward(snapshot);S.nextYear(snapshot);
-    assert.equal(snapshot.year,year,'cannot advance by taking the train early');
-    S.win(p,'errand');
-    S.win(p,'exam',S.nextStage(p).exam);
-    if(year===5)S.win(p,'exam','literature');
-    if(year!==1)S.win(p,S.nextStage(p).kind);
+    assert.equal(p.year,i+1);
+    assert.equal(chapter.length,roster[i].length);
+    for(const [j,lesson] of chapter.entries()){
+      const name=roster[i][j];
+      if(name){
+        assert.equal(S.teachers[lesson.coach],name);
+        assert.ok(lesson.name.startsWith(name),lesson.name);
+        if(lesson.kind!=='physics')assert.ok(lesson.hint,lesson.name+' needs a tactic in the pause sheet');
+      }
+      assert.equal(S.nextStage(S.restore(p)),lesson);
+      const snapshot=structuredClone(p);
+      S.win(p,'rounds');S.win(p,'errand');S.win(p,'exam','unrelated');
+      assert.deepEqual(p,snapshot,'the former objective and a wrong teacher cannot advance a class');
+      S.homeward(snapshot);S.nextYear(snapshot);
+      assert.equal(snapshot.year,p.year,'cannot advance by taking the train early');
+      S.win(p,lesson.kind,lesson.exam);
+      assert.equal(p.stage,j+1);
+    }
     assert.equal(S.nextStage(p),null);
-    assert.deepEqual(S.restore(p).entries[year-1],[c,a]);
-    if(year===5)assert.equal(p.charred,true);
-    if(year<6){S.homeward(p);S.nextYear(p);}
+    if(i<5){S.homeward(p);S.nextYear(p);}
   }
   assert.equal(p.place,'graduation');
-  assert.equal(p.entries.flat().length,12);
-  assert.equal(p.won,10,'evidence and errands do not count as battles');
+  assert.equal(p.won,10,'friendly classes and practice are not takedowns');
+  assert.ok(p.maxHp>=125,'battle progress replaces the maximum HP previously earned by visiting landmarks');
   assert.equal(S.stages.flat().filter(i=>i.kind==='festival').length,1);
-  assert.equal(S.stages.flat().length,30);
 });
 
-test('visiting an optional classroom or doing an errand cannot skip a teacher showdown',()=>{
-  for(const [year,exam,destination] of [[1,'english','中1D組'],[2,'kendo','kendo'],[3,'math','中3A組'],[4,'artist','高1A組'],[5,'geography','高2C組'],[6,'physics','高3I組']]){
-    const p=S.restore({...S.fresh(),year,stage:2,memories:['english','art'],sparred:['kendo']});
-    S.win(p,'errand');
+test('open the right door for each demonstration and award it only once',()=>{
+  for(const [year,index,exam,destination] of [[1,1,'mentor','中1B組'],[1,2,'english','中1D組'],[2,2,'kendo','kendo'],[3,1,'math','中3A組'],[4,1,'artist','高1A組'],[5,1,'geography','高2C組'],[6,1,'physics','高3I組']]){
+    const p=S.restore({...S.fresh(),year,stage:index,memories:['english','art'],sparred:['kendo']});
     const lesson=S.nextStage(p);
     assert.equal(lesson.kind,'exam');
     assert.equal(lesson.exam,exam);
@@ -85,47 +78,63 @@ test('visiting an optional classroom or doing an errand cannot skip a teacher sh
     assert.equal(S.nextStage(q),lesson);
     S.win(p,'exam',exam);
     assert.equal(p.bento,q.bento+1);
-    assert.equal(S.restore(p).stage,4);
-    assert.equal(S.nextStage(p)?.kind,[undefined,'dojo','soccer','festival','exam','turf'][year-1]);
+    assert.equal(S.restore(p).stage,index+1);
     S.win(p,'exam',exam);
     assert.equal(p.bento,q.bento+1,'cannot double-claim the demonstration');
   }
-  assert.match(S.stages[2][4].line,/ハルヲ/);
 });
 
-test('the judo adviser owns the mat, while Jami loses his temper in maths after the letters',()=>{
-  const second=S.stages[1],third=S.stages[2];
-  assert.doesNotMatch(JSON.stringify(second),/ジャミ/);
-  assert.equal(second[2].spot,'budo');
-  assert.match(second[2].line,/テープ/);
-  assert.equal(second[3].exam,'kendo');
-  const coach=second[4];
-  assert.equal(coach.kind,'dojo');
-  assert.match(coach.name,/柔道部顧問/);
-  assert.match(coach.line,/柔道が大好き/);
-  assert.doesNotMatch(coach.line,/怒号|静かに|床の輪/);
+test('the pool, mat and 中3F組 each have one named opponent before the next teacher',()=>{
+  const [pool,dojo,kendo]=S.stages[1], [pe,math,soccer]=S.stages[2];
+  assert.equal(pool.kind,'pool');assert.match(pool.line,/大塚/);
+  assert.equal(dojo.kind,'dojo');assert.match(dojo.line,/柔道が大好き/);
   assert.match(S.orders.dojo.flat().join(''),/畳.*一本.*礼/);
-  assert.equal(third[2].room,'中3F組');
-  const maths=third[3];
-  assert.equal(maths.face,'math');
-  assert.match(maths.name,/ジャミ.*数学/);
-  assert.match(maths.line,/うるさい|静かにしろ/);
-  assert.match(maths.hint,/蹴り/);
-  assert.match(maths.hint,/机/);
-  assert.match(maths.ending,/俺「/);
+  assert.equal(kendo.exam,'kendo');
+  assert.equal(pe.room,'中3F組');assert.match(pe.line,/体育教師.*近藤/);
+  assert.equal(math.room,'中3A組');assert.equal(math.face,'math');
+  assert.match(math.name,/ジャミ.*数学/);
+  assert.match(math.line,/うるさい|静かにしろ/);
+  assert.match(math.hint,/蹴り/);assert.match(math.hint,/机/);
+  assert.match(math.ending,/俺「/);
+  assert.match(soccer.line,/ハルヲ/);
 });
 
-test('only unfinished third-year saves before Haruo gain the new maths class',()=>{
-  const old={...S.fresh(),curriculum:2,place:'walk',year:3,stage:3};
+test('v4 players are sent to a real fight instead of resuming errands or repeating a completed teacher',()=>{
+  const old={...S.fresh(),curriculum:4,entries:[[],['clock'],[],[],[],[]],place:'walk',money:621,hp:53,bento:7};
+  const expected=[
+    ['classroom','mentor','mentor','english',null],
+    ['pool','dojo','dojo','dojo','dojo',null],
+    ['classroom','math','math','math','soccer',null],
+    ['relay','artist','artist','artist','festival',null],
+    ['classroom','geography','geography','geography','literature','sugar',null],
+    ['physics','physics-exam','physics-exam','physics-exam','turf',null]
+  ];
+  for(const [i,sequence] of expected.entries()){
+    for(const [stage,key] of sequence.entries()){
+      const p=S.restore({...old,year:i+1,stage});
+      assert.equal(p.curriculum,5);
+      const lesson=S.nextStage(p);
+      assert.equal(lesson?.exam==='physics'?'physics-exam':lesson?.exam||lesson?.kind||null,key,i+1+'/'+stage);
+      assert.deepEqual([p.money,p.hp,p.bento],[621,53,7],'migration cannot pay a second reward');
+      assert.deepEqual(S.restore(p),p);
+      if(i===1&&key==='dojo'){
+        S.win(p,'dojo');
+        assert.equal(S.nextStage(S.restore(p))?.exam,stage===4?undefined:'kendo','a previously cleared kendo fight stays cleared');
+      }
+    }
+    assert.equal(S.restore({...old,year:i+1,stage:sequence.length}),null);
+  }
+});
+
+test('a nurse retry and a completed third year migrate correctly even before the maths class existed',()=>{
+  const old={...S.fresh(),curriculum:2,entries:[],place:'walk',year:3,stage:3};
   const pending=S.restore(old);
   assert.equal(S.nextStage(pending).exam,'math');
-  assert.equal(pending.curriculum,4);
   assert.deepEqual(S.restore(pending),pending);
-  S.win(pending,'exam');
+  S.win(pending,'exam','math');
   assert.equal(S.nextStage(S.restore(pending)).kind,'soccer');
   const cleared=S.restore({...old,stage:4,direction:-1,place:'road'});
   assert.equal(S.nextStage(cleared),null);
-  assert.deepEqual(S.restore(cleared),cleared);
   S.nextYear(cleared);
   assert.equal(cleared.year,4);
   assert.equal(S.restore({...old,stage:5}),null);
@@ -135,20 +144,12 @@ test('only unfinished third-year saves before Haruo gain the new maths class',()
   assert.equal(S.nextStage(retry).kind,'soccer');
   assert.deepEqual(retry.bag,old.bag);
   assert.deepEqual(retry.weapons,[]);
-  S.recover(old);
-  old.place='walk';
+  S.recover(old);old.place='walk';
   assert.equal(S.nextStage(S.restore(old)).kind,'soccer','reclaimed bags retain the ten-page order as proof');
-  for(const year of [1,2,4,6]){
-    for(let stage=0;stage<=S.stages[year-1].length;stage++){
-      const p=S.restore({...S.fresh(),year,stage,curriculum:2});
-      assert.equal(p.stage,stage,'a previous exam in another year must never be inserted twice');
-      assert.deepEqual(S.restore(p),p);
-    }
-  }
 });
 
 test('geography leads to a conversation with Kuramoto in 高2I組 before the blackboard back in 高2C組',()=>{
-  const p=S.restore({...S.fresh(),year:5,stage:3,place:'corridor',hall:{label:'高2C組'}});
+  const p=S.restore({...S.fresh(),year:5,stage:1,place:'corridor',hall:{label:'高2C組'}});
   assert.equal(S.nextStage(p).exam,'geography');
   S.win(p,'exam','geography');
   const lesson=S.nextStage(p);
@@ -178,7 +179,7 @@ test('geography leads to a conversation with Kuramoto in 高2I組 before the bla
 
 test('the new lesson preserves earlier geography wins and completed years, including the car',()=>{
   for(const curriculum of [2,3]){
-    const old={...S.fresh(),curriculum,year:5,place:'walk'};
+    const old={...S.fresh(),curriculum,entries:[],year:5,place:'walk'};
     for(const [stage,expected] of [[3,'geography'],[4,'literature']]){
       const p=S.restore({...old,stage});
       assert.equal(S.nextStage(p).exam,expected);
@@ -194,12 +195,12 @@ test('the new lesson preserves earlier geography wins and completed years, inclu
     assert.ok(S.repairing(finished));
     assert.equal(S.nextStage(finished).kind,'physics');
   }
-  const prior={...S.fresh(),curriculum:3,year:3,stage:4};
+  const prior={...S.fresh(),curriculum:3,entries:[],year:3,stage:4};
   assert.equal(S.nextStage(S.restore(prior)).kind,'soccer','the previous maths class stays completed');
 });
 
 test('a curriculum update preserves cleared years, teacher retries, and the previous path to graduation',()=>{
-  const old=S.fresh();delete old.curriculum;
+  const old=S.fresh();delete old.curriculum;old.entries=[];
   for(let year=1;year<=6;year++){
     const completed=S.restore({...old,year,stage:year===1?3:4,place:year===6?'ending':'walk'});
     assert.equal(S.nextStage(completed),null,year);
@@ -207,7 +208,7 @@ test('a curriculum update preserves cleared years, teacher retries, and the prev
     assert.equal(completed.charred,year>=5);
     if(year>1){
       const pending=S.restore({...old,year,stage:3});
-      assert.equal(S.nextStage(pending).kind,'exam');
+      assert.equal(S.nextStage(pending).kind,year===2?'dojo':'exam');
     }
   }
   for(const [year,kind] of [[2,'dojo'],[3,'soccer'],[6,'turf']]){
@@ -220,7 +221,7 @@ test('a curriculum update preserves cleared years, teacher retries, and the prev
 
 test('legacy saves at the end of a term and mid-retry do not repeat events or bring back the old weapon',()=>{
   const old={...S.fresh(),weapons:['sling','chalk'],weapon:2,place:'road',direction:-1};
-  delete old.entries;
+  delete old.curriculum;delete old.entries;
   delete old.membership;
   delete old.charred;
   for(let year=1;year<=6;year++){
@@ -234,11 +235,11 @@ test('legacy saves at the end of a term and mid-retry do not repeat events or br
   }
   const q=S.restore({...old,year:2,stage:1,place:'nurse',bag:{kind:'dojo',food:1}});
   assert.equal(S.nextStage(q).kind,'dojo');
-  assert.match(S.nextStage(q).name,/柔道部顧問/);
+  assert.match(S.nextStage(q).name,/丸山先生/);
   assert.equal(S.nextStage(S.restore({...old,year:3,stage:1,place:'walk'})).exam,'math');
   assert.equal(S.nextStage(S.restore({...old,year:1,stage:0,place:'walk'})).kind,'classroom');
   assert.equal(S.restore({...old,year:4,stage:3}),null);
-  assert.equal(S.restore({...S.fresh(),entries:[['<img>','budo','budo',{},11]]}).entries.flat().includes('<img>'),false);
+  assert.equal(S.restore({...S.fresh(),entries:[['<img>','budo','budo',{},11]]}).entries,undefined);
 });
 
 test('repairs start with 高３, without a new save flag, and end on graduation',()=>{
@@ -269,10 +270,7 @@ test('the transfer student on the relay team is the same カノ who helps build 
   const relay=S.nextStage(p);
   assert.equal(relay.kind,'relay');
   assert.match(relay.line,/同級生のカノ/);
-  p.stage=1;
-  const booths=S.nextStage(p);
-  assert.match(booths.line,/同級生のカノ/);
-  assert.match(booths.stops.find(s=>s.id==='south').line,/カノ「/);
+  assert.match(relay.line,/久保先生/);
   p.stage=2;
-  assert.match(S.nextStage(p).ending,/カノ「/);
+  assert.match(S.nextStage(p).line,/同級生のカノ「/);
 });

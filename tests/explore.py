@@ -123,7 +123,7 @@ with sync_playwright() as pw:
             finally:
                 page.keyboard.up("ArrowUp")
             page.locator("#speech").tap()
-            assert "見学者名簿を取り返す" in page.locator("dialog").inner_text()
+            assert "二宮先生の見学者名簿" in page.locator("dialog").inner_text()
             tap("戻る")
             encounter()
             page.keyboard.press("q")

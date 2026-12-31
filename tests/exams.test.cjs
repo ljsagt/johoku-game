@@ -2,7 +2,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 for(const file of ['school','campus','walk','hallway','combat','combat-3d'])require('../'+file+'.js');
 const subjects={
-  english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],math:[3,'ジャミ'],
+  mentor:[1,'根上先生'],english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],math:[3,'ジャミ'],
   artist:[4,'ザビエル'],geography:[5,'ガンダム'],physics:[6,'ハッタリ先生']
 };
 
@@ -46,7 +46,7 @@ test('each scheduled practical starts with its instructor, never pupils or PE re
 });
 
 test('on entering a classroom the examiner starts in the open centre aisle, within sight on phones',()=>{
-  for(const exam of ['english','math','artist','geography','physics']){
+  for(const exam of ['mentor','english','math','artist','geography','physics']){
     const {fight,boss}=duel(exam);
     assert.ok(boss.x>468&&boss.x<554,exam+' must start clear of desk groups');
     assert.ok(Math.abs(boss.y-fight.player.y)<20,exam+' should not appear behind the top bar');

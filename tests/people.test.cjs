@@ -239,6 +239,30 @@ test('the lightweight subject teachers retain their classroom or dojo details as
   }
 });
 
+test('new instructors keep their own kit when turning, attacking and falling',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function outfit(coach,dir,pose='guard'){
+    const colors=new Set();
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(i,c){colors.add(c);}}),
+      fill(){colors.add(this.fillStyle);},stroke(){colors.add(this.strokeStyle);}},
+      {get:(o,k)=>o[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach,dir,pose,melee:'fists',swing:.32});
+    return colors;
+  }
+  for(const [coach,details] of Object.entries({
+    pool:['#14243d','#3ad7d2'],pe:['#1e674e'],proof:['#65233d','#eae6da'],
+    mentor:['#14243d','#ffce1b'],relay:['#ca4728','#535355']
+  })){
+    for(const colors of [outfit(coach,-Math.PI/2),outfit(coach,0),outfit(coach,0,'down'),
+      outfit(coach,0,'attack')])
+      for(const color of details)assert.ok(colors.has(color),coach+' wears '+color);
+  }
+  assert.ok(outfit('pool',Math.PI/2).has('#146899'),'tinted goggles');
+  assert.ok(outfit('mentor',Math.PI/2).has('#62251c'),'a smile at the pupil');
+  assert.ok(outfit('proof',Math.PI/2).has('#17181d'),'square frames');
+});
+
 test('Kuramoto keeps his smile, wire glasses and schoolbook as he walks to class',()=>{
   const scene={window:{},Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
@@ -476,6 +500,36 @@ test('Jami strikes with his foot and throws with both hands; the judo coach pull
     assert.ok(Math.abs(move('math','kick',1).x)<18,'the foot returns to guard');
     assert.ok(desk.y<kick.y-12&&desk.x*Math.cos(dir)>32,'the desk leaves the hands at chest height');
     assert.ok(toss.y>move('dojo','throw',.12).y+20,'the lapel grip is pulled down');
+  }
+});
+
+test('both the punching hand and kicking foot track the aim of every human teacher',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  const g=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+  for(const coach of ['pool','pe','proof','mentor','relay','recruit','english','dojo','kendo','math','soccer','artist','physics','turf']){
+    for(const dir of [0,Math.PI])for(const punchSide of [-1,1]){
+      const move=(melee,swing)=>scene.window.JohokuPeople.draw(g,0,0,
+        {kind:'teacher',coach,pose:melee==='kick'?'kick':'attack',punchSide,dir,height:120,melee,swing});
+      const kick=move('kick',.4),jab=move('fists',.32);
+      assert.ok(kick.x*Math.cos(dir)>34&&kick.y<-45,coach+' kicks forward');
+      assert.ok(jab.x*Math.cos(dir)>34&&jab.y<kick.y-10,coach+' punches at chest height');
+      assert.ok(Math.abs(move('kick',1).x)<18&&Math.abs(move('fists',1).x)<30,coach+' recovers');
+    }
+  }
+});
+
+test('the kendo teacher brings his shinai down from above for men and straight out for a thrust',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  const g=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
+  for(const dir of [0,Math.PI]){
+    const hit=(melee,swing)=>scene.window.JohokuPeople.draw(g,0,0,
+      {kind:'teacher',coach:'kendo',pose:'attack',punchSide:-1,dir,height:120,melee,swing});
+    const men=hit('men',.32),thrust=hit('fists',.32);
+    assert.ok(men&&men.y<thrust.y-10,'start the hit above the line of a jab');
+    assert.ok(men.x*Math.cos(dir)>30&&hit('men',.55).y>men.y+10,'follow through in front of the face');
+    assert.ok(Math.abs(hit('men',1).x)<32,'bring both hands back');
   }
 });
 

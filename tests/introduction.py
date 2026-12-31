@@ -82,12 +82,12 @@ with sync_playwright() as pw:
         assert not dialog.count(), "entering the room should not interrupt play"
         chapter = page.locator("#chapter").inner_text()
         assert "中1A組" in chapter and "帰宅部" in chapter
-        assert "見学者名簿を取り返す" in page.locator("#location").inner_text()
-        for term in ("隣の席の小川", "ラグビー部", "全員入部", "腕章", "名簿", "作戦"):
+        assert "二宮先生の見学者名簿" in page.locator("#location").inner_text()
+        for term in ("隣の席の小川", "ラグビー部", "二宮先生", "全員入部", "腕章", "名簿", "作戦"):
             assert term in speech.inner_text(), term
         speech.tap()
         story = dialog.inner_text()
-        for term in ["入試","北野","部活","小川","ラグビー部","ニノキン","見学者名簿を取り返す",
+        for term in ["入試","北野","部活","小川","ラグビー部","ニノキン","二宮先生の見学者名簿",
                      "全員入部","腕章","移動","長押し","範囲技","所属技","口答え","黒板消し","誘い込","没収"]:
             assert term in story, (term,story)
         check_buttons()

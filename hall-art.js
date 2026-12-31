@@ -433,7 +433,7 @@
     }
     g.drawImage(cell,u.x-73,u.y-84,150,122);
   }
-  function study(g,inside,p,time,errand){
+  function study(g,inside,p,time){
     if(inside.service){
       JohokuRooms.service(g,inside,()=>figure(g,p,time,inside.actor,true,89),time);
       return;
@@ -445,12 +445,10 @@
       if(inside.partner){
         const {partner,actor,activity}=inside,{x,y}=partner;
         JohokuPeople.draw(g,x,y,{...partner,t:time,height:98,dir:Math.atan2(actor.y-y,actor.x-x)});
-        if(!errand){
-          g.save();g.textAlign='center';g.font='bold 15px '+serif;
-          g.fillStyle='#171513da';g.fillRect(x-69,y-132,138,23);
-          g.fillStyle='#ffdc8c';g.fillText(JohokuSchool.martial[activity].name+'の先輩',x,y-115);
-          g.restore();
-        }
+        g.save();g.textAlign='center';g.font='bold 15px '+serif;
+        g.fillStyle='#171513da';g.fillRect(x-69,y-132,138,23);
+        g.fillStyle='#ffdc8c';g.fillText(JohokuSchool.martial[activity].name+'の先輩',x,y-115);
+        g.restore();
       }
       if(inside.floor==='infirmary')JohokuPeople.draw(g,540,305,{kind:'passer',height:101,dir:2.57,variant:2,t:time,hasBag:false});
       figure(g,p,time,inside.actor,true,89,false);
@@ -459,7 +457,7 @@
     const a=inside.actor;
     const idle={x:493,y:183,variant:3,dir:.86,phase:0,moving:false};
     const other={x:531,y:222,variant:1,dir:-2.3,phase:0,moving:false};
-    const classmates=inside.classmates&&errand?[]:inside.classmates;
+    const classmates=inside.classmates;
     const people=classmates?classmates.filter(n=>n.seat===undefined):
       [idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48).map(n=>({...n,year:room.year}));
     // Draw at floor depth so a pupil crossing an aisle passes behind the next desk.
