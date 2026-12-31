@@ -24,6 +24,16 @@
 | ![2Dのザビエル戦](screenshots/class-2d.jpg) | ![3Dのザビエル戦](screenshots/class-3d.jpg) |
 | ![2Dのラグビー部との対決](screenshots/pitch-2d.jpg) | ![3Dのラグビー部との対決](screenshots/pitch-3d.jpg) |
 
+## 放送室で音楽を聴く
+
+タイトル左上の **♫** またはプレイ中の **メニュー → 音の設定** から、音楽と効果音を別々に調整できる。「試聴」では、まだ進んでいない場面の曲も聴ける。画面を閉じれば今の場面の曲に戻る。音が出るのは最初のタップやキー操作から。
+
+廊下を曲がっても、2Dと3Dを切り替えても、探索曲「放課後の窓」は続く。教室や通学路で戦闘になると「予鈴まで逃げ切れ」に切り替わり、決着がつくと元の曲の続きに戻る。高３のＭＤの課題では、音を聞き取れるように音楽が止まる。
+
+内蔵曲はタイトル、探索、戦闘、最終戦、文化祭、ゲーセン、卒業の７曲。すべて歌なしのオリジナルで、[楽器と譜面のコード](music.js)からブラウザで演奏する。曲のダウンロードは不要。
+
+手元の校歌などを流したい場合は、**探索曲 → 音源を選ぶ** で歌なしの音声ファイルを指定する。目安はMP3やWAVで６分以内・12 MBまで。音量はこの端末に保存し、選んだ音声はこのページを開いている間だけ端末内で使う。セーブやクラウドには含まれない。
+
 ## 最初の登校
 
 1. 「新規ゲーム」を選ぶ。公開版では先にゲーム用のアカウントを登録するか、「この端末だけで遊ぶ」を選ぶ。[入学届](screenshots/admission.jpg)で５つの顔から１つを選んで名前をつけたら、上板橋駅から「身支度」を済ませて「学校へ歩く」。
@@ -164,7 +174,7 @@ node build.mjs
 node --test tests/*.test.cjs
 ```
 
-操作テストにはPython版PlaywrightとWebKitを使います。テストの一覧とChrome・Firefoxでの追加検証は[プレイテスト手順](.agents/skills/johoku-playtest/SKILL.md)にまとめました。
+操作テストにはPython版PlaywrightとWebKitを使います。音楽の再生と端末音源の切り替えは `python3 -B tests/music.py webkit` で確認できます。テストの一覧とChrome・Firefoxでの追加検証は[プレイテスト手順](.agents/skills/johoku-playtest/SKILL.md)にまとめました。
 
 公開版では `api/saves.js` が認証と保存を担当する。別のVercelプロジェクトに設置するときは、[非公開のVercel Blob](https://vercel.com/docs/vercel-blob/private-storage) を接続し、サーバー用の環境変数で `node server/init.cjs` を一度実行する。認証情報を埋め込んだHTMLを配布しないこと。テスト用の `python3 -B tests/accounts.py` はローカルの一時HTTPSサーバーとメモリ内の記録を使う。
 

@@ -92,6 +92,9 @@ small{font-size:12px;font-weight:700}
   #displayChoice svg{display:none}
 }
 @media(max-height:450px){#displayChoice{top:max(8px,env(safe-area-inset-top))}#displayChoice button{min-height:32px}#files{top:calc(max(8px,env(safe-area-inset-top)) + 48px)}}
+#displayChoice [data-do=audio]{border-left:1px solid #b78c54a6;color:#efca89;min-width:39px}
+#displayChoice [data-do=audio] svg{display:block}
+@media(max-width:760px){#displayChoice [data-do=audio] span{display:none}}
 #files small{color:var(--gold);padding-left:.6em}
 #storageNote{grid-column:1/-1;background:#1e1815ed;color:#fbe2ac;padding:4px 10px;margin-top:7px;max-width:92vw;font:600 12px/1.35 var(--sans)}
 @media(max-width:800px){
@@ -101,7 +104,7 @@ small{font-size:12px;font-weight:700}
   .titleTool{padding:8px 10px}
 }
 @media(max-width:700px) and (orientation:portrait), (max-aspect-ratio:4/5){
-  #titleScreen{padding-top:max(8dvh,env(safe-area-inset-top));padding-bottom:max(6dvh,calc(34px + env(safe-area-inset-bottom)))}
+  #titleScreen{padding-top:max(8dvh,calc(var(--top) + 55px));padding-bottom:max(6dvh,calc(34px + env(safe-area-inset-bottom)))}
   .start{display:flex;flex-direction:column;gap:1.8dvh}
   .titleLinks{display:flex;align-items:center}
   .titleLinks button{padding:9px clamp(6px,2.7vw,16px);font-size:clamp(12px,3.5vw,17px);letter-spacing:.04em}
@@ -292,6 +295,41 @@ dialog.mother .portrait{display:block;width:100%;aspect-ratio:1}
 .choices>button:first-child{margin-right:auto}
 .choices>button:only-child{margin-left:auto;margin-right:0}
 .credentials .choices>button:first-child{margin:0}
+dialog.mixer{width:min(450px,calc(100vw - 30px))}
+.mixer .sheetText{padding:14px 20px 16px}
+.mixer .volumeRow,.mixer .listen,.mixer .walkTrack{display:grid;align-items:center;grid-template-columns:3.2em minmax(0,1fr) 3.25em 3.4em;gap:8px;min-height:48px}
+.mixer input[type=range]{width:100%;margin:0;height:38px;cursor:pointer;appearance:none;background:linear-gradient(to right,#973e26 var(--fill),#cab286 var(--fill)) center/100% 5px no-repeat}
+.mixer input[type=range]::-webkit-slider-thumb{appearance:none;width:19px;height:19px;border:2px solid #653717;box-shadow:inset 0 0 0 1px #fff6cb,0 1px 3px #3322067a;border-radius:50%;background:linear-gradient(#ffe5a5,#b27937)}
+.mixer input[type=range]::-moz-range-thumb{width:16px;height:16px;border:2px solid #653717;box-shadow:inset 0 0 0 1px #fff6cb,0 1px 3px #3322067a;border-radius:50%;background:linear-gradient(#ffe5a5,#b27937)}
+.mixer output{text-align:right;font-variant-numeric:tabular-nums}
+.mixer .sheetText button,.mixer select{padding:6px;white-space:nowrap;border:1px solid #aa8c5e;box-shadow:0 1px #907247;border-radius:2px;font:650 14px/1.4 var(--sans);color:#4c311c;background:linear-gradient(#fff6e1,#e1c995);min-height:36px}
+.mixer .listen{grid-template-columns:3.2em minmax(0,1fr);margin-top:5px}
+.mixer select{background:#fff9e9;color-scheme:light;width:100%;cursor:pointer}
+.mixer .walkTrack{grid-template-columns:3.2em auto auto;justify-content:start;margin-top:12px;padding-top:12px;border-top:1px solid #c6a673}
+.mixer #trackStatus{margin:6px 0 3px;font-size:14px;line-height:1.45}
+.mixer .note{line-height:1.6}
+@media(max-width:420px){
+  .mixer .sheetText{padding:9px 12px 12px;font-size:13px}
+  .mixer .volumeRow,.mixer .listen,.mixer .walkTrack{gap:5px}
+  .mixer .sheetText button,.mixer select{font-size:13px;padding:5px}
+}
+@media(max-height:450px){
+  .mixer .sheetHead{padding-block:6px}
+  .mixer .sheetHead small{display:none}
+  .mixer .sheetText{padding-block:5px}
+  .mixer .choices{padding-bottom:7px}
+  .mixer .volumeRow,.mixer .listen,.mixer .walkTrack{min-height:39px;margin-top:0}
+  .mixer .walkTrack{margin-top:6px;padding-top:6px}
+}
+@media(min-width:520px) and (max-height:390px){
+  dialog.mixer{width:min(740px,calc(100vw - 26px))}
+  .mixer .sheetText{display:grid;grid-template-columns:1.1fr 1fr;column-gap:16px;align-content:center;font-size:13px;padding:8px 12px}
+  .mixer .volumeRow,.mixer .listen{grid-column:1;gap:4px}
+  .mixer .walkTrack{grid-column:2;grid-row:1;margin:0;padding:0;border:0;gap:4px}
+  .mixer #trackStatus{grid-column:2;grid-row:2}
+  .mixer .note{grid-column:2;grid-row:3;line-height:1.45}
+  .mixer .sheetText button,.mixer select{padding:5px;font-size:13px}
+}
 .pause .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .pause .choices>button{margin:0}
 .pause .choices>button.displayMode{padding-inline:4px;gap:4px}
@@ -691,7 +729,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   .atlas .choices{border:0;grid-row:2;grid-column:2}
 }
 </style>
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i+MhDtXu7I1yBiEB37CWVHbSeCU9Mfqkw5yUuUUFFpo=' 'sha256-tjx+p38jn9RIJ8xf5hWrMzQ/vvnoA7fMNV8RLz470TU=' 'sha256-Ous4AJjWR1BGYKz6/LlhwDt1BKT1bYh0n/MmF7x8Xv4=' 'sha256-l78capox2mWOpMRMsh6pKlvW936CRG+Qkr+s5bv98Ec=' 'sha256-bSSOjNIAqeG5SDcTVMn0Or2JyY8MfBerd2suZkZJVIU=' 'sha256-Bg10o6xxCM2X5owlYje+X8w+EgiBRx9QLoA17u9oe10=' 'sha256-IQzqBMAKqbRCqHJyDXY2qMGlaztiNVHCfCMRC+6t25s=' 'sha256-NpJT4jPYFPoAgjXIaC3r9anUVFITmh7I+TfFJeZcyJM=' 'sha256-NYosEtNfkYBFKCc1uzQfVlL626WUaNQpJDdsdK6p1mk=' 'sha256-17jZ1IqULl5ImvcgzIeJgqZuRHbPgfvRxKrDHVlhZRQ=' 'sha256-kl7Qdf0uyKtZoO0+Gj4zIVXY2eLtlS1yTH8iZ0or3Bc=' 'sha256-I430ZV5fIexmC1aakHWK3ggoTyGaubGNSJsYYi4xcIU=' 'sha256-CkVOixP2NHYbk8knVxV1Ay4ezeBt9AFwfFXfhMhtDu8=' 'sha256-g8bJAXnNvXE51fAcENULznyKzGolQk13KfORI+Wq2jo=' 'sha256-eDJ93g7PIiHjQSWI7Yjeq6kh5FQ2UH9FoyAph8+NylQ=' 'sha256-i42wq0X2szzWa09BKdU0FmHvKIlkja+eRGs2TE2ymtU=' 'sha256-4xxK32Ld9Np1iOpslNwaqVZ5djer7s7BujzeeOHsBgs=' 'sha256-EOTV7ysWWmLwEJM/LpNINV7uzNiVabkpqskjYPOtA2U=' 'sha256-foWVk8X6d8jDhqujPUoBvjhOSGucPFwy+pknIoan2GA=' 'sha256-QP092XrxCDjRgWJiNcCdj8eUR+k3tMqRympGCJ/L1KA=' 'sha256-eyj4blCtjvhqsiy00zseVK1HD/eOaUd4oQ9HZJJxZAA=' 'sha256-D5O0q7+t9uQIyfgT2IfAe/mIK1Pmflnywf2hVGoz7sw=' 'sha256-tSKPRGvi2GreUhbsM3eoc4+GftmgoVWr430846ygYWA=' 'sha256-+HhN2Whtydp/pKCYYY8unIpNxgyPDE2Y43ebES/EL0M=' 'sha256-aTrELuWnPmMc80j9GqHcO7lY+Vn6RD93679OLvVxgw8=' 'sha256-fwJoyRDd50al2AbAQJYNHELsOxveikzjj6VBQGTYHBs=' 'sha256-v6aUXBMin13k6FZ6hxOXpodIV0cFa4PQ71jLT8pyy4A=' 'sha256-63ciFpNWVepdZriy0U2x10MlMvRbxoh89TDGdLlsQa4=' 'sha256-Nv9YnzBfMPsoUdQHxjYI8Ud8cw4CQ+hBr+334modZrM=' 'sha256-dKZeM2thK3NMGp/sD5hLmDOKQWH7GR6IpDdy0eDL40c=' 'sha256-9SvJQbwaGL8eP6bqn+LTmmx+8mJN299iaRI0DfkTBVw=' 'sha256-T7lx6hfpVWEiwmMMqUy03TKm1r21Byg7NXYJq/a6hf0=' 'sha256-8oWm2PJTSW1CyT3z/G7NH6DvzmsCjkWn9r2Gjq2Fgdc=' 'sha256-4OhcEGW1ZIhu9D9Js++9oNKRURrYV1W6IoIpaYgIYVM=' 'sha256-KbpdVmQoSdeaL6Jnx/71LwXkqIfuVOB2XOqLo0P3p4U=' 'sha256-NyVHkfnnRHkuFm0O6QKAoCAd9cIy2ptcSKrA9vfViTg=' 'sha256-eTwu0VVRcj1KAf+v6Z4eaAwIyZKasujSXK3LMYklEjU=' 'sha256-QXrAy+MngID4aEWIVb6SYWhfRqqq7VUELIgBjVRXNSA=' 'sha256-QEobl/91Q+R1TOp6TcmXQBJkdJawirrGqkHOEvE4+vk='">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i+MhDtXu7I1yBiEB37CWVHbSeCU9Mfqkw5yUuUUFFpo=' 'sha256-tjx+p38jn9RIJ8xf5hWrMzQ/vvnoA7fMNV8RLz470TU=' 'sha256-Ous4AJjWR1BGYKz6/LlhwDt1BKT1bYh0n/MmF7x8Xv4=' 'sha256-l78capox2mWOpMRMsh6pKlvW936CRG+Qkr+s5bv98Ec=' 'sha256-bSSOjNIAqeG5SDcTVMn0Or2JyY8MfBerd2suZkZJVIU=' 'sha256-Bg10o6xxCM2X5owlYje+X8w+EgiBRx9QLoA17u9oe10=' 'sha256-IQzqBMAKqbRCqHJyDXY2qMGlaztiNVHCfCMRC+6t25s=' 'sha256-NpJT4jPYFPoAgjXIaC3r9anUVFITmh7I+TfFJeZcyJM=' 'sha256-NYosEtNfkYBFKCc1uzQfVlL626WUaNQpJDdsdK6p1mk=' 'sha256-17jZ1IqULl5ImvcgzIeJgqZuRHbPgfvRxKrDHVlhZRQ=' 'sha256-kl7Qdf0uyKtZoO0+Gj4zIVXY2eLtlS1yTH8iZ0or3Bc=' 'sha256-I430ZV5fIexmC1aakHWK3ggoTyGaubGNSJsYYi4xcIU=' 'sha256-CkVOixP2NHYbk8knVxV1Ay4ezeBt9AFwfFXfhMhtDu8=' 'sha256-g8bJAXnNvXE51fAcENULznyKzGolQk13KfORI+Wq2jo=' 'sha256-eDJ93g7PIiHjQSWI7Yjeq6kh5FQ2UH9FoyAph8+NylQ=' 'sha256-i42wq0X2szzWa09BKdU0FmHvKIlkja+eRGs2TE2ymtU=' 'sha256-4xxK32Ld9Np1iOpslNwaqVZ5djer7s7BujzeeOHsBgs=' 'sha256-EOTV7ysWWmLwEJM/LpNINV7uzNiVabkpqskjYPOtA2U=' 'sha256-foWVk8X6d8jDhqujPUoBvjhOSGucPFwy+pknIoan2GA=' 'sha256-QP092XrxCDjRgWJiNcCdj8eUR+k3tMqRympGCJ/L1KA=' 'sha256-eyj4blCtjvhqsiy00zseVK1HD/eOaUd4oQ9HZJJxZAA=' 'sha256-D5O0q7+t9uQIyfgT2IfAe/mIK1Pmflnywf2hVGoz7sw=' 'sha256-tSKPRGvi2GreUhbsM3eoc4+GftmgoVWr430846ygYWA=' 'sha256-mRX5tWxdLzO2Jkt84J3ITyhAIcyFgfLXgfmYPl2ZoLA=' 'sha256-B4iwn08l6syYo0ZpwcH4qSr8s0skdSt7kIQAob7YHoI=' 'sha256-aTrELuWnPmMc80j9GqHcO7lY+Vn6RD93679OLvVxgw8=' 'sha256-fwJoyRDd50al2AbAQJYNHELsOxveikzjj6VBQGTYHBs=' 'sha256-v6aUXBMin13k6FZ6hxOXpodIV0cFa4PQ71jLT8pyy4A=' 'sha256-63ciFpNWVepdZriy0U2x10MlMvRbxoh89TDGdLlsQa4=' 'sha256-Nv9YnzBfMPsoUdQHxjYI8Ud8cw4CQ+hBr+334modZrM=' 'sha256-dKZeM2thK3NMGp/sD5hLmDOKQWH7GR6IpDdy0eDL40c=' 'sha256-9SvJQbwaGL8eP6bqn+LTmmx+8mJN299iaRI0DfkTBVw=' 'sha256-T7lx6hfpVWEiwmMMqUy03TKm1r21Byg7NXYJq/a6hf0=' 'sha256-8oWm2PJTSW1CyT3z/G7NH6DvzmsCjkWn9r2Gjq2Fgdc=' 'sha256-4OhcEGW1ZIhu9D9Js++9oNKRURrYV1W6IoIpaYgIYVM=' 'sha256-KbpdVmQoSdeaL6Jnx/71LwXkqIfuVOB2XOqLo0P3p4U=' 'sha256-NyVHkfnnRHkuFm0O6QKAoCAd9cIy2ptcSKrA9vfViTg=' 'sha256-eTwu0VVRcj1KAf+v6Z4eaAwIyZKasujSXK3LMYklEjU=' 'sha256-QXrAy+MngID4aEWIVb6SYWhfRqqq7VUELIgBjVRXNSA=' 'sha256-rEyjKIujd/TuY/mvmBjCT94B8DGRXIhVFu1O6QOme6w='">
 </head>
 <body>
 <main id="game" data-view="title">
@@ -703,7 +741,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       <h1 id="gameTitle">J北学園</h1>
       <div class="subtitle">仁義なき六年間</div>
     </div>
-    <div id="displayChoice" role="group" aria-label="ゲームの表示">
+    <div id="displayChoice" role="group" aria-label="表示と音の設定">
       <button type="button" data-do="2d" aria-label="2D 軽量" aria-pressed="false">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8 12 3 22 8 12 13Z M2 12 12 17 22 12 M2 16 12 21 22 16"/></svg>
         2D<span>軽量</span>
@@ -711,6 +749,10 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       <button type="button" data-do="3d" aria-label="3D 立体" aria-pressed="true">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2.5 7 12 2 21.5 7V17L12 22 2.5 17Z M2.5 7 12 12 21.5 7 M12 12V22"/></svg>
         3D<span>立体</span>
+      </button>
+      <button type="button" data-do="audio" aria-label="音の設定" title="音の設定">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17V5l12-3v12M9 9l12-3"/><ellipse cx="5.7" cy="17.7" rx="3.4" ry="2.8"/><ellipse cx="17.7" cy="14.7" rx="3.4" ry="2.8"/></svg>
+        <span>音</span>
       </button>
     </div>
     <button type="button" class="titleTool" id="files" data-do="slots" aria-label="セーブ一覧" hidden>セーブ一覧</button>
@@ -21227,7 +21269,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     };
   }
 
-  function create(context) {
+  function create(context, destination = context.destination) {
     const rate = Math.min(context.sampleRate, 48000);
     const samples = seconds => Math.ceil(seconds * rate);
     const cache = new Map(), last = new Map();
@@ -21479,12 +21521,455 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       const source = context.createBufferSource();
       source.buffer = buffer(cue, count);
       if (cue !== 'chairs') source.playbackRate.value = .96 + .08 * vary();
-      source.connect(context.destination);
+      source.connect(destination);
       source.start();
     };
   }
 
   window.JohokuSounds = {create};
+})();
+</script>
+<script>
+// music.js
+// Original instrumental score. Durations in the parts are eighth notes.
+// "-" holds the preceding note and "." leaves space for the other players.
+(() => {
+  'use strict';
+
+  const titles = {
+    title:'始業前の光', explore:'放課後の窓', battle:'予鈴まで逃げ切れ',
+    final:'最後の点呼', festival:'模擬店通り', arcade:'百円玉の宇宙', graduation:'六年分の帰り道'
+  };
+
+  function cue(view, fight, stage, errand, year, memory) {
+    if (fight) return stage?.kind === 'turf' ? 'final' : 'battle';
+    if (errand && year === 6) return null;
+    if (view === 'memory' && memory?.battle) return 'battle';
+    if (view === 'title' || view === 'album') return 'title';
+    if (view === 'preparation' || view === 'festival') return 'festival';
+    if (view === 'graduation' || view === 'ending') return 'graduation';
+    if (view === 'arcade') return 'arcade';
+    return 'explore';
+  }
+
+  const pitch = s => 12 * (1 + Number(s.at(-1))) + 'C D EF G A B'.indexOf(s[0]) + (s[1] === '#' ? 1 : 0);
+  // Bass followed by four inner voices. Stay close to common tones between chords.
+  const chords = {
+    G:'G2 D3 B3 D4 G4', G9:'G2 D3 A3 B3 D4', GB:'B2 G3 B3 D4 G4',
+    Em:'E2 B2 G3 B3 E4', Em7:'E2 G3 B3 D4 G4', C:'C2 G3 C4 E4 G4',
+    C9:'C2 G3 C4 D4 E4', CM:'C2 G3 B3 E4 G4',
+    Am:'A2 E3 A3 C4 E4', Am7:'A2 G3 A3 C4 E4', Bm:'B2 F#3 B3 D4 F#4',
+    B7:'B2 F#3 A3 D#4 F#4', D:'D2 A3 D4 F#4 A4', DF:'F#2 A3 D4 F#4 A4',
+    Ds:'D2 A3 C4 D4 G4', D7:'D2 A3 C4 D4 F#4', D9:'D2 A3 D4 E4 F#4',
+    F:'F2 C3 A3 C4 F4', FM:'F2 A3 C4 E4 A4',
+    A7:'A2 G3 A3 C#4 E4', E7:'E2 G#3 B3 D4 E4', Dm:'D2 A3 C4 D4 F4',
+    G7:'G2 F3 B3 D4 G4', C6:'C2 G3 A3 C4 E4', AmE:'E2 A3 C4 E4 A4',
+    Es:'E2 A3 B3 D4 E4', GM:'G2 F#3 B3 D4 G4'
+  };
+  for (const k in chords) chords[k] = chords[k].split(' ').map(pitch);
+
+  function score(bpm, beats, progression, melody) {
+    const harmony = progression.split(' ').map(key => chords[key]);
+    const lines = melody.split('|').map(bar => bar.trim().split(/\s+/));
+    if (lines.length !== harmony.length || lines.some(line => line.length !== beats * 2) || harmony.includes(undefined))
+      throw Error('Check the meter or chord in the score');
+    return {bpm, beats, harmony, lines};
+  }
+
+  const scores = {
+    title:score(76, 3, 'Em7 CM G9 D9 Em7 Am7 Ds D7',
+      'E5 - B4 D5 - - | G5 - - E5 D5 B4 | A4 - B4 - D5 - | F#5 - - - . A4 |'+
+      'B4 E5 - - D5 G4 | C5 - - B4 A4 E4 | G4 - A4 - C5 - | A4 - - - . D5'),
+    explore:score(88, 4,
+      'G9 DF Em7 Bm C GB Am7 D7 G CM Bm Em7 Am7 GB C9 D '+
+      'Em7 Bm CM G9 Am7 Em F Ds G9 DF Em7 D C9 GB Am7 D7',
+      'B4 - D5 - - A4 G4 A4 | F#4 - - A4 D5 - . D5 | E5 - B4 D5 - - G4 A4 | B4 - - - . F#4 G4 A4 |'+
+      'G4 - E5 - D5 C5 - B4 | D5 - G4 - - B4 A4 G4 | E4 - G4 A4 C5 - B4 A4 | A4 - - - . D4 F#4 A4 |'+
+      'G4 B4 - D5 - - B4 G4 | E4 - G4 B4 - - A4 G4 | F#4 - D5 - C5 B4 - A4 | B4 - - - . G4 B4 D5 |'+
+      'E5 - - C5 B4 A4 - G4 | D5 - B4 - G4 - B4 D5 | C5 - G4 A4 E5 - D5 C5 | A4 - - - - . B4 D5 |'+
+      'E5 - B4 D5 - - G5 - | F#5 - - D5 B4 - . A4 | G4 - C5 - B4 D5 E5 - | D5 - - - B4 A4 - G4 |'+
+      'C5 - A4 C5 E5 - - G5 | B4 - - A4 G4 - E4 - | A4 - C5 - - G4 A4 C5 | D5 - - - . A4 D5 E5 |'+
+      'G5 - - F#5 D5 - A4 B4 | A4 - D5 - C5 A4 - F#4 | G4 - E5 D5 - B4 G4 B4 | A4 - - D5 - - . A4 |'+
+      'G4 - C5 D5 E5 - C5 B4 | D5 - - G4 B4 - A4 G4 | E4 - A4 - C5 - B4 A4 | F#4 - - E4 D4 - . D5'),
+    battle:score(146, 4, 'Em Em C D Em G Am B7 Em D C B7 Am G B7 B7',
+      'E4 B4 - E5 - . D5 B4 | G4 - . E4 F#4 G4 B4 - | C5 - G4 C5 - E5 D5 C5 | A4 - - . F#4 A4 D5 - |'+
+      'B4 - E5 F#5 G5 - . B4 | D5 - G4 - A4 B4 D5 - | E5 - C5 B4 A4 - E4 F#4 | D#4 - B4 - . F#4 A4 B4 |'+
+      'E5 - . B4 D5 E5 - G5 | F#5 - D5 A4 - . D5 - | E5 G5 - E5 - C5 G4 - | B4 - F#4 D#4 - - . B3 |'+
+      'E4 A4 - C5 - A4 C5 E5 | D5 - B4 D5 - G5 - D5 | F#5 - - D#5 B4 - A4 F#4 | B4 - . A4 F#4 D#4 B3 -'),
+    final:score(118, 4, 'Am Am F E7 Am G F Es Dm AmE F G7 Dm F E7 E7',
+      'A3 - E4 A4 - - . E4 | C5 - - B4 A4 E4 C4 - | F4 - C5 - - A4 F4 G4 | G#4 - - - B4 - . E4 |'+
+      'A4 - E5 C5 - - B4 A4 | D5 - - B4 G4 D4 - G4 | F4 A4 - C5 F5 - E5 C5 | B4 - - - - . A4 B4 |'+
+      'D5 - - A4 F4 - D4 A4 | C5 - . E5 - - C5 B4 | A4 - C5 D5 - C5 F5 - | G5 - - D5 - B4 G4 D4 |'+
+      'A4 F4 - D4 - A4 C5 D5 | F5 - C5 A4 - - G4 F4 | G#4 - - B4 E5 - - D5 | B4 - G#4 E4 - . B3 E4'),
+    festival:score(114, 4, 'C6 A7 Dm G7 Em7 A7 Dm G7 FM G7 Em7 A7 Dm G7 C6 G7',
+      '. G4 C5 - E5 - D5 C5 | E5 - . C#5 - A4 G4 E4 | F4 A4 - C5 - E5 F5 - | D5 - B4 G4 - . D4 F4 |'+
+      'G4 B4 - D5 - . B4 G4 | A4 C#5 E5 - G5 - E5 C#5 | F5 - . D5 - F4 A4 C5 | B4 - - . G4 B4 C5 D5 |'+
+      'E5 - C5 A4 - G4 A4 C5 | D5 - . G4 F4 G4 B4 - | D5 - E5 - B4 G4 - E4 | A4 - C#5 E5 - G5 F5 E5 |'+
+      'D5 - A4 D5 - C5 A4 F4 | B4 D5 - F5 - E5 D5 B4 | C5 - - G4 E4 G4 - A4 | B4 - . A4 G4 - D4 -'),
+    arcade:score(156, 4, 'Am F G Em Am F G E7 C G Dm Am F Dm E7 E7',
+      'A4 C5 E5 - A5 E5 C5 E5 | F5 - C5 A4 G4 A4 C5 - | B4 D5 - G5 - D5 B4 G4 | E4 G4 B4 - G4 B4 E5 G5 |'+
+      'A5 - E5 A5 - E5 C5 - | F5 C5 A4 - F4 G4 A4 C5 | D5 - G5 D5 B4 - D5 B4 | E5 - . B4 G#4 B4 - E4 |'+
+      'G4 C5 E5 G5 - C5 E5 - | D5 - B4 G4 B4 D5 G5 - | A5 - F5 D5 F5 - A4 C5 | E5 - C5 - . E4 A4 C5 |'+
+      'F5 E5 - C5 A4 - F4 A4 | D5 F5 - D5 A4 C5 D5 - | B4 - G#4 B4 E5 - D5 B4 | G#4 - E4 - B4 G#4 E4 -'),
+    graduation:score(70, 3, 'CM G9 Am7 Em7 C GB Am7 D7 Em7 CM G9 B7 C9 D7 G GM',
+      'E5 - B4 D5 - - | G5 - - E5 D5 B4 | C5 - - A4 E4 G4 | B4 - - - . B4 |'+
+      'G4 - E5 - D5 C5 | D5 - - B4 A4 G4 | E4 - G4 A4 C5 - | F#4 - - - . A4 |'+
+      'B4 - G5 - F#5 E5 | E5 - D5 - C5 B4 | A4 - B4 - D5 - | D#5 - - F#4 B4 D#5 |'+
+      'E5 - - D5 C5 G4 | A4 - D5 - A4 F#4 | G4 - - - . D4 | B3 - - - - .')
+  };
+
+  // Timbres share a small wavetable. The upper partials of a struck note die
+  // first. Two very slightly different oscillators make the bowed parts breathe.
+  const rate = 24000, cycle = 4096, mask = cycle - 1;
+  const sine = Float32Array.from({length:cycle}, (_,i) => Math.sin(i * 2 * Math.PI / cycle));
+  function instrument(attack, release, decay, spread, harmonics) {
+    const wave = new Float32Array(cycle);
+    for (let i=0; i<cycle; i++)
+      for (let k=0; k<harmonics.length; k++) wave[i] += harmonics[k]*sine[i*(k+1) & mask];
+    return {attack, release, decay, spread, wave};
+  }
+  const voices = {
+    piano:instrument(.003, .72, 1.85, .0023, [.72,.42,.23,.13,.089,.11,.13,.08,.02,.045,.06,.04]),
+    bell:instrument(.005, .89, 2.21, .001, [.86,.08,.025,.11,0,.04]),
+    reed:instrument(.079, .21, .41, .0026, [.64,.195,.224,.087,.026,.018,.019,.008]),
+    horn:instrument(.063, .19, .31, .0038, [.71,.4,.21,.115,.07,.045,.025,.015]),
+    bow:instrument(.165, .42, .12, .0049, [.72,.42,.28,.18,.15,.14,.065,.1,.035,.044]),
+    spiccato:instrument(.013, .125, 2.1, .0031, [.8,.41,.31,.25,.24,.18,.14,.14,.045,.08]),
+    bass:instrument(.011, .18, 1.15, .0006, [.92,.42,.15,.086,.032,.022]),
+    pulse:instrument(.003, .045, .5, 0, [.77,0,.26,0,.15,0,.11,0,.082,0,.06]),
+    pixel:instrument(.005, .08, 2, 0, [.62,.47,.19,0,.16,.115,.09,0,.07])
+  };
+
+  function drum(kind, seconds) {
+    const data = new Float32Array(Math.round(rate * seconds));
+    let seed=243, phase=0, low=0, env=1, bend=1;
+    const decay=Math.exp(-6/data.length), drop=Math.exp(-1/(rate*.025));
+    const freq = {kick:58, tom:107, rim:189, tick:0}[kind];
+    for (let i=0; i<data.length; i++) {
+      seed = (Math.imul(1664525,seed)+1013904223)>>>0;
+      const noise = seed/2147483648-1;
+      low += .58*(noise-low);
+      phase += cycle/rate*(freq + bend*(kind==='kick' ? 132 : 52));
+      const head = sine[phase & mask] + .22*sine[phase*1.58 & mask];
+      let hit;
+      if (kind === 'tick') hit = noise-low;
+      else if (kind === 'rim') hit = .58*head*env + (noise-.56*low)*.86;
+      else hit = head + .18*bend*noise;
+      data[i] = hit*env*Math.min(1,i/29);
+      env*=decay;
+      bend*=drop;
+    }
+    return data;
+  }
+  const drums = {kick:drum('kick',.41),tom:drum('tom',.50),rim:drum('rim',.29),tick:drum('tick',.123)};
+
+  // A bar is mixed only when it comes into earshot. Keep releases and room
+  // reflections in the next bar, including the last-to-first loop boundary.
+  function render(id, firstBar=0) {
+    const {bpm, beats, harmony, lines} = scores[id];
+    const unit = 30 / bpm * rate, frames = Math.round(2*beats*unit);
+    const block = () => new Float32Array(frames+rate);
+    let left=block(), right=block(), bar=firstBar;
+    const room=[821,1181,1717,2293].map(n=>new Float32Array(n));
+    let a=0,b=0,d=0,e=0,w=0,x=0,y=0,z=0;
+    const gain={title:1,explore:1,battle:.665,final:.64,festival:.91,arcade:.74,graduation:1.02}[id];
+
+    function note(voice, pitch, time, length, velocity, pan=0) {
+      const {attack,release,decay,spread,wave} = voices[voice];
+      const step = cycle*440/rate * 2**((pitch-69)/12);
+      const jitter=(pitch*13+Math.round(time*41)+bar*17)%23;
+      const start=Math.round(time*unit)+(id==='arcade' ? 0 : jitter*12), hold=Math.round(length*unit);
+      const duration = Math.min(hold+Math.round(release*rate),left.length-start);
+      const level=.109*velocity*(.955+jitter*.004);
+      const L=level*Math.sqrt(1-pan), R=level*Math.sqrt(1+pan);
+      const rise=1/Math.min(.7*hold,attack*rate), fall=1/(release*rate);
+      const damp=Math.exp(-decay/rate), fade=Math.exp(-3.5/rate);
+      const breath=voice==='reed'||voice==='bow'||voice==='horn';
+      const keys=voice==='piano'||voice==='bell';
+      const fast=Math.exp(-12/rate), ring=voice==='piano' ? 3.008 : 2.707;
+      let x=0,y=0,amp=1,bright=1,hammer=1,mod=pitch*137;
+      for(let i=0;i<duration;i++){
+        const t=start+i;
+        let v=.57*wave[x & mask]+.43*wave[y & mask];
+        if (breath) {
+          const vibrato=(1-bright)*sine[mod & mask];
+          const drift=.0034*vibrato-.006*hammer;
+          x+=step*(1+drift);
+          y+=step*(1+spread-drift*.63);
+          mod+=cycle/rate*(4.45+(pitch+jitter)%7*.16);
+          v*=.94-.26*hammer+.095*vibrato;
+        } else {
+          if (keys) {
+            // Two strings, a short felt strike and a slightly stretched partial.
+            const body=.50*sine[x & mask]+.33*sine[y & mask]+.28*sine[2*y & mask];
+            v=v*hammer+body*(1-hammer)+bright*(.21*sine[x*ring & mask]+.1*sine[5.046*y & mask]);
+          } else v=sine[x & mask]*(1-bright)*.72+bright*v;
+          x+=step;
+          y+=step*(1+spread);
+        }
+        const tail=i<hold ? 1 : 1-(i-hold)*fall;
+        const sample=v*amp*Math.min(1,i*rise)*tail*tail;
+        left[t]+=sample*L;
+        right[t]+=sample*R;
+        amp*=damp;
+        bright*=fade;
+        hammer*=fast;
+      }
+    }
+
+    function hit(kind, time, velocity, pan=0) {
+      const drum=drums[kind], start=Math.round(time*unit);
+      const L=.112*velocity*Math.sqrt(1-pan), R=.112*velocity*Math.sqrt(1+pan);
+      for(let i=0;i<drum.length;i++){
+        left[start+i]+=L*drum[i];
+        right[start+i]+=R*drum[i];
+      }
+    }
+
+    function next() {
+      arrange(id,bar,lines[bar],harmony[bar],note,hit);
+      const l=left.subarray(0,frames), r=right.subarray(0,frames);
+      const tailL=left.subarray(frames), tailR=right.subarray(frames);
+      left=block();
+      right=block();
+      left.set(tailL);
+      right.set(tailR);
+      // Four crossed delays diffuse sustained notes, without a reverb asset.
+      const send=id==='arcade' ? .048 : .193, feedback=id==='arcade' ? .12 : .34;
+      const [r1,r2,r3,r4]=room;
+      for(let i=0;i<frames;i++){
+        w+=.66*(r1[a]-w);
+        x+=.61*(r2[b]-x);
+        y+=.57*(r3[d]-y);
+        z+=.49*(r4[e]-z);
+        r1[a]=l[i]+feedback*(w+x+y+z);
+        r2[b]=r[i]+feedback*(w-x+y-z);
+        r3[d]=l[i]+feedback*(w+x-y-z);
+        r4[e]=r[i]+feedback*(w-x-y+z);
+        l[i]=gain*(l[i]+send*(x+y));
+        r[i]=gain*(r[i]+send*(w-z));
+        if(++a===r1.length)a=0;
+        if(++b===r2.length)b=0;
+        if(++d===r3.length)d=0;
+        if(++e===r4.length)e=0;
+      }
+      bar=(bar+1)%harmony.length;
+      return [l,r];
+    }
+    return {next,rate,bars:harmony.length};
+  }
+
+  function arrange(id, bar, line, c, note, hit) {
+    const odd = bar%2, fourth = bar%4===3, fill = bar%8===7;
+    const final = id==='final', fast = final || id==='battle';
+    const middle = bar>=16 && bar<24;
+    let lead = 'piano';
+    if (id==='explore') lead = bar<8 ? 'reed' : bar<16 ? 'piano' : middle ? 'horn' : 'reed';
+    if (fast) lead = 'horn';
+    if (id==='arcade') lead = 'pulse';
+    if (id==='festival') lead = bar<8 ? 'piano' : 'reed';
+    if (id==='graduation' && bar>=8) lead = 'reed';
+
+    for (let i=0; i<line.length; i++) {
+      if (line[i]==='.' || line[i]==='-') continue;
+      const key=pitch(line[i]);
+      let n=1;
+      while (line[i+n]==='-') n++;
+      const at=i+(id==='festival' && i%2 ? .17 : 0);
+      const volume=(i%2 ? .54 : .63) + (n>1 ? .048 : 0);
+      note(lead,key,at,n*(fast ? .81 : .94),volume,.08);
+      if (fast && (i===0||n>1)) note('spiccato',key-12,i,n*.78,.46,-.33);
+      if (id==='explore' && bar>=24 && n>1) note('piano',key,.025+i,n,.32,-.26);
+      if (id==='title' && i===0) note('bell',key+12,0,2,.23,.35);
+      if (id==='arcade' && i<6) note('pixel',key,i+1.5,n*.58,.19,-.55);
+    }
+
+    function strings(length, velocity) {
+      for(const k of [1,2,3,4]) note('bow',c[k],k*.027,length-.18,velocity,k%2 ? .59 : -.54);
+    }
+    function keys(pattern, velocity, spacing=1) {
+      pattern.forEach((k,i)=>{
+        if (k) note('piano',c[k],i*spacing+.035,1.63*spacing,velocity*(i%2 ? .73 : 1),k%2 ? -.37 : .39);
+      });
+    }
+
+    if (id==='title' || id==='graduation') {
+      note('piano',c[0]+12,0,4,.5,-.37);
+      keys(odd ? [0,2,4,3,2,1] : [0,1,2,3,0,4],.28);
+      if (id==='title'||bar>=4) strings(6,bar===15 ? .092 : .152);
+      if (id==='graduation' && bar>=4) note('bow',c[0],0,5.91,.38,.15);
+      if (id==='graduation' && (bar===0||bar===14)) note('bell',pitch(line[0])+12,0,3,.22,.41);
+    } else if (id==='explore') {
+      note('bass',c[0],0,3.9,.55);
+      note('bass',odd ? c[0]+12 : c[0]+7,4,fourth ? 2 : 3.35,.36,-.13);
+      if (fourth) note('piano',c[0]+12,6.14,1.7,.29,-.22);
+      if (middle) keys([1,2,3,2,1,3,4,3],.245);
+      else if (bar<8 || bar>=24) keys(odd ? [0,2,4,3,0,1,2,0] : [1,0,3,4,2,0,3,2],.27);
+      else keys([1,3,2,4],.225,2);
+      if (bar>=4 && bar<31) strings(8,middle ? .16 : .125);
+      if ((bar>=8 && bar<16) || bar>=24) {
+        note('reed',c[2],.05,3.47,.248,-.51);
+        note('reed',c[odd ? 1 : 3],4.12,3.3,.24,-.43);
+      }
+      if (bar%8===0) note('bell',c[3]+12,.08,2.1,.165,.47);
+      if (middle) {hit('tom',0,.26);hit('rim',4,.113,-.2);}
+    } else if (fast) {
+      // 3+3+2 in the chase. The last duel answers with a low half-time march.
+      const accent=final ? [0,2.5,4,6] : [0,3,6];
+      for(let i=0;i<8;i++){
+        const strong=accent.includes(i);
+        note('spiccato',c[strong ? 1 : 2+(i+odd)%2],i,.6,strong ? .53 : .34,odd ? .48 : -.48);
+        if (strong || !final) note('bass',c[0]+(strong ? 0 : 12),i,final ? 1.6 : .68,strong ? .69 : .36);
+        hit('tick',i,strong ? .247 : .13,i%2 ? .42 : -.27);
+        if (!final && i%2) hit('tick',i+.5,.09,.31);
+      }
+      if (final) {
+        strings(8,.15);
+        note('bow',c[0],.04,7.9,.37,.04);
+        for(const t of [0,2.5,4,6]) hit('tom',t,t===0 ? .82 : .62,t%2 ? -.31 : .29);
+      }
+      for(const t of accent) hit('kick',t,t===0 ? .87 : .68);
+      for(const t of final ? [4] : [2,6]){
+        hit('rim',t-.062,.25,-.36);
+        hit('rim',t,.62,.13);
+      }
+      if (fourth) for(const t of fill ? [4.5,5,5.5,6,6.5,7,7.5] : [5,5.5,7.5]) hit('tom',t,.35+t*.047,(t-6)*.34);
+      if (bar>=8 && !final) for(const t of [0,3,6]) note('piano',c[4]+12,t,.64,.33,.47);
+    } else if (id==='festival') {
+      note('bass',c[0],0,2.6,.55);
+      note('bass',c[0]+7,3.16,.69,.35);
+      note('bass',c[0]+12,4,2.6,.43);
+      for (const t of odd ? [1.16,4,6] : [0,3.16,5.16])
+        for(const k of [1,2,3,4]) note('piano',c[k],t+.015*k,.72,.215,k%2 ? .46 : -.43);
+      for (const t of [0,2,3.16,4,6,7.16]) hit('tick',t,t%2 ? .135 : .18,.36);
+      for (const t of [2,6]) hit('rim',t,.295,-.34);
+      hit('kick',0,.46);
+      hit('kick',4,.31);
+      if (fourth) hit('tom',7.16,.34);
+    } else {
+      for(let i=0;i<16;i++){
+        note('pixel',c[1+i%4]+12,i/2,.295,.155,i%2 ? .49 : -.51);
+        if(i%2===0)note('pulse',c[0]+(i%4 ? 12 : 0),i/2,.69,.36);
+        if(i%4===0)hit(i%8 ? 'rim' : 'kick',i/2,.44);
+        if(i%2===1)hit('tick',i/2,.15);
+      }
+    }
+  }
+
+  function create(context) {
+    const volumeBus=context.createGain(), focus=context.createGain();
+    focus.connect(volumeBus);
+    volumeBus.connect(context.destination);
+    let current=null, localBuffer=null, localLevel=1, position=0, timer=null;
+
+    function volume(percent) {
+      volumeBus.gain.setTargetAtTime(percent/100,context.currentTime,.017);
+    }
+    function duck() {
+      const t=context.currentTime;
+      focus.gain.cancelScheduledValues(t);
+      focus.gain.setTargetAtTime(.09,t,.012);
+      focus.gain.setTargetAtTime(1,t+1.08,.23);
+    }
+
+    function stop(fade) {
+      if (!current) return;
+      const {name,from,start,duration,bus,sources}=current;
+      clearTimeout(timer);
+      const t=context.currentTime;
+      if (name==='explore') position=(from+Math.max(0,t-start))%duration;
+      bus.gain.setTargetAtTime(0,t,fade/5);
+      for (const source of sources) source.stop(t+fade);
+      current=null;
+    }
+
+    function play(name) {
+      if (name===(current?.name??null)) return;
+      const combat=name==='battle' || name==='final';
+      const fade=!name ? .055 : combat ? .19 : .52;
+      stop(fade);
+      if (!name) return;
+      const local=name==='explore' && localBuffer;
+      const from=name==='explore' ? position : 0;
+      const bus=context.createGain(), sources=new Set();
+      bus.gain.value=0;
+      bus.connect(focus);
+      const deck=current={name,bus,sources,from};
+      function start(buffer,at,offset,loop) {
+        const node=context.createBufferSource();
+        node.buffer=buffer;
+        node.loop=loop;
+        sources.add(node);
+        node.onended=()=>{
+          sources.delete(node);
+          node.disconnect();
+          if (!sources.size && current!==deck) bus.disconnect();
+        };
+        node.connect(bus);
+        node.start(at,offset);
+      }
+      if (local) {
+        deck.start=context.currentTime;
+        deck.duration=local.duration;
+        bus.gain.setTargetAtTime(localLevel,deck.start,fade/4);
+        start(local,deck.start,from,true);
+        return;
+      }
+
+      // Use the audio clock. The visual frame rate and slow map loads must
+      // not set the tempo. At most two bars are queued for the current cue.
+      const {beats,bpm,harmony}=scores[name];
+      const span=Math.round(rate*beats*60/bpm)/rate;
+      const part=render(name,Math.floor(from/span)%harmony.length);
+      deck.duration=span*part.bars;
+      let next=0, offset=from%span;
+      function queue() {
+        if (current!==deck) return;
+        // The saved position may be only milliseconds before a bar line.
+        while (next-context.currentTime<=.65) {
+          const [l,r]=part.next(), buffer=context.createBuffer(2,l.length,rate);
+          buffer.getChannelData(0).set(l);
+          buffer.getChannelData(1).set(r);
+          if (!next) {
+            deck.start=next=context.currentTime;
+            bus.gain.setTargetAtTime(1,next,fade/5);
+          }
+          // If a long frame exhausted the queue, the silence was not music.
+          const late=Math.max(0,context.currentTime-next);
+          deck.start+=late;
+          next+=late;
+          start(buffer,next,offset,false);
+          next+=buffer.duration-offset;
+          offset=0;
+        }
+        timer=setTimeout(queue,Math.max(15,(next-context.currentTime-.62)*1000));
+      }
+      queue();
+    }
+
+    function local(buffer) {
+      const walking=current?.name==='explore';
+      if (walking) stop(.22);
+      localBuffer=buffer;
+      if (buffer) {
+        // Sample a small fraction once to match the score's RMS. Only attenuate.
+        let power=0, count=0;
+        for (let channel=0;channel<buffer.numberOfChannels;channel++) {
+          const data=buffer.getChannelData(channel);
+          for (let i=0;i<data.length;i+=127) {
+            power+=data[i]*data[i];
+            count++;
+          }
+        }
+        localLevel=.034/Math.max(.034,Math.sqrt(power/count));
+      }
+      position=0;
+      if (walking) play('explore');
+    }
+    return {play,volume,duck,local};
+  }
+
+  window.JohokuMusic={cue,render,create,titles};
 })();
 </script>
 <script>
@@ -32673,31 +33158,157 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   let beforeLoss=null,trip=null,fight=null,practice='',stage=null,arcade=null,sceneStep=0;
   let auto=0,waypoint=null,fireFinger=null,rightFinger=null,finger=null,aim=null,axis=null,fireTap=false,secondaryFire=false;
   let menuItems=[],back=null,subtitle='',dockState='',faceState='',lastHud=-1,shownChalk=-1,shownWeapon=-1;
-  let audio=null,play=null,muted=false;
-  try{muted=localStorage.getItem(key+'.mute')==='1';}catch{}
-
+  // The device's mixer is independent of cloud accounts and character slots.
+  const levels={music:62,effects:100};
+  let audio=null,effectsBus=null,play=null,music=null,pageAway=false,trackName='';
+  try{
+    const silent=storage?.getItem(key+'.mute')==='1';
+    for(const k in levels){
+      const value=storage?.getItem(key+'.'+k);
+      if(value!=null&&/^\d{1,3}$/.test(value))levels[k]=clamp(Number(value),0,100);
+      else if(silent)levels[k]=0;
+    }
+  }catch{}
   function enableAudio(){
-    if(muted||!window.AudioContext)return;
-    try{
-      if(!audio){
-        audio=new AudioContext();
-        play=JohokuSounds.create(audio);
-      }
-      if(audio.state==='suspended')audio.resume().catch(()=>{});
-    }catch{muted=true;}
+    if(document.hidden||pageAway||!window.AudioContext||(!levels.music&&!levels.effects))return;
+    if(!audio){
+      try{audio=new AudioContext();}catch{return;}
+      effectsBus=audio.createGain();
+      effectsBus.gain.value=levels.effects/100;
+      effectsBus.connect(audio.destination);
+      play=JohokuSounds.create(audio,effectsBus);
+      music=JohokuMusic.create(audio);
+      music.volume(levels.music);
+    }
+    if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
   }
   function sound(cue,n){
-    if(!muted&&!document.hidden)play?.(cue,n);
+    if(levels.effects&&!document.hidden&&!pageAway){
+      if(cue==='chairs')music?.duck();
+      play?.(cue,n);
+    }
   }
-  function toggleSound(){
-    muted=!muted;
-    if(muted)audio?.suspend().catch(()=>{});
-    else {enableAudio();sound('tap');}
-    try{localStorage.setItem(key+'.mute',muted?'1':'0');}catch{}
-    menu();
+  function sceneMusic(){
+    return JohokuMusic.cue(view,fight,stage,errand,p.year,memory);
   }
-  document.addEventListener('pointerdown',enableAudio,true);
-  document.addEventListener('keydown',enableAudio,true);
+  function syncMusic(){
+    if(!music)return;
+    const preview=sheet.open&&sheet.classList.contains('mixer')&&byId('audition').value;
+    music.play(!levels.music||document.hidden||pageAway?null:preview||sceneMusic());
+  }
+  function pageAudio(away){
+    pageAway=away;
+    if(!audio)return;
+    // In WebKit a quick pageshow can arrive before suspend() takes effect.
+    // Recheck visibility when it settles, even if the page already returned.
+    if(away)audio.suspend().then(enableAudio).catch(()=>{});
+    else enableAudio();
+    syncMusic();
+  }
+  function changeVolume(k,value){
+    levels[k]=value;
+    // Persist both even on first use, so the legacy mute flag never couples them again.
+    try{
+      for(const part in levels)storage?.setItem(key+'.'+part,String(levels[part]));
+      storage?.setItem(key+'.mute',levels.effects?'0':'1');
+    }catch{}
+    enableAudio();
+    if(k==='music')music?.volume(value);
+    else if(effectsBus)effectsBus.gain.setTargetAtTime(value/100,audio.currentTime,.012);
+    syncMusic();
+  }
+  for(const event of ['pointerdown','pointerup','keydown','click'])
+    document.addEventListener(event,enableAudio,true);
+
+  function audioSettings(){
+    const done=view==='title'?leave:menu;
+    const row=(k,label)=>'<div class="volumeRow"><label for="'+k+'Volume">'+label+'</label>'+
+      '<input type="range" id="'+k+'Volume" min="0" max="100" value="'+levels[k]+'">'+
+      '<output for="'+k+'Volume"></output><button type="button"></button></div>';
+    const names={title:'タイトル',explore:'探索',battle:'戦闘',final:'最終戦',festival:'文化祭',arcade:'ゲーセン',graduation:'卒業'};
+    const options=Object.entries(JohokuMusic.titles).map(([id,name])=>'<option value="'+id+'">'+names[id]+'　'+name+'</option>').join('');
+    show('J北学園　／　放送室','音の設定',
+      row('music','音楽')+row('effects','効果音')+
+      '<div class="listen"><label for="audition">試聴</label><select id="audition"><option value="">場面に合わせる</option>'+options+'</select></div>'+
+      '<div class="walkTrack"><b>探索曲</b><button type="button" id="chooseTrack">音源を選ぶ</button>'+
+      '<input id="localTrack" type="file" accept="audio/*" hidden><button type="button" id="restoreTrack">内蔵曲に戻す</button></div>'+
+      '<div id="trackStatus" role="status"></div><div class="note">手持ちの歌なし音源をこのページでだけ再生します。6分・12 MBまで。外部には送信しません。</div>',
+      [['決定',done,'primary']],{style:'notes mixer',back:done});
+    for(const k in levels){
+      const input=byId(k+'Volume'),row=input.parentElement,button=row.querySelector('button');
+      let previous=levels[k]|| (k==='music'?62:100);
+      function refresh(){
+        input.value=levels[k];
+        input.style.setProperty('--fill',levels[k]+'%');
+        row.querySelector('output').textContent=levels[k]+'%';
+        button.textContent=levels[k]?'消音':'戻す';
+        button.setAttribute('aria-label',row.querySelector('label').textContent+(levels[k]?'を消音':'を戻す'));
+        if(levels[k])previous=levels[k];
+      }
+      input.oninput=()=>{changeVolume(k,Number(input.value));refresh();};
+      input.onchange=()=>{if(k==='effects')sound('tap');};
+      button.onclick=()=>{
+        changeVolume(k,levels[k]?0:previous);
+        refresh();
+        if(k==='effects')sound('tap');
+      };
+      refresh();
+    }
+    const select=byId('audition'),picker=byId('localTrack'),status=byId('trackStatus'),restore=byId('restoreTrack');
+    select.onchange=syncMusic;
+    function trackInfo(){
+      select.options[0].textContent='場面に合わせる　'+(names[sceneMusic()]||'聞き取り中');
+      select.querySelector('[value=explore]').textContent='探索　'+(trackName?'選んだ音源':JohokuMusic.titles.explore);
+      status.textContent=trackName||'内蔵曲「放課後の窓」';
+      restore.hidden=!trackName;
+    }
+    trackInfo();
+    restore.onclick=()=>{
+      music.local(null);
+      trackName='';
+      trackInfo();
+    };
+    byId('chooseTrack').onclick=()=>{
+      if(!levels.music){status.textContent='音楽の音量を上げてから選んでください。';return;}
+      picker.click();
+    };
+    picker.onchange=async()=>{
+      const file=picker.files[0];
+      if(!file)return;
+      picker.value='';
+      if(file.size>12*1024*1024){status.textContent='12 MBまでの音源を選んでください。';return;}
+      const choose=byId('chooseTrack');
+      choose.disabled=restore.disabled=true;
+      status.textContent='読み込み中…';
+      try{
+        // Compressed files can expand beyond a phone's memory. Check the
+        // duration from the local header before allocating a full PCM buffer.
+        const probe=document.createElement('audio');
+        probe.preload='metadata';
+        const url=URL.createObjectURL(file);
+        try{
+          await new Promise((resolve,reject)=>{
+            probe.onloadedmetadata=resolve;
+            probe.onerror=reject;
+            probe.src=url;
+          });
+        }finally{URL.revokeObjectURL(url);}
+        if(!picker.isConnected||!sheet.open)return;
+        if(!Number.isFinite(probe.duration)||probe.duration>360){
+          status.textContent='6分以内の音源を選んでください。';return;
+        }
+        const buffer=await audio.decodeAudioData(await file.arrayBuffer());
+        if(!picker.isConnected||!sheet.open)return;
+        if(!buffer.duration||buffer.duration>360)throw Error('duration');
+        music.local(buffer);
+        trackName=file.name;
+        trackInfo();
+        select.value='explore';
+        syncMusic();
+      }catch{status.textContent='読み込めませんでした。MP3やWAVをお試しください。';}
+      finally{choose.disabled=restore.disabled=false;}
+    };
+  }
 
   function save(){
     if(view==='title'||view==='album'||fight||!p.name)return;
@@ -33419,7 +34030,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(!fight&&!errand&&!flight&&['road','walk','study','corridor','north','sweets','ending'].includes(view))
       opts.push(['思い出',memories]);
     if(!terrain.failed)opts.push([classic?'<span aria-hidden="true">3D</span>立体表示にする':'<span aria-hidden="true">2D</span>軽量表示にする',()=>setDisplay(!classic),'displayMode']);
-    if(window.AudioContext)opts.push([muted?'効果音を入れる':'効果音を切る',toggleSound]);
+    if(window.AudioContext)opts.push(['音の設定',audioSettings]);
     if(book.user)opts.push(['今すぐ同期',async()=>{
       save();loading('同期中…');await book.flush();menu();
     }]);
@@ -34808,6 +35419,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   };
   let memory=null;
   function omuraMatch(next){
+    memory.battle=true;
     const moves=[
       ['先制パンチ','punch','拳が届く前に、先輩の一発が入った。'],
       ['ガード','block','両腕でがっちり固めた。その上から押し負けた。'],
@@ -34827,6 +35439,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       memory.playing=false;
       if(++turn===1)return round(counter+'<br>小川「おい、先輩、まだ片手しか使ってないぞ」');
       if(turn===2)return round(counter+'<br>小川「お前、膝だけで反復横跳びしてるぞ」');
+      memory.battle=false;
       const taken=S.omuraResult(p);
       if(!replay)save();
       const cost=replay?'再戦なので所持金は変わらない。':taken?'大村先輩に'+taken+'円取られた。':'財布は空っぽだった。';
@@ -35114,6 +35727,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(sheet.open||view==='sugar'&&sceneStep===1)return;
     if(view==='title'){
       if(cmd==='2d'||cmd==='3d')return setDisplay(cmd==='2d');
+      if(cmd==='audio')return audioSettings();
       if(cmd==='album')openPhoto(0);
       if(checking)return;
       if(cmd==='start')byId('start').hidden?newGame():playSlot();
@@ -35273,6 +35887,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       if(sheet.classList.contains('atlas')&&e.code==='KeyM'){
         e.preventDefault();if(!e.repeat)choose('back');return;
       }
+      if(sheet.classList.contains('mixer')&&e.target.matches('input,select'))return;
       if(e.target instanceof HTMLInputElement){
         // Let the IME consume its own keys before an Enter can submit the name.
         if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!e.repeat){
@@ -35293,7 +35908,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
           sheet.querySelector('[data-lamp="'+(3*y+x)+'"]').focus();
           return;
         }
-        const list=[...sheet.querySelectorAll('button:not(:disabled)')];
+        const list=[...sheet.querySelectorAll('button:not(:disabled):not([hidden])')];
         const i=list.indexOf(document.activeElement);
         list[(i+(e.code==='ArrowLeft'||e.code==='ArrowUp'?-1:1)+list.length)%list.length]?.focus();
       }
@@ -35507,9 +36122,14 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     shiftHeld=false;stopInput();save();
     if(!sheet.open&&(fight||errand||view==='arcade'&&arcade.status==='playing'))menu();
   });
-  window.addEventListener('pagehide',()=>{save();book.flush();});
+  window.addEventListener('pagehide',()=>{pageAudio(true);save();book.flush();});
+  window.addEventListener('pageshow',()=>pageAudio(document.hidden));
   window.addEventListener('online',()=>book.flush());
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){shiftHeld=false;stopInput();save();book.flush();}prev=performance.now();});
+  document.addEventListener('visibilitychange',()=>{
+    pageAudio(document.hidden);
+    if(document.hidden){shiftHeld=false;stopInput();save();book.flush();}
+    prev=performance.now();
+  });
   function input(){
     const on=(a,b)=>Number(keys.has(a)||keys.has(b));
     const dx=on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),dy=on('KeyS','ArrowDown')-on('KeyW','ArrowUp');
@@ -35771,9 +36391,11 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(!speech.hidden&&!waiting&&now>speechUntil)quiet();
     // A shot or pickup must be visible before the next pointer release.
     if(now-lastHud>.09||(fight&&(shownChalk!==p.chalk||shownWeapon!==p.weapon))){hud();lastHud=now;}
+    syncMusic();
     paint();requestAnimationFrame(loop);
   }
   byId('coin').innerHTML=icon('coin');
+  byId('displayChoice').querySelector('[data-do=audio]').hidden=!window.AudioContext;
   window.addEventListener('resize',()=>{
     if(finger!==null||fireFinger!==null)stopInput();
     resize();

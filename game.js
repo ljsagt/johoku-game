@@ -103,31 +103,157 @@
   let beforeLoss=null,trip=null,fight=null,practice='',stage=null,arcade=null,sceneStep=0;
   let auto=0,waypoint=null,fireFinger=null,rightFinger=null,finger=null,aim=null,axis=null,fireTap=false,secondaryFire=false;
   let menuItems=[],back=null,subtitle='',dockState='',faceState='',lastHud=-1,shownChalk=-1,shownWeapon=-1;
-  let audio=null,play=null,muted=false;
-  try{muted=localStorage.getItem(key+'.mute')==='1';}catch{}
-
+  // The device's mixer is independent of cloud accounts and character slots.
+  const levels={music:62,effects:100};
+  let audio=null,effectsBus=null,play=null,music=null,pageAway=false,trackName='';
+  try{
+    const silent=storage?.getItem(key+'.mute')==='1';
+    for(const k in levels){
+      const value=storage?.getItem(key+'.'+k);
+      if(value!=null&&/^\d{1,3}$/.test(value))levels[k]=clamp(Number(value),0,100);
+      else if(silent)levels[k]=0;
+    }
+  }catch{}
   function enableAudio(){
-    if(muted||!window.AudioContext)return;
-    try{
-      if(!audio){
-        audio=new AudioContext();
-        play=JohokuSounds.create(audio);
-      }
-      if(audio.state==='suspended')audio.resume().catch(()=>{});
-    }catch{muted=true;}
+    if(document.hidden||pageAway||!window.AudioContext||(!levels.music&&!levels.effects))return;
+    if(!audio){
+      try{audio=new AudioContext();}catch{return;}
+      effectsBus=audio.createGain();
+      effectsBus.gain.value=levels.effects/100;
+      effectsBus.connect(audio.destination);
+      play=JohokuSounds.create(audio,effectsBus);
+      music=JohokuMusic.create(audio);
+      music.volume(levels.music);
+    }
+    if(audio.state==='suspended'||audio.state==='interrupted')audio.resume().catch(()=>{});
   }
   function sound(cue,n){
-    if(!muted&&!document.hidden)play?.(cue,n);
+    if(levels.effects&&!document.hidden&&!pageAway){
+      if(cue==='chairs')music?.duck();
+      play?.(cue,n);
+    }
   }
-  function toggleSound(){
-    muted=!muted;
-    if(muted)audio?.suspend().catch(()=>{});
-    else {enableAudio();sound('tap');}
-    try{localStorage.setItem(key+'.mute',muted?'1':'0');}catch{}
-    menu();
+  function sceneMusic(){
+    return JohokuMusic.cue(view,fight,stage,errand,p.year,memory);
   }
-  document.addEventListener('pointerdown',enableAudio,true);
-  document.addEventListener('keydown',enableAudio,true);
+  function syncMusic(){
+    if(!music)return;
+    const preview=sheet.open&&sheet.classList.contains('mixer')&&byId('audition').value;
+    music.play(!levels.music||document.hidden||pageAway?null:preview||sceneMusic());
+  }
+  function pageAudio(away){
+    pageAway=away;
+    if(!audio)return;
+    // In WebKit a quick pageshow can arrive before suspend() takes effect.
+    // Recheck visibility when it settles, even if the page already returned.
+    if(away)audio.suspend().then(enableAudio).catch(()=>{});
+    else enableAudio();
+    syncMusic();
+  }
+  function changeVolume(k,value){
+    levels[k]=value;
+    // Persist both even on first use, so the legacy mute flag never couples them again.
+    try{
+      for(const part in levels)storage?.setItem(key+'.'+part,String(levels[part]));
+      storage?.setItem(key+'.mute',levels.effects?'0':'1');
+    }catch{}
+    enableAudio();
+    if(k==='music')music?.volume(value);
+    else if(effectsBus)effectsBus.gain.setTargetAtTime(value/100,audio.currentTime,.012);
+    syncMusic();
+  }
+  for(const event of ['pointerdown','pointerup','keydown','click'])
+    document.addEventListener(event,enableAudio,true);
+
+  function audioSettings(){
+    const done=view==='title'?leave:menu;
+    const row=(k,label)=>'<div class="volumeRow"><label for="'+k+'Volume">'+label+'</label>'+
+      '<input type="range" id="'+k+'Volume" min="0" max="100" value="'+levels[k]+'">'+
+      '<output for="'+k+'Volume"></output><button type="button"></button></div>';
+    const names={title:'タイトル',explore:'探索',battle:'戦闘',final:'最終戦',festival:'文化祭',arcade:'ゲーセン',graduation:'卒業'};
+    const options=Object.entries(JohokuMusic.titles).map(([id,name])=>'<option value="'+id+'">'+names[id]+'　'+name+'</option>').join('');
+    show('J北学園　／　放送室','音の設定',
+      row('music','音楽')+row('effects','効果音')+
+      '<div class="listen"><label for="audition">試聴</label><select id="audition"><option value="">場面に合わせる</option>'+options+'</select></div>'+
+      '<div class="walkTrack"><b>探索曲</b><button type="button" id="chooseTrack">音源を選ぶ</button>'+
+      '<input id="localTrack" type="file" accept="audio/*" hidden><button type="button" id="restoreTrack">内蔵曲に戻す</button></div>'+
+      '<div id="trackStatus" role="status"></div><div class="note">手持ちの歌なし音源をこのページでだけ再生します。6分・12 MBまで。外部には送信しません。</div>',
+      [['決定',done,'primary']],{style:'notes mixer',back:done});
+    for(const k in levels){
+      const input=byId(k+'Volume'),row=input.parentElement,button=row.querySelector('button');
+      let previous=levels[k]|| (k==='music'?62:100);
+      function refresh(){
+        input.value=levels[k];
+        input.style.setProperty('--fill',levels[k]+'%');
+        row.querySelector('output').textContent=levels[k]+'%';
+        button.textContent=levels[k]?'消音':'戻す';
+        button.setAttribute('aria-label',row.querySelector('label').textContent+(levels[k]?'を消音':'を戻す'));
+        if(levels[k])previous=levels[k];
+      }
+      input.oninput=()=>{changeVolume(k,Number(input.value));refresh();};
+      input.onchange=()=>{if(k==='effects')sound('tap');};
+      button.onclick=()=>{
+        changeVolume(k,levels[k]?0:previous);
+        refresh();
+        if(k==='effects')sound('tap');
+      };
+      refresh();
+    }
+    const select=byId('audition'),picker=byId('localTrack'),status=byId('trackStatus'),restore=byId('restoreTrack');
+    select.onchange=syncMusic;
+    function trackInfo(){
+      select.options[0].textContent='場面に合わせる　'+(names[sceneMusic()]||'聞き取り中');
+      select.querySelector('[value=explore]').textContent='探索　'+(trackName?'選んだ音源':JohokuMusic.titles.explore);
+      status.textContent=trackName||'内蔵曲「放課後の窓」';
+      restore.hidden=!trackName;
+    }
+    trackInfo();
+    restore.onclick=()=>{
+      music.local(null);
+      trackName='';
+      trackInfo();
+    };
+    byId('chooseTrack').onclick=()=>{
+      if(!levels.music){status.textContent='音楽の音量を上げてから選んでください。';return;}
+      picker.click();
+    };
+    picker.onchange=async()=>{
+      const file=picker.files[0];
+      if(!file)return;
+      picker.value='';
+      if(file.size>12*1024*1024){status.textContent='12 MBまでの音源を選んでください。';return;}
+      const choose=byId('chooseTrack');
+      choose.disabled=restore.disabled=true;
+      status.textContent='読み込み中…';
+      try{
+        // Compressed files can expand beyond a phone's memory. Check the
+        // duration from the local header before allocating a full PCM buffer.
+        const probe=document.createElement('audio');
+        probe.preload='metadata';
+        const url=URL.createObjectURL(file);
+        try{
+          await new Promise((resolve,reject)=>{
+            probe.onloadedmetadata=resolve;
+            probe.onerror=reject;
+            probe.src=url;
+          });
+        }finally{URL.revokeObjectURL(url);}
+        if(!picker.isConnected||!sheet.open)return;
+        if(!Number.isFinite(probe.duration)||probe.duration>360){
+          status.textContent='6分以内の音源を選んでください。';return;
+        }
+        const buffer=await audio.decodeAudioData(await file.arrayBuffer());
+        if(!picker.isConnected||!sheet.open)return;
+        if(!buffer.duration||buffer.duration>360)throw Error('duration');
+        music.local(buffer);
+        trackName=file.name;
+        trackInfo();
+        select.value='explore';
+        syncMusic();
+      }catch{status.textContent='読み込めませんでした。MP3やWAVをお試しください。';}
+      finally{choose.disabled=restore.disabled=false;}
+    };
+  }
 
   function save(){
     if(view==='title'||view==='album'||fight||!p.name)return;
@@ -849,7 +975,7 @@
     if(!fight&&!errand&&!flight&&['road','walk','study','corridor','north','sweets','ending'].includes(view))
       opts.push(['思い出',memories]);
     if(!terrain.failed)opts.push([classic?'<span aria-hidden="true">3D</span>立体表示にする':'<span aria-hidden="true">2D</span>軽量表示にする',()=>setDisplay(!classic),'displayMode']);
-    if(window.AudioContext)opts.push([muted?'効果音を入れる':'効果音を切る',toggleSound]);
+    if(window.AudioContext)opts.push(['音の設定',audioSettings]);
     if(book.user)opts.push(['今すぐ同期',async()=>{
       save();loading('同期中…');await book.flush();menu();
     }]);
@@ -2238,6 +2364,7 @@
   };
   let memory=null;
   function omuraMatch(next){
+    memory.battle=true;
     const moves=[
       ['先制パンチ','punch','拳が届く前に、先輩の一発が入った。'],
       ['ガード','block','両腕でがっちり固めた。その上から押し負けた。'],
@@ -2257,6 +2384,7 @@
       memory.playing=false;
       if(++turn===1)return round(counter+'<br>小川「おい、先輩、まだ片手しか使ってないぞ」');
       if(turn===2)return round(counter+'<br>小川「お前、膝だけで反復横跳びしてるぞ」');
+      memory.battle=false;
       const taken=S.omuraResult(p);
       if(!replay)save();
       const cost=replay?'再戦なので所持金は変わらない。':taken?'大村先輩に'+taken+'円取られた。':'財布は空っぽだった。';
@@ -2544,6 +2672,7 @@
     if(sheet.open||view==='sugar'&&sceneStep===1)return;
     if(view==='title'){
       if(cmd==='2d'||cmd==='3d')return setDisplay(cmd==='2d');
+      if(cmd==='audio')return audioSettings();
       if(cmd==='album')openPhoto(0);
       if(checking)return;
       if(cmd==='start')byId('start').hidden?newGame():playSlot();
@@ -2703,6 +2832,7 @@
       if(sheet.classList.contains('atlas')&&e.code==='KeyM'){
         e.preventDefault();if(!e.repeat)choose('back');return;
       }
+      if(sheet.classList.contains('mixer')&&e.target.matches('input,select'))return;
       if(e.target instanceof HTMLInputElement){
         // Let the IME consume its own keys before an Enter can submit the name.
         if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!e.repeat){
@@ -2723,7 +2853,7 @@
           sheet.querySelector('[data-lamp="'+(3*y+x)+'"]').focus();
           return;
         }
-        const list=[...sheet.querySelectorAll('button:not(:disabled)')];
+        const list=[...sheet.querySelectorAll('button:not(:disabled):not([hidden])')];
         const i=list.indexOf(document.activeElement);
         list[(i+(e.code==='ArrowLeft'||e.code==='ArrowUp'?-1:1)+list.length)%list.length]?.focus();
       }
@@ -2937,9 +3067,14 @@
     shiftHeld=false;stopInput();save();
     if(!sheet.open&&(fight||errand||view==='arcade'&&arcade.status==='playing'))menu();
   });
-  window.addEventListener('pagehide',()=>{save();book.flush();});
+  window.addEventListener('pagehide',()=>{pageAudio(true);save();book.flush();});
+  window.addEventListener('pageshow',()=>pageAudio(document.hidden));
   window.addEventListener('online',()=>book.flush());
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){shiftHeld=false;stopInput();save();book.flush();}prev=performance.now();});
+  document.addEventListener('visibilitychange',()=>{
+    pageAudio(document.hidden);
+    if(document.hidden){shiftHeld=false;stopInput();save();book.flush();}
+    prev=performance.now();
+  });
   function input(){
     const on=(a,b)=>Number(keys.has(a)||keys.has(b));
     const dx=on('KeyD','ArrowRight')-on('KeyA','ArrowLeft'),dy=on('KeyS','ArrowDown')-on('KeyW','ArrowUp');
@@ -3201,9 +3336,11 @@
     if(!speech.hidden&&!waiting&&now>speechUntil)quiet();
     // A shot or pickup must be visible before the next pointer release.
     if(now-lastHud>.09||(fight&&(shownChalk!==p.chalk||shownWeapon!==p.weapon))){hud();lastHud=now;}
+    syncMusic();
     paint();requestAnimationFrame(loop);
   }
   byId('coin').innerHTML=icon('coin');
+  byId('displayChoice').querySelector('[data-do=audio]').hidden=!window.AudioContext;
   window.addEventListener('resize',()=>{
     if(finger!==null||fireFinger!==null)stopInput();
     resize();

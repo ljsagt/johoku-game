@@ -16,7 +16,7 @@
     };
   }
 
-  function create(context) {
+  function create(context, destination = context.destination) {
     const rate = Math.min(context.sampleRate, 48000);
     const samples = seconds => Math.ceil(seconds * rate);
     const cache = new Map(), last = new Map();
@@ -268,7 +268,7 @@
       const source = context.createBufferSource();
       source.buffer = buffer(cue, count);
       if (cue !== 'chairs') source.playbackRate.value = .96 + .08 * vary();
-      source.connect(context.destination);
+      source.connect(destination);
       source.start();
     };
   }
