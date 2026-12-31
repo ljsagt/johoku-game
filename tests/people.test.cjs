@@ -95,6 +95,7 @@ test('the senior blackboard changes with the class, keeping the last joke out of
     assert.deepEqual(photos.pop(),['staffRightArt',1],'keep the same physics teacher as the dialogue');
     return board.slice(1).map(p=>p.text);
   }
+  assert.deepEqual(chalk(-1),[],'let the room fall silent before writing anything');
   const intro=chalk(0);
   assert.ok(intro.includes('ENSTEIN')&&!intro.join('').includes('λ'));
   const pause=chalk(1);

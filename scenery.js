@@ -1224,6 +1224,7 @@
   }
 
   function lessonBoard(kind,step) {
+    if (kind === 'physics' && step < 0) return;
     const white = '#f5f8e5', yellow = '#fee486';
     if (kind === 'science') {
       writing('光の反射', 298, 140, 38, 188, yellow, true);

@@ -1435,3 +1435,18 @@ test('defeated classmates stay down at the drop point without taking aim away fr
   run(1.6,{x:1});
   check();
 });
+
+test('Hata’s flashcards leave one HP on the first fatal blow only when equipped',()=>{
+  const plain=fight('classroom',1,{hp:2,owned:['flashcards']});
+  const dozing=fight('classroom',1,{hp:2,equipped:'flashcards'});
+  for(let n=0;n<300&&plain.game.status==='playing';n++){
+    plain.run(1/30);
+    dozing.run(1/30);
+  }
+  assert.equal(plain.game.status,'lost');
+  assert.equal(dozing.profile.hp,1);
+  assert.equal(dozing.game.status,'playing');
+  assert.ok(dozing.view().labels.some(label=>label.includes('あと５分')));
+  dozing.run(15);
+  assert.equal(dozing.game.status,'lost');
+});

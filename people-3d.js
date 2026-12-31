@@ -107,9 +107,10 @@
       hero?0x262e3a:[0x25262e,0x20242b,0x282c3a,0x1d2027,0x232a32,0x272b32][v];
     const enemy=kind==='rival'||kind==='enemy'&&!martial&&sport!=='basket'&&sport!=='archery';
     const open=p.untidy||outfit!=='standard';
-    const key=[kind,year,v,face,hair,coach,outfit,open,bag,tool,martial,sport,p.snack].join('/');
+    const robe=martial==='shorinji'&&!!p.robe,sleep=p.pose==='sleep';
+    const key=[kind,year,v,face,hair,coach,outfit,open,bag,tool,martial,sport,p.snack,robe,sleep].join('/');
     return {kind,v,role,hero,teacher,enemy,english,artist,master,soccer,face,hair,tool,bag,width,coat,open,outfit,martial,sport,year,
-      malePupil,skin:skins[face],snack:p.snack,key};
+      malePupil,skin:skins[face],snack:p.snack,robe,sleep,key};
   }
 
   // Swept, independently shaped cross-sections. Store the surfaces of every
@@ -379,7 +380,7 @@
     }
 
     // The skirt of the jacket overlaps the belt, unlike the shorter sports kit.
-    sweep(torso,coat,body([
+    sweep(torso,a.robe?0x252733:coat,body([
       [sport?1:-9,17.7,12.4,0,0,.61],[sport?2:-7.6,17.9,12.5,0,0,1.13],
       [4,16.6,11.2,.4],[7.3,16.3,10.2,.3,0,.56],[10,16,11,.1,0,1.35],
       [13,15.5,10.7,0,0,.88],[21,15.9,10.5,0],[34,18,11,.9],
@@ -441,7 +442,18 @@
     }
     if(martial||archer){
       const trim=martial==='kendo'?0x304366:0xece4d6;
-      for(const s of [-1,1])piping(torso,trim,1.98,[[s*5.55,49,6],[s*7,43,11],[0,29,12.2],[-s*9,11,10.8]]);
+      if(a.robe){
+        // The sleeveless hōi covers the trunk but leaves the white gi at the V and arms.
+        sweep(torso,trim,[[30,1,.9,11.7],[44,7.6,1.2,10.1],[50,5.2,1.9,5]],8);
+        for(const s of [-1,1]){
+          piping(torso,trim,1.7,[[s*5.55,49,6],[s*7,43,11],[0,29,12.2]]);
+          piping(torso,0x363945,2.4,[[s*9,49,5],[s*10.7,43,10],[0,23,11.8],[-s*8,11,10.1]]);
+        }
+        sweep(torso,0x20232d,body([[-11,20.9,14.3,0,0,.76],[-9,20.6,14.1],[6,17.2,12.3]]),16,.7);
+        sweep(torso,black,body([[2,18,13.3],[11,17.2,12.5]]),16,.7);
+        ball(torso,brass,13,35,10.3,3.5,3.5,1.5);
+        ball(torso,0x91342b,13,35,11.1,2.55,2.55,1.25);
+      }else for(const s of [-1,1])piping(torso,trim,1.98,[[s*5.55,49,6],[s*7,43,11],[0,29,12.2],[-s*9,11,10.8]]);
       if(archer){
         sweep(torso,pants,body([[-7,20,14.8],[7,18.9,13.9]]),16,.67);
         sweep(torso,black,body([[4,19.6,14.52],[11,17.7,13]]),16,.67);
@@ -449,7 +461,7 @@
       block(torso,black,0,6,12,6,4,3);
       for(const side of [-1,1])cord(torso,black,1.5,[side,6,12],[side*6,-7,14],2.5);
       if(martial==='kendo')sweep(torso,0x121522,body([[10,16.7,12.7],[31,18.9,13.8,1],[36,17.8,12.6,1]]),12,.65);
-      if(martial==='shorinji')block(torso,0xa93123,11,34,10.7,4.8,5.9,1.26);
+      if(martial==='shorinji'&&!a.robe)block(torso,0xa93123,11,34,10.7,4.8,5.9,1.26);
     }
     if(tracks){
       if(a.soccer)for(const side of [-1,1])for(const d of [-1,1]){
@@ -499,6 +511,12 @@
     if(!material.map){
       if(face===17)piping(head,0x7b3e33,.33,[[-2.5,5.9,9.1],[0,5,9.63],[2.5,5.9,9.1]]);
       else cord(head,0x7b3e33,.29,[-2.2,5.2,9.28],[2.2,5.2,9.28]);
+    }
+    if(a.sleep){
+      // Fasten the strand and bead to the lip, even as the sleeper breathes.
+      cord(head,0x75dfff,1.04,[-1.6,5.2,9.4],[-.75,4.55,16.4],1.28);
+      ball(head,0x67ddff,-.75,4.55,16.4,2.36,2.13,2.28);
+      ball(head,0xe7fdff,-2.16,4.32,17.83,.78,.87,.78);
     }
     if([0,1,3,9,13,16].includes(face)){
       const square=face===3||face===16;
@@ -604,6 +622,8 @@
         [-35,7.23*leg,7.8,-.25,0,.75],[-14,7.9*leg,8.45]];
       if(!shorts)aboveKnee.push([-7,7.62*leg,8.05],[0,7.23*leg,7.3,-.7],[4,6.82*leg,7,-1]);
       sweep(thigh,shorts?skin:pants,aboveKnee);
+      // Split the skirt at the hip so the hem follows the raised knee.
+      if(a.robe)sweep(thigh,0x20232d,[[-17,10.4,10.3,0,0,.76],[-15,10.2,10],[3,10.3,10.1]],12,.74);
       if(shorts)sweep(thigh,pants,[[-23.5,10.3,9.9],[-22,10.1,9.9],[-4,9.9,10],[4,8.9,9.4]]);
       if(basket)sweep(thigh,ivory,[[-22,10.25,10],[-20,10.23,10]]);
       sweep(shin,calf,[[-38,6.65*leg,6.4],[-36,7.06*leg,6.85,0,0,.7],[-33,6.4*leg,6.3],
@@ -766,9 +786,9 @@
   function pose({mesh,bones,look:a,size},p){
     const {dir=pi/2,phase=0,t=0,moving=false,run=false,climbing=false,
       recoil=0,brace=0,punchSide=1,pose='idle'}=p;
-    const sit=pose==='sit',down=pose==='down'||pose==='defeat',bow=pose==='bow';
-    const attacking=pose==='attack',guard=attacking||pose==='guard'||pose==='block';
-    const swing=attacking?(p.swing||(p.melee?0:.38)):0;
+    const sit=pose==='sit'||a.sleep,down=pose==='down'||pose==='defeat',bow=pose==='bow';
+    const attacking=pose==='attack',guard=attacking||pose==='guard'||pose==='block'||pose==='kick';
+    const swing=attacking?(p.swing||(p.melee||a.robe?0:.38)):0;
     const ramp=(from,to)=>smooth((swing-from)/(to-from));
     const load=ramp(0,.10)-ramp(.1,.26),drive=ramp(.055,.3)-ramp(.45,.95);
     const extension=ramp(.1,.32)-ramp(.49,.87);
@@ -825,33 +845,48 @@
       grip.scale.setScalar(kit.nock||kit.ball?1:.0001);
       if(kit.nock)bones[15].position.fromArray(kit.nock);
     }
+    // Lift the rear knee first, then extend and withdraw the foot before lowering it.
+    const cycle=pose==='kick'?p.swing||0:0;
+    const knee=cycle&&(smooth(cycle/.25)-smooth((cycle-.68)/.32));
+    const kick=cycle&&(smooth((cycle-.18)/.21)-smooth((cycle-.46)/.21));
     const hip=sit?53:89-(guard?4+load*3+drive*3:0)-(run?4:2)*d*d;
     const slouch=.04+.015*(a.v%4);
     const lean=bow? .93:sit? .29:(kit?.nock? .02:guard? .12+drive*.16:run? .26:moving? .115:slouch)-recoil*.26;
     const twist=kit?(kit.nock?-.49:0):guard?punchSide*(.18+.14*load-.64*drive):d*(run? .22:.12)+.046*Math.sin(t*.9+a.v);
     waist.position.set(d*1.79,hip+breath,(guard?2+drive*4.75-load*2:0)-recoil*3);
     waist.rotation.set(lean,twist,.023*d,'YXZ');
+    if(a.sleep)waist.rotation.set(.92,0,0);
+    if(knee){
+      waist.position.set(-punchSide*11*knee,hip+breath+knee,2+11*knee);
+      waist.rotation.set(lean-.28*kick,twist-punchSide*.5*knee,0,'YXZ');
+    }
     const chest=(x,y,z)=>new THREE.Vector3(x,y,z).applyQuaternion(waist.quaternion).add(waist.position);
     head.position.copy(chest(0,56+Math.min(0,1-size)*22,2.4));
     head.scale.setScalar(size);
     head.rotation.set(bow?1.04:sit? .48:-.07+lean*.25-recoil*.2,-d*.03+twist*.14+.04*Math.sin(t*.84+a.v),d*.022,'YXZ');
+    if(a.sleep)head.rotation.set(1.45,-.94,0,'XYZ');
     let hit;
     for(const side of [-1,1]){
       const part=side<0?2:8;
       const [thigh,shin,shoe,sleeve,cuff,hand]=bones.slice(part,part+6);
       const step=moving&&!sit?Math.max(0,Math.cos(phase)*side):0;
       const foot=shoe.position;
+      const active=side===punchSide;
       foot.set(side*(guard?14:9)*a.width,7+step*(climbing?19:run?24:9),
         sit?48:guard?-side*punchSide*14+side*d*10:side*d*(run?41:27));
       shoe.rotation.set(step*(climbing? .02:run? .47:.24),side*(guard? .28:.09),0);
-      limb(thigh,shin,chest(side*8.9*a.width,0,0),foot,new THREE.Vector3(side*.07,0,1),41,41.4);
+      if(knee&&active){
+        foot.set(mix(foot.x,side*5,knee),7+34*knee+53*kick,-14+52*knee+58*kick);
+        shoe.rotation.set(.4*knee-.56*kick,side*(.28-.22*knee),0);
+      }
+      limb(thigh,shin,chest(side*8.9*a.width,0,0),foot,new THREE.Vector3(side*.07,active?knee:0,1),41,41.4);
 
       const shoulder=chest(side*17.65*a.width,42.8-side*.28,1.1);
       const carrying=side===1&&a.bag==='satchel'&&!guard;
       const handBeat=-side*d;
       let wrist;
-      const active=side===punchSide;
-      if(sit)wrist=chest(side*11,19,34);
+      if(a.sleep)wrist=new THREE.Vector3(side*7,79,side<0?63:48);
+      else if(sit)wrist=chest(side*11,19,34);
       else if(pose==='whistle'&&side===1)wrist=chest(9,54,19);
       else if(a.tool==='shinai')wrist=chest(side*3.5,33+6*extension,34+5*side+extension*15);
       else if(kit){
@@ -869,7 +904,7 @@
         wrist=new THREE.Vector3(side*(carrying?29:22.35)*a.width+waist.position.x,
           shoulder.y-55+flex,shoulder.z+swing+(run?18:6+side*1.1)-lean*33);
       }
-      const pole=kit?new THREE.Vector3(side*.64,-.92,-.32):new THREE.Vector3(side*.39,-.92,-.73);
+      const pole=a.sleep?new THREE.Vector3(side,0,0):kit?new THREE.Vector3(side*.64,-.92,-.32):new THREE.Vector3(side*.39,-.92,-.73);
       const aim=limb(sleeve,cuff,shoulder,wrist,pole,30,26);
       hand.position.copy(wrist);hand.quaternion.copy(cuff.quaternion);
       if(guard&&active){
@@ -909,7 +944,7 @@
     const batch=new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2).rotateX(-pi/2),mat,1024);
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     batch.frustumCulled=false;batch.count=0;scene.add(batch);
-    function add({mesh,bones},lift=0){
+    function add({mesh,bones,look},lift=0){
       mesh.updateMatrix();
       const shadow=(index,v)=>{
         v.copy(bones[index].position);
@@ -930,7 +965,7 @@
       blob(mesh.position.x,mesh.position.z,.23,.17,.41);
       for(const i of [4,10]){
         one.copy(bones[i].position).applyMatrix4(mesh.matrix);
-        blob(one.x,one.z,.145,.085,.148);
+        if(!look.robe||one.y-lift<.18)blob(one.x,one.z,.145,.085,.148);
         if(!realtime){
           cast(i,i-1,.13);cast(i-1,0,.157);cast(i+1,i+3,.13);
         }

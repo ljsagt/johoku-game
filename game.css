@@ -28,6 +28,11 @@ button svg,.badge svg,.item{width:32px;height:32px;flex:none;display:block}
 button > *{pointer-events:none}
 small{font-size:12px;font-weight:700}
 #game{isolation:isolate;position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:var(--grain),radial-gradient(ellipse at center,#574133,#201d19 60%,#0f0f0e 95%)}
+/* Cover the gaps around the buttons as well as the actual playfield. */
+#game,#sheet{transform-origin:0 0}
+#game,#game>header,#game>footer,#dock,#titleScreen{touch-action:none}
+#game:has(#sheet[open]),#sheet{touch-action:pan-x pan-y}
+#frame,#dock{-webkit-touch-callout:none}
 #frame{position:absolute;inset:0;display:grid;place-items:center;touch-action:none}
 #ambience{display:none;position:absolute;inset:0;pointer-events:none;height:100%}
 #game[data-view=study][data-graphics="2d"] #ambience{display:block}
@@ -187,11 +192,17 @@ header button,footer button{pointer-events:auto}
 .credit{position:absolute;bottom:2px;left:6px;color:#fff7e7;font:500 10px/1.5 var(--sans);text-shadow:1px 1px 2px #000,0 0 3px #040e17;text-decoration:none}
 #game:not([data-view=road])>.credit{display:none}
 footer{bottom:var(--bottom);flex-direction:column;align-items:center;gap:8px}
-#speech{display:flex;gap:10px;align-items:center;width:fit-content;max-width:min(755px,100%);padding:4px 12px 4px 5px;color:var(--cream);font:600 14px/1.45 var(--sans);text-align:left;background:linear-gradient(110deg,#181913f7,#2d221aeb);box-shadow:var(--brass);border:1px solid #bc9868}
-#speaker{width:40px;height:48px;flex:none;border:1px solid #947346}
-#more{flex:none;color:#ffdd99;font-size:12px}
+#speech{position:absolute;inset:calc(100% + 10px) 0 auto;margin-inline:auto;display:flex;gap:12px;align-items:center;width:fit-content;max-width:min(880px,100%);padding:7px 14px 7px 8px;color:var(--cream);font:600 19px/1.55 var(--sans);text-align:left;background:linear-gradient(110deg,#181913fa,#2d221af7);box-shadow:var(--brass);border:1px solid #cca269}
+#words strong{color:#a6f0d2;font-weight:700}
+@media(min-height:560px){
+  #words strong::before{content:"\A";white-space:pre}
+}
+#speaker{width:48px;height:58px;flex:none;border:1px solid #947346}
+#more{flex:none;color:#ffdd99;font-size:15px;font-weight:700}
 #more:not(:empty)::after{content:" ›"}
-#speech:not([hidden])+#hint,#more:empty{display:none}
+#game:has(#speech:not([hidden])) #hint,#more:empty{display:none}
+#game:has(#speech:not([hidden])) #toast{top:auto;bottom:calc(var(--bottom) + clamp(100px,var(--footer),150px) + 10px);padding-block:4px}
+#game:has(dialog[open]) #speech{visibility:hidden}
 #hint,#toast{color:#fff0cd;background:linear-gradient(90deg,#100d0900,#140f0be8 11%,#140f0be8 89%,#100d0900);text-shadow:0 1px 3px #000,0 0 5px #000;text-align:center;font-size:13px;font-weight:600;line-height:1.55;letter-spacing:.04em;padding:5px 26px;text-wrap:balance}
 #hint strong,#toast strong{color:#ffd581}
 #hint:empty,#toast:empty{display:none}
@@ -233,15 +244,16 @@ dialog.notes[open]{display:flex;flex-direction:column;overflow:hidden}
 .notes .sheetText{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 @keyframes rise{from{transform:translateY(10px);opacity:.5}to{transform:translateY(0);opacity:1}}
 dialog::backdrop{background:#0c09068c;backdrop-filter:blur(2px)}
-dialog.scene{margin: auto auto calc(var(--bottom) + 4px);width:min(700px,calc(100vw - 34px))}
-dialog.scene::backdrop{backdrop-filter:none;background:linear-gradient(#100e0d05 28%,#130e0978 93%)}
+dialog.scene{margin:calc(var(--top) + 2px) auto auto;width:min(800px,calc(100vw - 34px))}
+dialog.scene::backdrop{backdrop-filter:none;background:linear-gradient(#100e0d5c,#100e0d05 60%)}
 dialog.wide{width:min(740px,calc(100vw - 36px))}
 .sheetHead{display:flex;gap:14px;align-items:center;position:relative;background:var(--grain),var(--iron);color:var(--cream);padding:14px 22px;border-bottom:2px solid #bf945b;box-shadow:0 2px #6e5434;text-shadow:0 2px 4px #120a06}
 dialog.scene{background:linear-gradient(115deg,#2f2822fc,#151515fa);color:#faecd2;box-shadow:0 0 0 1px #e8c27e,0 0 0 4px #17110e,0 12px 28px #0b0807ab,inset 0 0 0 2px #776249}
 .scene .sheetHead{border-bottom:1px solid #967448;background:var(--grain);box-shadow:none}
 .scene .sheetText strong{color:var(--gold)}
+.scene .quietBeat{animation:quietBeat 1.65s ease-out}
+@keyframes quietBeat{0%,60%{opacity:0}100%{opacity:1}}
 .scene .sheetText .note{color:#d4c7ab}
-.scene .sheetText{padding-block:13px}
 .scene .choices>button:not(.primary){color:var(--cream);border-color:#95784c;background:linear-gradient(#463c30,#28231e);box-shadow:0 2px #13100c}
 .scene .choices>button.primary{border-color:#e8b77d}
 .sheetHead>div{flex:1}
@@ -320,6 +332,7 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   .mixer .note{grid-column:2;grid-row:3;line-height:1.45}
   .mixer .sheetText button,.mixer select{padding:5px;font-size:13px}
 }
+@media(any-pointer:coarse){.mixer select{font-size:16px;min-width:0}}
 .pause .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .pause .choices>button{margin:0}
 .pause .choices>button.displayMode{padding-inline:4px;gap:4px}
@@ -425,9 +438,9 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   .key small{font-size:10px}
   #game[data-combat] #dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
   #game[data-combat] #dock:has(> :nth-child(11)){grid-template-columns:repeat(6,minmax(0,1fr))}
-  #speech{font-size:12px;line-height:1.4;gap:6px;padding-right:6px}
-  #speaker{width:32px;height:40px}
-  #more{font-size:11px;max-width:4.2em}
+  #speech{font-size:16px;line-height:1.4;gap:7px;padding:6px 8px}
+  #speaker{width:36px;height:44px}
+  #more{font-size:13px;max-width:4.2em}
   #game[data-combat] .key{font-size:11px;padding:5px 2px;min-width:0;gap:1px}
   #game[data-combat] .key:is([data-do=w3],[data-do=technique])>span{font-size:min(1em,2.92vw)}
   #game[data-combat] .key small{font-size:min(10px,2.75vw);white-space:nowrap}
@@ -486,9 +499,20 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   #game[data-combat] .key :is(svg,.item),.key :is(svg,.item){height:21px;width:21px}
   .key small{font-size:9px}
   footer{gap:3px}
-  #speech{padding:2px 6px 2px 2px;font-size:11px;line-height:1.3;gap:5px}
-  #speaker{width:25px;height:30px}
-  #more{font-size:11px}
+  /* Keep the middle of a short playfield clear for the characters. */
+  #game header:has(#speech:not([hidden])){display:grid;grid-template-columns:110px minmax(0,1fr) auto;align-items:start}
+  #game header:has(#speech:not([hidden])) .status{display:block;width:94px}
+  #game header:has(#speech:not([hidden])) .profile{padding:5px 7px}
+  #game header:has(#speech:not([hidden])) .balance{display:none}
+  #game header:has(#speech:not([hidden])) #mission{grid-area:2/1;width:100%;min-width:0;padding:5px 7px}
+  /* Both equipped attacks remain visible on the dock. */
+  #game[data-combat] header:has(#speech:not([hidden])) #detail{display:none}
+  #game[data-combat] header:has(#speech:not([hidden])) #mission{padding-block:3px}
+  #game[data-combat] header:has(#speech:not([hidden])) #location{font-size:13px;line-height:1.25;text-wrap:balance}
+  #game header:has(#speech:not([hidden])) .tools{position:static;grid-area:1/3/3}
+  #speech{position:static;grid-area:1/2/3;margin-inline:auto;gap:6px;padding:4px 7px;font-size:clamp(14px,2vw,17px);line-height:1.35}
+  #speaker{width:31px;height:38px}
+  #more{font-size:13px}
   #hint{font-size:10px;padding:2px 8px}
   #toast{top:calc(60px + var(--top));font-size:12px}
   .credit{font-size:8px}
@@ -502,6 +526,20 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   .outfits .paper canvas{width:46px}
   .outfits .paper{font-size:12px;gap:1px;padding:3px 6px}
   .outfits{margin:4px 0}
+}
+@media(max-width:420px),(max-height:580px) and (max-width:650px) and (orientation:landscape){
+  #speech{display:flow-root;top:calc(100% + 6px);padding:5px 7px;font-size:clamp(14px,4.1vw,16px);line-height:1.3}
+  #speaker{float:left;width:28px;height:34px;margin-right:5px}
+  #more{display:inline-block;max-width:none;white-space:nowrap;margin-left:4px}
+}
+@media(max-height:580px) and (orientation:landscape) and (max-width:650px){
+  #speech{font-size:14px;padding:3px 5px;line-height:1.19;letter-spacing:-.02em}
+}
+@media(max-height:610px) and (orientation:portrait){
+  header:has(#speech:not([hidden])) :is(.balance,#chapter){display:none}
+  header:has(#speech:not([hidden])) #location{font-size:12px}
+  header:has(#speech:not([hidden])) .tools{gap:4px}
+  header:has(#speech:not([hidden])) :is(#menu,#lens){min-height:28px;height:28px}
 }
 @media(max-height:580px) and (orientation:landscape) and (max-width:750px){
   #game[data-combat] .key{flex-direction:column;min-width:min(46px,8vw);font-size:10px;padding:4px 3px;min-height:42px}
@@ -621,19 +659,36 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   #game[data-view=album] #mission{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:12px;padding:4px 9px}
   #game[data-view=album] #detail{grid-column:1/-1}
 }
-/* Keep the board above the dialogue on narrow phones. */
-@media(orientation:portrait){
-  #game:is([data-view=science],[data-view=english]):has(.scene[open]:not(.inspecting)) #frame{align-items:start}
+/* Event dialogue occupies the top of the screen. Keep the blackboard below it in lessons. */
+#game:has(.scene[open]:not(.inspecting)) header{visibility:hidden}
+#game:has(.lesson[open]:not(.inspecting)) #frame{
+  inset:calc(var(--top) + var(--talk) + 14px) 0 var(--bottom);
+  align-content:safe center;grid-template-rows:max-content
 }
-@media(max-width:365px),(max-height:425px){
-  #game[data-view=physics] .sheetHead{gap:8px}
-  #game[data-view=physics] .sheetText{font-size:13px;line-height:1.55;padding-block:8px}
-  #game[data-view=physics] .integral{font-size:16px;margin:.25em 0}
+dialog.scene.lesson:not(.inspecting){width:min(850px,calc(100vw - 26px))}
+.scene .sheetText{font-size:clamp(16px,2.2vw,19px);line-height:1.55;padding-block:12px}
+.scene .sheetHead{gap:9px;padding:8px 14px}
+.scene .sheetHead canvas{width:42px;height:51px}
+.scene .sheetHead h2{font-size:20px}
+.scene .sheetHead small{letter-spacing:.04em}
+.scene .choices{padding:0 14px 12px}
+@media(max-width:520px),(max-height:490px){
+  .scene .sheetHead{gap:7px;padding:6px 9px}
+  .scene .sheetHead h2{font-size:16px}
+  .scene .sheetHead canvas{width:31px;height:38px}
+  .scene .sheetText{font-size:15px;line-height:1.45;padding:7px 12px}
+  .lesson .integral{font-size:16px;margin:.25em 0}
+  .scene .choices{padding:3px 9px 9px}
 }
 @media(orientation:landscape) and (max-height:620px){
-  #game[data-view=physics] .scene[open]:not(.inspecting){display:grid;grid-template-columns:1fr auto;align-items:center}
-  #game[data-view=physics] .sheetHead{grid-column:1/-1}
-  #game[data-view=physics] .choices{padding:6px 12px 6px 0}
+  .lesson[open]:not(.inspecting){display:grid;grid-template-columns:1fr auto;align-items:center}
+  .lesson .sheetHead{grid-column:1/-1}
+  .lesson .choices{padding:6px 10px 6px 0;flex-direction:column}
+}
+@media(max-width:580px) and (orientation:landscape){
+  .lesson .choices>button{font-size:13px;padding:5px 7px}
+  .lesson .sheetHead>div{display:flex;align-items:center;justify-content:space-between;gap:9px}
+  .lesson .sheetHead small{letter-spacing:0;font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
@@ -717,4 +772,87 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   .atlas nav button,.atlas .choices>button{min-height:34px;padding:4px;font-size:13px;flex:none}
   .atlas .legend{grid-column:1/4;font-size:12px}
   .atlas .choices{border:0;grid-row:2;grid-column:2}
+}
+
+/* The physics handout and the later, school-wide admissions record. */
+dialog.handout{width:min(640px,calc(100% - 26px))}
+dialog.results{width:min(1160px,calc(100% - 26px))}
+.handout .boast{font:bold clamp(17px,2.2vw,21px)/1.5 var(--serif)}
+.handout .choices,.results .choices{justify-content:center}
+.admissions{--bar:clamp(200px,31vh,286px);margin:12px 0;font:600 14px/1.1 var(--sans);letter-spacing:0;color:#272320;font-variant-numeric:tabular-nums}
+.admissions figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;line-height:1.4}
+.admissions figcaption span{display:flex;align-items:center;white-space:nowrap;font-size:13px}
+.admissions i{display:inline-block;width:1em;height:1em;margin-right:3px}
+.admissions i+i{margin-left:9px}
+.admissions .current{background-color:#205eaf}
+.admissions .former{background-color:#c03138}
+.admissions .arts{background-image:repeating-linear-gradient(135deg,#ffffff70 0 1.5px,transparent 1.5px 5px)}
+.admissions .other{background-image:radial-gradient(#fffa 1px,transparent 1.2px);background-size:5px 5px}
+.admissions i.other{background-color:#635b50}
+.admissions .bars{display:flex}
+.admissions .years{display:flex;flex:1;min-width:0;justify-content:space-around;align-items:end;height:var(--bar);margin-bottom:24px;border-bottom:1px solid #695035;background:linear-gradient(#7c5e363a 1px,transparent 1px) 0 0/100% 33.333%}
+.admissions [data-intake]{display:flex;flex-direction:column-reverse;justify-content:flex-start;width:74%;max-width:77px;height:100%;align-items:stretch;text-align:center;position:relative;padding:0;margin:0 1.5%;min-width:0;font-family:Arial,sans-serif;line-height:1;white-space:nowrap}
+.admissions [data-intake] span{display:grid;place-items:center;color:#fff;flex:none;line-height:1;container-type:size}
+.admissions em{font-style:normal;font-weight:800}
+@container (height < 14px){.admissions em{display:none}}
+.admissions small{white-space:nowrap;width:max-content;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font-weight:600;font-size:13px}
+.admissions [aria-pressed=true] small{font-weight:900;text-decoration:underline;text-underline-offset:2px;color:#802318}
+.admissions strong{font-weight:850;padding-bottom:3px;font-size:16px;color:#362a20}
+.admissions output,.results>output{display:block;text-align:center;font:600 13px/1.5 Arial,var(--sans);color:#4f3c29;padding-top:4px}
+.results .admissions{--bar:clamp(300px,40vh,415px);font-size:13px}
+.results .admissions [data-intake]{font-size:13px}
+.results>output{flex:none;letter-spacing:0;border-top:1px solid #927b56a8;padding:6px 0}
+.results .admissions [data-intake]{width:100%;max-width:none;margin:0}
+.results [data-intake] span{margin:0 14%}
+.results .sheetHead h2 span{display:inline-block}
+.results .admissions figcaption{margin-bottom:20px}
+.results .admissions small{font-size:12px}
+.results summary{cursor:pointer;font-size:15px;font-weight:700;padding:7px 0}
+.results details{border-top:1px solid #886c4760;font-size:14px}
+.results details[open]{padding-bottom:10px}
+.results a{color:#594116;text-decoration:underline}
+.results table{margin:5px auto 10px;width:100%;max-width:630px;border-collapse:collapse;text-align:center;letter-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.results :is(th,td){padding:4px 1px;border-bottom:1px solid #886c474f}
+.results tbody th{text-align:left}
+.results tbody td:nth-child(3n+2),.results thead tr+tr th:nth-child(3n+1){color:#144680}
+.results tbody td:nth-child(3n),.results thead tr+tr th:nth-child(3n+2){color:#982128}
+.results :is(thead,tr:nth-child(4n),tbody tr:last-child){font-weight:800;background:#825b2517}
+.results tbody td:nth-child(5),.results thead tr+tr th:nth-child(4),.results thead tr:first-child th:last-child{border-left:1px solid #886c4770}
+@media(max-width:1020px){
+  .results .bars{display:block}
+  .results .years+.years{margin-top:46px}
+  .results .admissions{--bar:clamp(165px,37dvh,260px)}
+  .results [data-intake] span{max-width:46px;align-self:center;width:74%;margin:0}
+  .results .admissions small{font-size:clamp(11px,2.9vw,13px)}
+}
+@media(max-width:620px){
+  .handout .sheetHead,.results .sheetHead{padding:8px 12px}
+  .handout .choices>button,.results .choices>button{font-size:14px;min-height:44px;padding:6px 12px}
+  .handout .choices{display:grid;grid-template-columns:1fr}
+  .handout .choices button{margin:0;width:100%}
+  .admissions{font-size:13px}
+  .handout .admissions{--bar:clamp(115px,calc(100dvh - 434px),270px)}
+  .admissions figcaption span{font-size:clamp(11px,3.15vw,13px);width:100%;justify-content:space-between}
+  .admissions i{margin-right:2px}
+  .admissions i+i{margin-left:auto}
+  .admissions output,.results>output{font-size:clamp(11px,3.25vw,13px)}
+  .results table{font-size:clamp(12px,3.6vw,14px)}
+  .results .sheetHead h2{font-size:18px}
+}
+@media(max-height:500px){
+  .handout .sheetHead,.results .sheetHead{padding:5px 12px}
+  .handout .sheetHead canvas{width:31px;height:38px}
+  .handout .sheetHead h2,.results .sheetHead h2{font-size:16px}
+  .handout .choices,.results .choices{display:flex;gap:6px;padding:6px 8px}
+  .handout .choices>button,.results .choices>button{padding:5px 10px;font-size:13px;min-height:39px}
+  .handout .admissions{--bar:clamp(84px,calc(100dvh - 238px),205px);margin:4px 0 0;font-size:12px}
+  .handout .sheetText{padding:4px 12px}
+  .handout .sheetText .boast{margin:0 0 4px;font-size:15px;line-height:1.3;text-align:center}
+  .handout .admissions figcaption{margin-bottom:7px;gap:3px;line-height:1.2}
+  .handout .admissions figcaption span{font-size:11px;width:auto}
+  .handout .admissions i+i{margin-left:5px}
+  .handout .admissions output{padding:0;line-height:1.25;font-size:12px}
+  .handout .admissions strong{font-size:13px;padding-bottom:1px}
+  .handout .admissions .years{margin-bottom:20px}
+  .handout .choices button{width:auto;margin:0}
 }

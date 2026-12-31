@@ -125,7 +125,7 @@
     const remaining = until => until <= time + 1e-8 ? 0 : until-time;
     // Only the PE teacher responds to badness. Seniors respond to the grade gap.
     const recovery = 1.72 - (teacher ? .003 * clamp(p.bad || 0, 0, 100) : .08 * gap);
-    let combo = 0, diskRead = false;
+    let combo = 0, diskRead = false, dozed = false;
     const entryAt = 6;
     const reserves = !practice && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
       ? [{at: 13.5, x: 85, y: 285, variant: 4}, {at: 18.5, x: 875, y: outdoor ? 245 : 415, variant: 5}] : [];
@@ -349,7 +349,11 @@
       hurtUntil = time+.23;
       onSound('hit');
       burst(player.x, player.y - 32, red, '−' + damage, 48);
-      if (p.hp === 0) finish('lost');
+      if (p.hp === 0 && gear('flashcards') && !dozed) {
+        dozed = true;
+        p.hp = 1;
+        burst(player.x, player.y - 60, mint, 'あと５分… HP 1', 65);
+      } else if (p.hp === 0) finish('lost');
     }
 
     function fire(aim, allowAir = false) {

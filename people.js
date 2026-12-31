@@ -153,7 +153,7 @@
   function draw(g,x,y,{
     kind='student', height=48, year, dir=Math.PI/2, phase=0, moving=false, climbing=false,
     variant=0,face:portrait=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
-    melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport=''
+    melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport='', robe=false
   }={}) {
     const bust=g.canvas?.id==='actor'||g.canvas?.id==='face'||kind==='cartographer'&&g.canvas?.id==='speaker';
     const down=!bust&&(pose==='down'||pose==='defeat');
@@ -177,14 +177,14 @@
     const longHair=visitor||(passer&&style%2===1);
     const kit=sport&&practicePose({sport,charge,pose,t});
     const archer=sport==='archery',basket=sport==='basket',jersey=fieldShirts[sport];
-    const training=master||!!kit||(hero||enemy)&&['kendo','judo','shorinji'].includes(martial);
+    const training=master||!!kit||(hero||enemy||robe)&&['kendo','judo','shorinji'].includes(martial);
     const kendo=master||training&&martial==='kendo', shorinji=training&&martial==='shorinji';
     const attack=pose==='attack', bow=pose==='bow';
     const graduate=pose==='graduate',whistle=pose==='whistle';
     const linked=graduate&&friend?Math.sign(friend.x-x):0;
     const guard=!training&&!attack&&!bow&&(pose==='guard'||enemy||rival);
     const armed=hero&&!!melee, shinaiHeld=kendo&&!armed;
-    const boxing=!bow&&(melee==='fists'||enemy&&(shorinji||guard));
+    const boxing=!bow&&(melee==='fists'||enemy&&(shorinji||guard)||robe&&shorinji);
     const carrying=kit||jersey||armed&&melee==='bag'?'':bagStyle({kind,variant,outfit,honors,hasBag,martial});
     const heldBag=carrying==='satchel'&&!boxing,pack=carrying==='backpack';
     const schoolKnit=hero&&outfit==='schoolKnit', crestShirt=hero&&outfit==='crestShirt';
@@ -214,10 +214,13 @@
     // starts earlier and settles later than the hand. Hold contact for two
     // frames at 60 Hz, even on the fast jab.
     const punch=boxing&&attack?swing:0;
-    function ease(start,end){
-      const t=Math.max(0,Math.min(1,(punch-start)/(end-start)));
+    function ease(start,end,progress=punch){
+      const t=Math.max(0,Math.min(1,(progress-start)/(end-start)));
       return t*t*(3-2*t);
     }
+    const kick=robe&&pose==='kick'?swing:0;
+    const chamber=kick?ease(0,.24,kick)-ease(.68,.98,kick):0;
+    const snap=kick?ease(.22,.4,kick)-ease(.47,.69,kick):0;
     const load=punch?ease(0,.1)-ease(.1,.26):0;
     const drive=punch?ease(.055,.30)-ease(.45,.95):brace*.6;
     const extend=punch?ease(.1,.32)-ease(.49,.87):brace*.87;
@@ -231,8 +234,9 @@
     const lunge=drive*fz*Math.abs(fz)*14;
     const drop=boxing?5+2.9*load+drive*(2+fz*4.4)+gait+lunge:
       armed?3+3*thrust+gait:attack?5:training||guard?3+gait:gait;
-    const reach=(boxing?4+8*drive-2*load:armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0)-recoil*7;
-    const sway=beat*1.1*fz+(guard||boxing ? .84 : 0)*breath+fx*hipTurn-fz*punchSide*drive*3.4;
+    const reach=(boxing?4+8*drive-2*load-10*chamber:armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0)-recoil*7;
+    const sway=beat*1.1*fz+(guard||boxing ? .84 : 0)*breath+fx*hipTurn-fz*punchSide*drive*3.4+
+      punchSide*chamber*(10*fx-8*fz);
     const width=(dojo?21.4:rugby?19.3:recruit?15.6:teacher?16.4:rival||training?14:visitor?11.7:
       student||enemy?[13.65,12.6,12.1,13.2,13.75,12.3][style]:12.9)*(age?age.shoulders:1);
     const shoulder=width+.85;
@@ -671,7 +675,7 @@
       if((staffCoach||physics) && !nod && staffHead(g,coach,dojo?26.6:rugby?25.8:24,turn,attack))return;
       const profile=side>.92;
       const harsh=enemy||teacher||rival||attack;
-      const closed=bow||down||(!bust&&(t+variant*.61+.73)%4.3<.12);
+      const closed=bow||down||pose==='sleep'||(!bust&&(t+variant*.61+.73)%4.3<.12);
       const shift=side*(profile?5.75:3.35);
       g.save();
       if(age){
@@ -921,6 +925,15 @@
       if(s===-1)sole[1]+=lunge;
       const hip=joint(s*(dojo?7.5:5.9),-s*beat*1.15+s*twist*4,58-drop);
       hip[0]+=sway;
+      if(chamber&&s===punchSide){
+        // Lift the knee, then extend from it. The other sole stays planted.
+        const thigh=(s<0?.48:0)*(1-chamber)+2*chamber-.24*snap;
+        const calf=(s<0?.06:-.58)*(1-chamber)-.35*chamber+2.05*snap;
+        const knee=joint(s*2,26*Math.sin(thigh),-26*Math.cos(thigh));
+        const ankle=joint(s*2,26*Math.sin(calf),-26*Math.cos(calf));
+        const bend=[hip[0]+knee[0],hip[1]+knee[1]];
+        return {hip,bend,sole:[bend[0]+ankle[0],bend[1]+ankle[1]],lift:-1.8*snap,s};
+      }
       const bend=joint(s*(stance+5.7)*.5,stride*.5+s*stepOut*.45+2.8+lift*7+(training||guard||attack?4:0)+step*.5+hipTurn*.63,
         32+lift*(climbing?11:3.5)-drop*.56);
       if(s===-1)bend[1]+=lunge*.44;
@@ -928,6 +941,12 @@
     }
     function leg({hip,bend,sole,lift,s},lit){
       const loose=teacher||training;
+      if(chamber&&s===punchSide){
+        shoe(...sole,s,lift);
+        sleeve(bend,sole,7.1,6.2,lit,true);
+        sleeve(hip,bend,8,7.1,lit);
+        return;
+      }
       if(!down)oval('#120d0b2b',sole[0]+1,sole[1]+5+lift*9.2,7.3,2.5);
       shoe(...sole,s,lift+(s===1?drive*.58:0));
       if(basket||jersey){
@@ -1124,7 +1143,7 @@
 
     function jacket(){
       const w=width*(1-.26*side*side);
-      const [dark,body,lit,edgeLight]=coat;
+      const [dark,body,lit,edgeLight]=robe?wool:coat;
       const weave=grad(-w,-88,w,-80,lit,body,body,dark,body);
       g.beginPath();
       g.moveTo(-w-1,-49);
@@ -1175,6 +1194,13 @@
         if(side<.94)line(ivory,3.5,m-4,-81,m+4,-81,m-1.5,-68);
         patch(navy[1],-w,-58,w,-58,w+1,-49,-w-1,-49);
       }else if(training){
+        if(robe){
+          // The dark sleeveless hoi sits over the white cotton gi.
+          patch(weave,-w,-63,w,-63,w+5,-43,1,-40,-w-5,-43);
+          for(let i=-2;i<=2;i++)line(lit,.92,i*4,-61,i*6,-43);
+          line(edgeLight,.95,-w-5,-43,1,-40,w+5,-43);
+          if(!back)line(cotton[2],4,-6,-94,m,-82,6,-94);
+        }
         if(back)line(coat[2],4.1,-6,-94,1,-93.5,6,-94);
         if(!back){
           line(dark,5.5,-4,-95,m+2,-81);
@@ -1474,6 +1500,27 @@
       return wrist;
     }
 
+    if(pose==='sleep'){
+      // The cached side desk supplies the chair, bent legs and books.
+      const folds=grad(0,-58,8,-29,wool[2],wool[1],wool[0]);
+      shape(folds,'M-11-28 Q-13-48 4-58 Q18-68 32-59 L32-49 L16-40 L11-27Z',ink);
+      line(wool[3],1,-10,-40,-6,-49,4,-57,18,-62);
+      line(wool[0],1,-5,-37,4,-48,13,-51);
+      line(wool[2],1,-7,-35,3,-40,11,-48);
+      sleeve([21,-55],[21,-37],7,5.6,true);
+      sleeve([21,-37],[38,-46],5.7,4.4,true,true);
+      hand(40,-46);
+      g.save();g.translate(41,-60);g.rotate(.72);
+      head();
+      g.restore();
+      oval('#36708f8c',48,-33,7.7,2.9);
+      oval('#82e7fc',48,-34,6.3,2.1);
+      shape('#82e7fc','M42-50 Q47-49 46-44 C45-41 48-40 46-38 Q42-37 44-44 Q45-48 42-50Z','#36708f');
+      line('#e7feff',1,44,-40,44,-42);
+      line('#e7feff',1,48,-35,52,-34);
+      g.restore();
+      return;
+    }
     if(down){
       for(const s of [-1,1])leg(foot(s),s===1);
       if(visitor)shape(navy[1],'M-10-57 L10-57 L25-32 Q5-25-20-29Z',ink);

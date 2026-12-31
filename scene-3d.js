@@ -258,9 +258,20 @@
       });
       if(inside.floor==='classroom'){
         const group=H.room(inside.label);
+        const classmates=!fight&&!errand&&inside.classmates;
         for(const [i,d] of inside.desks.entries())if(d.tile>=4){
-          person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),{pose:'sit',year:group.year,variant:d.tile+i,
+          const actor=classmates&&classmates.find(a=>a.seat===i);
+          person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),actor||{pose:'sit',year:group.year,variant:d.tile+i,
             honors:group.tag==='選抜クラス',hasBag:false},yaw);
+        }
+        if(classmates&&!preview)for(const a of classmates){
+          const seated=a.seat!==undefined;
+          if(!seated)person(a.id,to(a),a,yaw+a.dir);
+          const which={x:a.x,y:a.y,classmate:a};
+          hit(project(a,seated?.77:.9),1.03*cam.scale,(seated?1.24:1.75)*cam.scale,which,1);
+          if(seated)hit(project(inside.desks[a.seat],.75),1.15*cam.scale,.7*cam.scale,which,1);
+          const color=a.say?mint:a.id==='hata'&&!p.owned.includes('flashcards')?gold:ivory;
+          tag(project(a,seated?(a.pose==='sleep'?1.38:1.88):2.08),a.say||a.name,color,which);
         }
       }
       if(preview||encounter?.outside)return;
@@ -314,16 +325,16 @@
       let target={lift:0,...area.base};
       const key=flight?'flight':view==='study'&&encounter?.outside?'corridor':view;
       target.overhead=key==='corridor'?1:0;
-      // In a short landscape room the opening line and controls occupy
-      // almost the bottom third. Keep the arrival point above the speech.
-      target.short=key==='study'&&width>height&&height<600;
+      // The dialogue is above the duel. Keep room for the name over the teacher,
+      // while following the player's feet closely enough to clear the controls.
+      const compact=key==='study'&&width>height&&height<600;
+      target.short=compact&&!state.fight;
       // Look at the front of the right-hand blackboard in the classroom
       // and from the corridor. Leave the actor's world direction alone.
       const heading=area.turn+(key==='corridor'||key==='study'&&inside.floor==='classroom'?W.hallTurn:0);
       if(key==='study'){
         const center=area.to({x:480,y:354});
-        // Keep the player's feet above the two attack buttons and opening line on short screens.
-        const t=fullScene?1:target.short&&state.fight ? .1 : clamp((width/height-.48)*.96,.18,inside.floor==='classroom'?.55:.83);
+        const t=fullScene?1:compact&&state.fight ? .1 : clamp((width/height-.48)*.96,.18,inside.floor==='classroom'?.55:.83);
         target.x+=t*(center.x-target.x);target.y+=t*(center.y-target.y);
       }
       if(prior!==key){
@@ -398,6 +409,7 @@
           cam=area=state=marks=prior=motion=focus=null;
         }
       },
+      get turning(){return !!motion;},
       get scale(){return cam?.scale;},
       get turn(){return turn;}};
   }

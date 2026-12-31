@@ -504,7 +504,61 @@
       const reader=selected?[5,6,5,4,6][slot%5]:4+slot%4;
       desks.push({x,y,tile:slot<(selected?10:4)?reader:(i+group.n)%4});
     }
-    return Object.assign(walker(actor,classroom,240),{label,floor,desks,seating,entry:seating});
+    const space=Object.assign(walker(actor,classroom,240),{label,floor,desks,seating,entry:seating});
+    if(label==='高3I組')recess(space);
+    return space;
+  }
+
+  function recess(space){
+    const boy=(id,name,variant)=>({id,name,variant,kind:'student',year:6,honors:true,hasBag:false,
+      dir:0,moving:false,phase:0,pose:'idle'});
+    const seated=(id,name,variant,seat)=>{
+      const {x,y}=space.desks[seat];
+      return {...boy(id,name,variant),seat,x:x-12,y,pose:id==='hata'?'sleep':'sit'};
+    };
+    const asako=boy('asako','朝子',4),tatsuya=boy('tatsuya','達也',1);
+    const calls=['','ウフー','ウフフー','アサコー！','',''];
+    const fuku={...boy('fukushima','福島',3),x:490,y:463,dir:.86,robe:true,martial:'shorinji'};
+    space.classmates=[seated('hata','畑',2,12),seated('kuramitsu','倉光',5,1),
+      seated('tamura','田村',0,11),asako,tatsuya,fuku];
+    // Follow the same four aisles, one second apart. Cutting the corners
+    // toward the runner's current position would take Tatsuya through the desks.
+    let progress=45,time=0;
+    function lap(a,d,hold){
+      const side=386,end=118,half=side+end;
+      const s=d%(2*half),u=s%half,forward=s<half;
+      a.x=forward?125+Math.min(u,side):511-Math.min(u,side);
+      a.y=forward?235+Math.max(0,u-side):353-Math.max(0,u-side);
+      a.dir=(forward?0:Math.PI)+(u<side?0:Math.PI/2);
+      a.phase=d*.052;
+      a.moving=a.run=!hold;
+    }
+    space.moveClassmates=dt=>{
+      time+=dt;
+      const target=space.goal?.action,hold=target===asako||target===tatsuya;
+      if(!hold)progress+=dt*165;
+      lap(asako,progress+165,hold);
+      lap(tatsuya,progress,hold);
+      const beat=hold?0:Math.floor(time%calls.length);
+      tatsuya.say=calls[beat];
+      asako.say=beat===4?'しつこい！':'';
+      const kick=time%2.4>=1.2,phase=time%1.2;
+      fuku.pose=phase>.72?'guard':kick?'kick':'attack';
+      fuku.swing=phase>.72?0:phase/.72;
+      fuku.punchSide=time%4.8<2.4?1:-1;
+      fuku.say=phase<.87?(kick?'力愛不二':'拳禅一如'):'';
+    };
+    space.moveClassmates(0);
+    space.approachClassmate=a=>{
+      if(a.seat!==undefined)space.go(a.x,a.y,a);
+      else{
+        const spots=[[-62,0],[62,0],[0,-44],[0,44]].map(([x,y])=>({x:a.x+x,y:a.y+y}))
+          .filter(q=>space.walkable(q.x,q.y))
+          .sort((u,v)=>distance(u,space.actor)-distance(v,space.actor));
+        const near=spots[0];
+        space.go(near.x,near.y,a);
+      }
+    };
   }
   globalThis.JohokuHall={create,study,seating,serviceEntry,room,duty,senior,wingName,stride,scale,inset,landing,fromEntrance,
     flight,floor,address,services,passage,nextDoor,floorSpace,walker};

@@ -324,6 +324,12 @@ with sync_playwright() as playwright:
             page.locator(".keyGrid .paper").filter(has_text="勤勉").click()
         click("戻る")
         click("下校する")
+        if year==6:
+            assert "俺がまとめたグラフだ" in dialog.inner_text()
+            assert dialog.locator("[data-intake]").count()==4
+            click("先生の宣言を聞く")
+            assert "東大に20人" in dialog.inner_text()
+            click("授業を終えて下校する")
         commute()
         click("次の学年へ")
         click("登校する")
@@ -452,6 +458,14 @@ with sync_playwright() as playwright:
     arrive()
     view("physics")
     assert page.evaluate("cast.staff.actor") == 3
+    assert "私立文系" in dialog.inner_text() and "20人" in dialog.inner_text()
+    click("先生の返事を聞く")
+    assert "物理" in dialog.inner_text()
+    click("授業を始める")
+    assert "ファインマン物理学" in dialog.inner_text() and "ENSTEIN" not in dialog.inner_text()
+    click("後ろの席からひと言")
+    assert "でも先生、青山大学の物理科ですよね" in dialog.inner_text()
+    click("先生が黒板を向く")
     blackboard = dialog.inner_text()
     for symbol in ("高３","大学物理","アインシュタイン","ENSTEIN","L君「先生、Iが抜けています」"):
         assert symbol in blackboard, blackboard

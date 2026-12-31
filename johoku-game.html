@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#171615">
   <meta name="description" content="1999年４月１日、駅の南口から始まる帰宅部の物語。街を歩き、仲間を集めて放課後を取り戻す、非公式の創作学園アクション。">
   <title>J北学園 〜仁義なき六年間〜｜非公式の創作ゲーム</title>
@@ -38,6 +38,11 @@ button svg,.badge svg,.item{width:32px;height:32px;flex:none;display:block}
 button > *{pointer-events:none}
 small{font-size:12px;font-weight:700}
 #game{isolation:isolate;position:relative;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:var(--grain),radial-gradient(ellipse at center,#574133,#201d19 60%,#0f0f0e 95%)}
+/* Cover the gaps around the buttons as well as the actual playfield. */
+#game,#sheet{transform-origin:0 0}
+#game,#game>header,#game>footer,#dock,#titleScreen{touch-action:none}
+#game:has(#sheet[open]),#sheet{touch-action:pan-x pan-y}
+#frame,#dock{-webkit-touch-callout:none}
 #frame{position:absolute;inset:0;display:grid;place-items:center;touch-action:none}
 #ambience{display:none;position:absolute;inset:0;pointer-events:none;height:100%}
 #game[data-view=study][data-graphics="2d"] #ambience{display:block}
@@ -197,11 +202,17 @@ header button,footer button{pointer-events:auto}
 .credit{position:absolute;bottom:2px;left:6px;color:#fff7e7;font:500 10px/1.5 var(--sans);text-shadow:1px 1px 2px #000,0 0 3px #040e17;text-decoration:none}
 #game:not([data-view=road])>.credit{display:none}
 footer{bottom:var(--bottom);flex-direction:column;align-items:center;gap:8px}
-#speech{display:flex;gap:10px;align-items:center;width:fit-content;max-width:min(755px,100%);padding:4px 12px 4px 5px;color:var(--cream);font:600 14px/1.45 var(--sans);text-align:left;background:linear-gradient(110deg,#181913f7,#2d221aeb);box-shadow:var(--brass);border:1px solid #bc9868}
-#speaker{width:40px;height:48px;flex:none;border:1px solid #947346}
-#more{flex:none;color:#ffdd99;font-size:12px}
+#speech{position:absolute;inset:calc(100% + 10px) 0 auto;margin-inline:auto;display:flex;gap:12px;align-items:center;width:fit-content;max-width:min(880px,100%);padding:7px 14px 7px 8px;color:var(--cream);font:600 19px/1.55 var(--sans);text-align:left;background:linear-gradient(110deg,#181913fa,#2d221af7);box-shadow:var(--brass);border:1px solid #cca269}
+#words strong{color:#a6f0d2;font-weight:700}
+@media(min-height:560px){
+  #words strong::before{content:"\A";white-space:pre}
+}
+#speaker{width:48px;height:58px;flex:none;border:1px solid #947346}
+#more{flex:none;color:#ffdd99;font-size:15px;font-weight:700}
 #more:not(:empty)::after{content:" ›"}
-#speech:not([hidden])+#hint,#more:empty{display:none}
+#game:has(#speech:not([hidden])) #hint,#more:empty{display:none}
+#game:has(#speech:not([hidden])) #toast{top:auto;bottom:calc(var(--bottom) + clamp(100px,var(--footer),150px) + 10px);padding-block:4px}
+#game:has(dialog[open]) #speech{visibility:hidden}
 #hint,#toast{color:#fff0cd;background:linear-gradient(90deg,#100d0900,#140f0be8 11%,#140f0be8 89%,#100d0900);text-shadow:0 1px 3px #000,0 0 5px #000;text-align:center;font-size:13px;font-weight:600;line-height:1.55;letter-spacing:.04em;padding:5px 26px;text-wrap:balance}
 #hint strong,#toast strong{color:#ffd581}
 #hint:empty,#toast:empty{display:none}
@@ -243,15 +254,16 @@ dialog.notes[open]{display:flex;flex-direction:column;overflow:hidden}
 .notes .sheetText{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 @keyframes rise{from{transform:translateY(10px);opacity:.5}to{transform:translateY(0);opacity:1}}
 dialog::backdrop{background:#0c09068c;backdrop-filter:blur(2px)}
-dialog.scene{margin: auto auto calc(var(--bottom) + 4px);width:min(700px,calc(100vw - 34px))}
-dialog.scene::backdrop{backdrop-filter:none;background:linear-gradient(#100e0d05 28%,#130e0978 93%)}
+dialog.scene{margin:calc(var(--top) + 2px) auto auto;width:min(800px,calc(100vw - 34px))}
+dialog.scene::backdrop{backdrop-filter:none;background:linear-gradient(#100e0d5c,#100e0d05 60%)}
 dialog.wide{width:min(740px,calc(100vw - 36px))}
 .sheetHead{display:flex;gap:14px;align-items:center;position:relative;background:var(--grain),var(--iron);color:var(--cream);padding:14px 22px;border-bottom:2px solid #bf945b;box-shadow:0 2px #6e5434;text-shadow:0 2px 4px #120a06}
 dialog.scene{background:linear-gradient(115deg,#2f2822fc,#151515fa);color:#faecd2;box-shadow:0 0 0 1px #e8c27e,0 0 0 4px #17110e,0 12px 28px #0b0807ab,inset 0 0 0 2px #776249}
 .scene .sheetHead{border-bottom:1px solid #967448;background:var(--grain);box-shadow:none}
 .scene .sheetText strong{color:var(--gold)}
+.scene .quietBeat{animation:quietBeat 1.65s ease-out}
+@keyframes quietBeat{0%,60%{opacity:0}100%{opacity:1}}
 .scene .sheetText .note{color:#d4c7ab}
-.scene .sheetText{padding-block:13px}
 .scene .choices>button:not(.primary){color:var(--cream);border-color:#95784c;background:linear-gradient(#463c30,#28231e);box-shadow:0 2px #13100c}
 .scene .choices>button.primary{border-color:#e8b77d}
 .sheetHead>div{flex:1}
@@ -330,6 +342,7 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   .mixer .note{grid-column:2;grid-row:3;line-height:1.45}
   .mixer .sheetText button,.mixer select{padding:5px;font-size:13px}
 }
+@media(any-pointer:coarse){.mixer select{font-size:16px;min-width:0}}
 .pause .choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .pause .choices>button{margin:0}
 .pause .choices>button.displayMode{padding-inline:4px;gap:4px}
@@ -435,9 +448,9 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   .key small{font-size:10px}
   #game[data-combat] #dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}
   #game[data-combat] #dock:has(> :nth-child(11)){grid-template-columns:repeat(6,minmax(0,1fr))}
-  #speech{font-size:12px;line-height:1.4;gap:6px;padding-right:6px}
-  #speaker{width:32px;height:40px}
-  #more{font-size:11px;max-width:4.2em}
+  #speech{font-size:16px;line-height:1.4;gap:7px;padding:6px 8px}
+  #speaker{width:36px;height:44px}
+  #more{font-size:13px;max-width:4.2em}
   #game[data-combat] .key{font-size:11px;padding:5px 2px;min-width:0;gap:1px}
   #game[data-combat] .key:is([data-do=w3],[data-do=technique])>span{font-size:min(1em,2.92vw)}
   #game[data-combat] .key small{font-size:min(10px,2.75vw);white-space:nowrap}
@@ -496,9 +509,20 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   #game[data-combat] .key :is(svg,.item),.key :is(svg,.item){height:21px;width:21px}
   .key small{font-size:9px}
   footer{gap:3px}
-  #speech{padding:2px 6px 2px 2px;font-size:11px;line-height:1.3;gap:5px}
-  #speaker{width:25px;height:30px}
-  #more{font-size:11px}
+  /* Keep the middle of a short playfield clear for the characters. */
+  #game header:has(#speech:not([hidden])){display:grid;grid-template-columns:110px minmax(0,1fr) auto;align-items:start}
+  #game header:has(#speech:not([hidden])) .status{display:block;width:94px}
+  #game header:has(#speech:not([hidden])) .profile{padding:5px 7px}
+  #game header:has(#speech:not([hidden])) .balance{display:none}
+  #game header:has(#speech:not([hidden])) #mission{grid-area:2/1;width:100%;min-width:0;padding:5px 7px}
+  /* Both equipped attacks remain visible on the dock. */
+  #game[data-combat] header:has(#speech:not([hidden])) #detail{display:none}
+  #game[data-combat] header:has(#speech:not([hidden])) #mission{padding-block:3px}
+  #game[data-combat] header:has(#speech:not([hidden])) #location{font-size:13px;line-height:1.25;text-wrap:balance}
+  #game header:has(#speech:not([hidden])) .tools{position:static;grid-area:1/3/3}
+  #speech{position:static;grid-area:1/2/3;margin-inline:auto;gap:6px;padding:4px 7px;font-size:clamp(14px,2vw,17px);line-height:1.35}
+  #speaker{width:31px;height:38px}
+  #more{font-size:13px}
   #hint{font-size:10px;padding:2px 8px}
   #toast{top:calc(60px + var(--top));font-size:12px}
   .credit{font-size:8px}
@@ -512,6 +536,20 @@ dialog.mixer{width:min(450px,calc(100vw - 30px))}
   .outfits .paper canvas{width:46px}
   .outfits .paper{font-size:12px;gap:1px;padding:3px 6px}
   .outfits{margin:4px 0}
+}
+@media(max-width:420px),(max-height:580px) and (max-width:650px) and (orientation:landscape){
+  #speech{display:flow-root;top:calc(100% + 6px);padding:5px 7px;font-size:clamp(14px,4.1vw,16px);line-height:1.3}
+  #speaker{float:left;width:28px;height:34px;margin-right:5px}
+  #more{display:inline-block;max-width:none;white-space:nowrap;margin-left:4px}
+}
+@media(max-height:580px) and (orientation:landscape) and (max-width:650px){
+  #speech{font-size:14px;padding:3px 5px;line-height:1.19;letter-spacing:-.02em}
+}
+@media(max-height:610px) and (orientation:portrait){
+  header:has(#speech:not([hidden])) :is(.balance,#chapter){display:none}
+  header:has(#speech:not([hidden])) #location{font-size:12px}
+  header:has(#speech:not([hidden])) .tools{gap:4px}
+  header:has(#speech:not([hidden])) :is(#menu,#lens){min-height:28px;height:28px}
 }
 @media(max-height:580px) and (orientation:landscape) and (max-width:750px){
   #game[data-combat] .key{flex-direction:column;min-width:min(46px,8vw);font-size:10px;padding:4px 3px;min-height:42px}
@@ -631,19 +669,36 @@ dialog.terminal{width:min(510px,calc(100vw - 20px));max-height:calc(100% - 18px)
   #game[data-view=album] #mission{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:12px;padding:4px 9px}
   #game[data-view=album] #detail{grid-column:1/-1}
 }
-/* Keep the board above the dialogue on narrow phones. */
-@media(orientation:portrait){
-  #game:is([data-view=science],[data-view=english]):has(.scene[open]:not(.inspecting)) #frame{align-items:start}
+/* Event dialogue occupies the top of the screen. Keep the blackboard below it in lessons. */
+#game:has(.scene[open]:not(.inspecting)) header{visibility:hidden}
+#game:has(.lesson[open]:not(.inspecting)) #frame{
+  inset:calc(var(--top) + var(--talk) + 14px) 0 var(--bottom);
+  align-content:safe center;grid-template-rows:max-content
 }
-@media(max-width:365px),(max-height:425px){
-  #game[data-view=physics] .sheetHead{gap:8px}
-  #game[data-view=physics] .sheetText{font-size:13px;line-height:1.55;padding-block:8px}
-  #game[data-view=physics] .integral{font-size:16px;margin:.25em 0}
+dialog.scene.lesson:not(.inspecting){width:min(850px,calc(100vw - 26px))}
+.scene .sheetText{font-size:clamp(16px,2.2vw,19px);line-height:1.55;padding-block:12px}
+.scene .sheetHead{gap:9px;padding:8px 14px}
+.scene .sheetHead canvas{width:42px;height:51px}
+.scene .sheetHead h2{font-size:20px}
+.scene .sheetHead small{letter-spacing:.04em}
+.scene .choices{padding:0 14px 12px}
+@media(max-width:520px),(max-height:490px){
+  .scene .sheetHead{gap:7px;padding:6px 9px}
+  .scene .sheetHead h2{font-size:16px}
+  .scene .sheetHead canvas{width:31px;height:38px}
+  .scene .sheetText{font-size:15px;line-height:1.45;padding:7px 12px}
+  .lesson .integral{font-size:16px;margin:.25em 0}
+  .scene .choices{padding:3px 9px 9px}
 }
 @media(orientation:landscape) and (max-height:620px){
-  #game[data-view=physics] .scene[open]:not(.inspecting){display:grid;grid-template-columns:1fr auto;align-items:center}
-  #game[data-view=physics] .sheetHead{grid-column:1/-1}
-  #game[data-view=physics] .choices{padding:6px 12px 6px 0}
+  .lesson[open]:not(.inspecting){display:grid;grid-template-columns:1fr auto;align-items:center}
+  .lesson .sheetHead{grid-column:1/-1}
+  .lesson .choices{padding:6px 10px 6px 0;flex-direction:column}
+}
+@media(max-width:580px) and (orientation:landscape){
+  .lesson .choices>button{font-size:13px;padding:5px 7px}
+  .lesson .sheetHead>div{display:flex;align-items:center;justify-content:space-between;gap:9px}
+  .lesson .sheetHead small{letter-spacing:0;font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
@@ -728,8 +783,91 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   .atlas .legend{grid-column:1/4;font-size:12px}
   .atlas .choices{border:0;grid-row:2;grid-column:2}
 }
+
+/* The physics handout and the later, school-wide admissions record. */
+dialog.handout{width:min(640px,calc(100% - 26px))}
+dialog.results{width:min(1160px,calc(100% - 26px))}
+.handout .boast{font:bold clamp(17px,2.2vw,21px)/1.5 var(--serif)}
+.handout .choices,.results .choices{justify-content:center}
+.admissions{--bar:clamp(200px,31vh,286px);margin:12px 0;font:600 14px/1.1 var(--sans);letter-spacing:0;color:#272320;font-variant-numeric:tabular-nums}
+.admissions figcaption{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;line-height:1.4}
+.admissions figcaption span{display:flex;align-items:center;white-space:nowrap;font-size:13px}
+.admissions i{display:inline-block;width:1em;height:1em;margin-right:3px}
+.admissions i+i{margin-left:9px}
+.admissions .current{background-color:#205eaf}
+.admissions .former{background-color:#c03138}
+.admissions .arts{background-image:repeating-linear-gradient(135deg,#ffffff70 0 1.5px,transparent 1.5px 5px)}
+.admissions .other{background-image:radial-gradient(#fffa 1px,transparent 1.2px);background-size:5px 5px}
+.admissions i.other{background-color:#635b50}
+.admissions .bars{display:flex}
+.admissions .years{display:flex;flex:1;min-width:0;justify-content:space-around;align-items:end;height:var(--bar);margin-bottom:24px;border-bottom:1px solid #695035;background:linear-gradient(#7c5e363a 1px,transparent 1px) 0 0/100% 33.333%}
+.admissions [data-intake]{display:flex;flex-direction:column-reverse;justify-content:flex-start;width:74%;max-width:77px;height:100%;align-items:stretch;text-align:center;position:relative;padding:0;margin:0 1.5%;min-width:0;font-family:Arial,sans-serif;line-height:1;white-space:nowrap}
+.admissions [data-intake] span{display:grid;place-items:center;color:#fff;flex:none;line-height:1;container-type:size}
+.admissions em{font-style:normal;font-weight:800}
+@container (height < 14px){.admissions em{display:none}}
+.admissions small{white-space:nowrap;width:max-content;position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);font-weight:600;font-size:13px}
+.admissions [aria-pressed=true] small{font-weight:900;text-decoration:underline;text-underline-offset:2px;color:#802318}
+.admissions strong{font-weight:850;padding-bottom:3px;font-size:16px;color:#362a20}
+.admissions output,.results>output{display:block;text-align:center;font:600 13px/1.5 Arial,var(--sans);color:#4f3c29;padding-top:4px}
+.results .admissions{--bar:clamp(300px,40vh,415px);font-size:13px}
+.results .admissions [data-intake]{font-size:13px}
+.results>output{flex:none;letter-spacing:0;border-top:1px solid #927b56a8;padding:6px 0}
+.results .admissions [data-intake]{width:100%;max-width:none;margin:0}
+.results [data-intake] span{margin:0 14%}
+.results .sheetHead h2 span{display:inline-block}
+.results .admissions figcaption{margin-bottom:20px}
+.results .admissions small{font-size:12px}
+.results summary{cursor:pointer;font-size:15px;font-weight:700;padding:7px 0}
+.results details{border-top:1px solid #886c4760;font-size:14px}
+.results details[open]{padding-bottom:10px}
+.results a{color:#594116;text-decoration:underline}
+.results table{margin:5px auto 10px;width:100%;max-width:630px;border-collapse:collapse;text-align:center;letter-spacing:0;white-space:nowrap;font-variant-numeric:tabular-nums}
+.results :is(th,td){padding:4px 1px;border-bottom:1px solid #886c474f}
+.results tbody th{text-align:left}
+.results tbody td:nth-child(3n+2),.results thead tr+tr th:nth-child(3n+1){color:#144680}
+.results tbody td:nth-child(3n),.results thead tr+tr th:nth-child(3n+2){color:#982128}
+.results :is(thead,tr:nth-child(4n),tbody tr:last-child){font-weight:800;background:#825b2517}
+.results tbody td:nth-child(5),.results thead tr+tr th:nth-child(4),.results thead tr:first-child th:last-child{border-left:1px solid #886c4770}
+@media(max-width:1020px){
+  .results .bars{display:block}
+  .results .years+.years{margin-top:46px}
+  .results .admissions{--bar:clamp(165px,37dvh,260px)}
+  .results [data-intake] span{max-width:46px;align-self:center;width:74%;margin:0}
+  .results .admissions small{font-size:clamp(11px,2.9vw,13px)}
+}
+@media(max-width:620px){
+  .handout .sheetHead,.results .sheetHead{padding:8px 12px}
+  .handout .choices>button,.results .choices>button{font-size:14px;min-height:44px;padding:6px 12px}
+  .handout .choices{display:grid;grid-template-columns:1fr}
+  .handout .choices button{margin:0;width:100%}
+  .admissions{font-size:13px}
+  .handout .admissions{--bar:clamp(115px,calc(100dvh - 434px),270px)}
+  .admissions figcaption span{font-size:clamp(11px,3.15vw,13px);width:100%;justify-content:space-between}
+  .admissions i{margin-right:2px}
+  .admissions i+i{margin-left:auto}
+  .admissions output,.results>output{font-size:clamp(11px,3.25vw,13px)}
+  .results table{font-size:clamp(12px,3.6vw,14px)}
+  .results .sheetHead h2{font-size:18px}
+}
+@media(max-height:500px){
+  .handout .sheetHead,.results .sheetHead{padding:5px 12px}
+  .handout .sheetHead canvas{width:31px;height:38px}
+  .handout .sheetHead h2,.results .sheetHead h2{font-size:16px}
+  .handout .choices,.results .choices{display:flex;gap:6px;padding:6px 8px}
+  .handout .choices>button,.results .choices>button{padding:5px 10px;font-size:13px;min-height:39px}
+  .handout .admissions{--bar:clamp(84px,calc(100dvh - 238px),205px);margin:4px 0 0;font-size:12px}
+  .handout .sheetText{padding:4px 12px}
+  .handout .sheetText .boast{margin:0 0 4px;font-size:15px;line-height:1.3;text-align:center}
+  .handout .admissions figcaption{margin-bottom:7px;gap:3px;line-height:1.2}
+  .handout .admissions figcaption span{font-size:11px;width:auto}
+  .handout .admissions i+i{margin-left:5px}
+  .handout .admissions output{padding:0;line-height:1.25;font-size:12px}
+  .handout .admissions strong{font-size:13px;padding-bottom:1px}
+  .handout .admissions .years{margin-bottom:20px}
+  .handout .choices button{width:auto;margin:0}
+}
 </style>
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i+MhDtXu7I1yBiEB37CWVHbSeCU9Mfqkw5yUuUUFFpo=' 'sha256-tjx+p38jn9RIJ8xf5hWrMzQ/vvnoA7fMNV8RLz470TU=' 'sha256-Ous4AJjWR1BGYKz6/LlhwDt1BKT1bYh0n/MmF7x8Xv4=' 'sha256-l78capox2mWOpMRMsh6pKlvW936CRG+Qkr+s5bv98Ec=' 'sha256-bSSOjNIAqeG5SDcTVMn0Or2JyY8MfBerd2suZkZJVIU=' 'sha256-Bg10o6xxCM2X5owlYje+X8w+EgiBRx9QLoA17u9oe10=' 'sha256-IQzqBMAKqbRCqHJyDXY2qMGlaztiNVHCfCMRC+6t25s=' 'sha256-NpJT4jPYFPoAgjXIaC3r9anUVFITmh7I+TfFJeZcyJM=' 'sha256-NYosEtNfkYBFKCc1uzQfVlL626WUaNQpJDdsdK6p1mk=' 'sha256-17jZ1IqULl5ImvcgzIeJgqZuRHbPgfvRxKrDHVlhZRQ=' 'sha256-kl7Qdf0uyKtZoO0+Gj4zIVXY2eLtlS1yTH8iZ0or3Bc=' 'sha256-I430ZV5fIexmC1aakHWK3ggoTyGaubGNSJsYYi4xcIU=' 'sha256-CkVOixP2NHYbk8knVxV1Ay4ezeBt9AFwfFXfhMhtDu8=' 'sha256-g8bJAXnNvXE51fAcENULznyKzGolQk13KfORI+Wq2jo=' 'sha256-eDJ93g7PIiHjQSWI7Yjeq6kh5FQ2UH9FoyAph8+NylQ=' 'sha256-i42wq0X2szzWa09BKdU0FmHvKIlkja+eRGs2TE2ymtU=' 'sha256-4xxK32Ld9Np1iOpslNwaqVZ5djer7s7BujzeeOHsBgs=' 'sha256-EOTV7ysWWmLwEJM/LpNINV7uzNiVabkpqskjYPOtA2U=' 'sha256-foWVk8X6d8jDhqujPUoBvjhOSGucPFwy+pknIoan2GA=' 'sha256-QP092XrxCDjRgWJiNcCdj8eUR+k3tMqRympGCJ/L1KA=' 'sha256-eyj4blCtjvhqsiy00zseVK1HD/eOaUd4oQ9HZJJxZAA=' 'sha256-D5O0q7+t9uQIyfgT2IfAe/mIK1Pmflnywf2hVGoz7sw=' 'sha256-tSKPRGvi2GreUhbsM3eoc4+GftmgoVWr430846ygYWA=' 'sha256-mRX5tWxdLzO2Jkt84J3ITyhAIcyFgfLXgfmYPl2ZoLA=' 'sha256-B4iwn08l6syYo0ZpwcH4qSr8s0skdSt7kIQAob7YHoI=' 'sha256-aTrELuWnPmMc80j9GqHcO7lY+Vn6RD93679OLvVxgw8=' 'sha256-fwJoyRDd50al2AbAQJYNHELsOxveikzjj6VBQGTYHBs=' 'sha256-v6aUXBMin13k6FZ6hxOXpodIV0cFa4PQ71jLT8pyy4A=' 'sha256-63ciFpNWVepdZriy0U2x10MlMvRbxoh89TDGdLlsQa4=' 'sha256-Nv9YnzBfMPsoUdQHxjYI8Ud8cw4CQ+hBr+334modZrM=' 'sha256-dKZeM2thK3NMGp/sD5hLmDOKQWH7GR6IpDdy0eDL40c=' 'sha256-9SvJQbwaGL8eP6bqn+LTmmx+8mJN299iaRI0DfkTBVw=' 'sha256-T7lx6hfpVWEiwmMMqUy03TKm1r21Byg7NXYJq/a6hf0=' 'sha256-8oWm2PJTSW1CyT3z/G7NH6DvzmsCjkWn9r2Gjq2Fgdc=' 'sha256-4OhcEGW1ZIhu9D9Js++9oNKRURrYV1W6IoIpaYgIYVM=' 'sha256-KbpdVmQoSdeaL6Jnx/71LwXkqIfuVOB2XOqLo0P3p4U=' 'sha256-NyVHkfnnRHkuFm0O6QKAoCAd9cIy2ptcSKrA9vfViTg=' 'sha256-eTwu0VVRcj1KAf+v6Z4eaAwIyZKasujSXK3LMYklEjU=' 'sha256-QXrAy+MngID4aEWIVb6SYWhfRqqq7VUELIgBjVRXNSA=' 'sha256-rEyjKIujd/TuY/mvmBjCT94B8DGRXIhVFu1O6QOme6w='">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i+MhDtXu7I1yBiEB37CWVHbSeCU9Mfqkw5yUuUUFFpo=' 'sha256-kO/P03HE/3Gt10ySuAEjz9QfX9as4PUcspAgTX13Jt8=' 'sha256-Ous4AJjWR1BGYKz6/LlhwDt1BKT1bYh0n/MmF7x8Xv4=' 'sha256-Xl2swOEZJeYRpKGpUJqMYCNfAWho5brSjZMbyuw+/Ns=' 'sha256-bSSOjNIAqeG5SDcTVMn0Or2JyY8MfBerd2suZkZJVIU=' 'sha256-Bg10o6xxCM2X5owlYje+X8w+EgiBRx9QLoA17u9oe10=' 'sha256-u5sgR2h0KpHMm8QfRpX3DnJOjctVhc0+Ir6q6ym7v6w=' 'sha256-NpJT4jPYFPoAgjXIaC3r9anUVFITmh7I+TfFJeZcyJM=' 'sha256-NYosEtNfkYBFKCc1uzQfVlL626WUaNQpJDdsdK6p1mk=' 'sha256-17jZ1IqULl5ImvcgzIeJgqZuRHbPgfvRxKrDHVlhZRQ=' 'sha256-kl7Qdf0uyKtZoO0+Gj4zIVXY2eLtlS1yTH8iZ0or3Bc=' 'sha256-I430ZV5fIexmC1aakHWK3ggoTyGaubGNSJsYYi4xcIU=' 'sha256-OMs3/43Wnvv89qxk48XvJbxbJjZcAEm3JyB2uPUuTKc=' 'sha256-9KMdD1gYGPvAz1XTByxIEUs1vS3W4/cXfCWEBaeyL4Y=' 'sha256-eDJ93g7PIiHjQSWI7Yjeq6kh5FQ2UH9FoyAph8+NylQ=' 'sha256-i42wq0X2szzWa09BKdU0FmHvKIlkja+eRGs2TE2ymtU=' 'sha256-s4wvAhJC8194z7GrqYcG/ZJt6yB7vsoQIVLCFlygi4s=' 'sha256-EOTV7ysWWmLwEJM/LpNINV7uzNiVabkpqskjYPOtA2U=' 'sha256-foWVk8X6d8jDhqujPUoBvjhOSGucPFwy+pknIoan2GA=' 'sha256-pYvZhB8AJNsIVcDCDQ1OB3v7/UZSv+yZr7ggSApFR9A=' 'sha256-eyj4blCtjvhqsiy00zseVK1HD/eOaUd4oQ9HZJJxZAA=' 'sha256-D5O0q7+t9uQIyfgT2IfAe/mIK1Pmflnywf2hVGoz7sw=' 'sha256-tSKPRGvi2GreUhbsM3eoc4+GftmgoVWr430846ygYWA=' 'sha256-mRX5tWxdLzO2Jkt84J3ITyhAIcyFgfLXgfmYPl2ZoLA=' 'sha256-B4iwn08l6syYo0ZpwcH4qSr8s0skdSt7kIQAob7YHoI=' 'sha256-aTrELuWnPmMc80j9GqHcO7lY+Vn6RD93679OLvVxgw8=' 'sha256-fwJoyRDd50al2AbAQJYNHELsOxveikzjj6VBQGTYHBs=' 'sha256-v6aUXBMin13k6FZ6hxOXpodIV0cFa4PQ71jLT8pyy4A=' 'sha256-63ciFpNWVepdZriy0U2x10MlMvRbxoh89TDGdLlsQa4=' 'sha256-Nv9YnzBfMPsoUdQHxjYI8Ud8cw4CQ+hBr+334modZrM=' 'sha256-dKZeM2thK3NMGp/sD5hLmDOKQWH7GR6IpDdy0eDL40c=' 'sha256-a8FYsCo9ERl/bEOgMpubffZi3Sc5WvzPL/SvoCb9se4=' 'sha256-T7lx6hfpVWEiwmMMqUy03TKm1r21Byg7NXYJq/a6hf0=' 'sha256-8oWm2PJTSW1CyT3z/G7NH6DvzmsCjkWn9r2Gjq2Fgdc=' 'sha256-4OhcEGW1ZIhu9D9Js++9oNKRURrYV1W6IoIpaYgIYVM=' 'sha256-KbpdVmQoSdeaL6Jnx/71LwXkqIfuVOB2XOqLo0P3p4U=' 'sha256-NyVHkfnnRHkuFm0O6QKAoCAd9cIy2ptcSKrA9vfViTg=' 'sha256-WPAaJrDJpagOAnJPwaVwn1eMp6xUJRzAMN1wWGV50QQ=' 'sha256-QXrAy+MngID4aEWIVb6SYWhfRqqq7VUELIgBjVRXNSA=' 'sha256-ZeZMBbpnSbO0uDyV6XzXZXpjjFl7xjjuQHxNDAGt3qE='">
 </head>
 <body>
 <main id="game" data-view="title">
@@ -779,6 +917,10 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
         <div class="balance"><span id="coin"></span><span id="money"></span><small id="condition"></small></div>
       </div>
     </section>
+    <button type="button" id="speech" data-do="story" hidden>
+      <canvas id="speaker" width="102" height="124" aria-hidden="true"></canvas>
+      <span id="words"></span><small id="more">詳しく</small>
+    </button>
     <section id="mission" class="plate">
       <small id="chapter"></small>
       <h1 id="location"></h1>
@@ -792,10 +934,6 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   </header>
   <aside id="toast" role="status" aria-live="polite"></aside>
   <footer>
-    <button type="button" id="speech" data-do="story" hidden>
-      <canvas id="speaker" width="102" height="124" aria-hidden="true"></canvas>
-      <span id="words"></span><small id="more">詳しく</small>
-    </button>
     <div id="hint"></div>
     <nav id="dock" aria-label="アクション"></nav>
   </footer>
@@ -1025,7 +1163,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       {kind:'sugar',name:'角砂糖の魔法',label:'高2C組　黒板',room:'高2C組',line:'体育科が書いた言葉は、誤字まで現実になる。'}
     ],
     [
-      {kind:'physics',name:'ハッタリ先生の特別授業',label:'高3I組　選抜クラス',room:'高3I組',line:'高校棟５階。中１のときに鏡を持ってきた先生が、放課後に特別授業を開く。'},
+      {kind:'physics',name:'ハッタリ先生の特別授業',label:'高3I組　選抜クラス',room:'高3I組',line:'高校棟５階。高３最初の物理だ。あの先生、去年の最後の授業で何て言ったっけ。'},
       {kind:'turf',name:'肉の無限点呼',label:'土のグラウンド',line:'得点板の「自主練は全員参加」に、ラグビー部顧問の体育教師が書き足した。「卒業生も含む」\n肉「17＋6は21だ！」\n高１のスポーツ大会でも消えた２人。俺は点呼表を広げ、二人の名前を読み上げた。「先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
     ]
   ];
@@ -1102,6 +1240,18 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       {kind:'errand',label:task.room,floor:'classroom',...task});
     if(exams[i])chapter.splice(3,0,{kind:'exam',label:exams[i].room,...exams[i]});
   });
+  // Spring intake, school-wide. [science, humanities] for current pupils, then
+  // the same for alumni. Two optional counts keep unclassified pupils separate.
+  // In 2001 only the margins are known. In 2011 both late admissions are in
+  // science by subtraction from the full-year course totals (see the archive).
+  const admissions=[
+    [10,7,4,5],[null,null,null,null,18,5],[7,4,6,4,0,1],[13,8,1,1],[13,5,9,2], // 2000–2004
+    [6,2,6,0],[4,5,5,2],[8,3,3,3],[4,4,2,2],[9,1,4,1], // 2005–2009
+    [7,2,7,4],[14,6,3,3],[5,6,2,3],[5,2,5,0],[4,6,4,4], // 2010–2014
+    [3,3,1,1],[3,6,2,0],[7,3,4,2],[7,3,0,2],[4,3,3,2], // 2015–2019
+    [2,5,0,1],[2,3,2,2],[4,2,2,1],[3,0,2,1],[2,3,1,1], // 2020–2024
+    [1,6,2,1],[1,5,0,0] // 2025–2026
+  ];
   const gear={
     shield:['学級日誌「特になし」','最初の一撃を帳消しにする。','日直２名は保健室。本日も異常なし。'],
     watch:['校長の「手短に」','敵の動きが遅くなる。','「最後にもう一点」が５回続いた。'],
@@ -1111,6 +1261,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     stamp:['学年主任の決裁印','攻撃の威力が25％上がる。','誰も読んでないが、全員押した。'],
     eraser:['伝統の黒板消し','扉の落下攻撃が２倍。','先に来た腕章隊まで真っ白。'],
     box:['早弁の達人の弁当箱','一口で体力全回復。','唯一の欠点は昼に何も残っていないこと。'],
+    flashcards:['睡眠学習の単語帳','１戦に一度、倒れる寸前にHPが１残る。','表に「あと５分」。裏にも「あと５分」。'],
     disk:['定時下校ディスク','体育教師の最初の号令を一度だけ取り消す。','空き容量は１時間目から６時間目まで。']
   };
   const proof={poster:'全員参加の掲示',witness:'部員の証言',pages:'一字十ページの指示書'};
@@ -1610,7 +1761,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   function allocate(p,id) {
     if(p.points>0 && id>=0 && id<3){p.points--;p.ability[id]++;}
   }
-  globalThis.JohokuSchool={fresh,restore,arm,rightAction,clubs,join,rewards,visit,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
+  globalThis.JohokuSchool={fresh,restore,arm,rightAction,clubs,join,rewards,visit,pupilName,grade,titles,stages,admissions,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
     begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,streetResult,omuraResult,
     techniques,unspent,learn,repairing};
 })();
@@ -2032,7 +2183,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   function draw(g,x,y,{
     kind='student', height=48, year, dir=Math.PI/2, phase=0, moving=false, climbing=false,
     variant=0,face:portrait=0,honors=false,bald=false,hasBag=true,untidy=false,outfit='standard',pose='idle',t=0,martial='',coach='',friend=null,
-    melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport=''
+    melee='', swing=0, punchSide=1, recoil=0, brace=0, beam, charge, sport='', robe=false
   }={}) {
     const bust=g.canvas?.id==='actor'||g.canvas?.id==='face'||kind==='cartographer'&&g.canvas?.id==='speaker';
     const down=!bust&&(pose==='down'||pose==='defeat');
@@ -2056,14 +2207,14 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     const longHair=visitor||(passer&&style%2===1);
     const kit=sport&&practicePose({sport,charge,pose,t});
     const archer=sport==='archery',basket=sport==='basket',jersey=fieldShirts[sport];
-    const training=master||!!kit||(hero||enemy)&&['kendo','judo','shorinji'].includes(martial);
+    const training=master||!!kit||(hero||enemy||robe)&&['kendo','judo','shorinji'].includes(martial);
     const kendo=master||training&&martial==='kendo', shorinji=training&&martial==='shorinji';
     const attack=pose==='attack', bow=pose==='bow';
     const graduate=pose==='graduate',whistle=pose==='whistle';
     const linked=graduate&&friend?Math.sign(friend.x-x):0;
     const guard=!training&&!attack&&!bow&&(pose==='guard'||enemy||rival);
     const armed=hero&&!!melee, shinaiHeld=kendo&&!armed;
-    const boxing=!bow&&(melee==='fists'||enemy&&(shorinji||guard));
+    const boxing=!bow&&(melee==='fists'||enemy&&(shorinji||guard)||robe&&shorinji);
     const carrying=kit||jersey||armed&&melee==='bag'?'':bagStyle({kind,variant,outfit,honors,hasBag,martial});
     const heldBag=carrying==='satchel'&&!boxing,pack=carrying==='backpack';
     const schoolKnit=hero&&outfit==='schoolKnit', crestShirt=hero&&outfit==='crestShirt';
@@ -2093,10 +2244,13 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     // starts earlier and settles later than the hand. Hold contact for two
     // frames at 60 Hz, even on the fast jab.
     const punch=boxing&&attack?swing:0;
-    function ease(start,end){
-      const t=Math.max(0,Math.min(1,(punch-start)/(end-start)));
+    function ease(start,end,progress=punch){
+      const t=Math.max(0,Math.min(1,(progress-start)/(end-start)));
       return t*t*(3-2*t);
     }
+    const kick=robe&&pose==='kick'?swing:0;
+    const chamber=kick?ease(0,.24,kick)-ease(.68,.98,kick):0;
+    const snap=kick?ease(.22,.4,kick)-ease(.47,.69,kick):0;
     const load=punch?ease(0,.1)-ease(.1,.26):0;
     const drive=punch?ease(.055,.30)-ease(.45,.95):brace*.6;
     const extend=punch?ease(.1,.32)-ease(.49,.87):brace*.87;
@@ -2110,8 +2264,9 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     const lunge=drive*fz*Math.abs(fz)*14;
     const drop=boxing?5+2.9*load+drive*(2+fz*4.4)+gait+lunge:
       armed?3+3*thrust+gait:attack?5:training||guard?3+gait:gait;
-    const reach=(boxing?4+8*drive-2*load:armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0)-recoil*7;
-    const sway=beat*1.1*fz+(guard||boxing ? .84 : 0)*breath+fx*hipTurn-fz*punchSide*drive*3.4;
+    const reach=(boxing?4+8*drive-2*load-10*chamber:armed?3.7+5*thrust:attack?6:training||guard?3.7:moving?2:0)-recoil*7;
+    const sway=beat*1.1*fz+(guard||boxing ? .84 : 0)*breath+fx*hipTurn-fz*punchSide*drive*3.4+
+      punchSide*chamber*(10*fx-8*fz);
     const width=(dojo?21.4:rugby?19.3:recruit?15.6:teacher?16.4:rival||training?14:visitor?11.7:
       student||enemy?[13.65,12.6,12.1,13.2,13.75,12.3][style]:12.9)*(age?age.shoulders:1);
     const shoulder=width+.85;
@@ -2550,7 +2705,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       if((staffCoach||physics) && !nod && staffHead(g,coach,dojo?26.6:rugby?25.8:24,turn,attack))return;
       const profile=side>.92;
       const harsh=enemy||teacher||rival||attack;
-      const closed=bow||down||(!bust&&(t+variant*.61+.73)%4.3<.12);
+      const closed=bow||down||pose==='sleep'||(!bust&&(t+variant*.61+.73)%4.3<.12);
       const shift=side*(profile?5.75:3.35);
       g.save();
       if(age){
@@ -2800,6 +2955,15 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       if(s===-1)sole[1]+=lunge;
       const hip=joint(s*(dojo?7.5:5.9),-s*beat*1.15+s*twist*4,58-drop);
       hip[0]+=sway;
+      if(chamber&&s===punchSide){
+        // Lift the knee, then extend from it. The other sole stays planted.
+        const thigh=(s<0?.48:0)*(1-chamber)+2*chamber-.24*snap;
+        const calf=(s<0?.06:-.58)*(1-chamber)-.35*chamber+2.05*snap;
+        const knee=joint(s*2,26*Math.sin(thigh),-26*Math.cos(thigh));
+        const ankle=joint(s*2,26*Math.sin(calf),-26*Math.cos(calf));
+        const bend=[hip[0]+knee[0],hip[1]+knee[1]];
+        return {hip,bend,sole:[bend[0]+ankle[0],bend[1]+ankle[1]],lift:-1.8*snap,s};
+      }
       const bend=joint(s*(stance+5.7)*.5,stride*.5+s*stepOut*.45+2.8+lift*7+(training||guard||attack?4:0)+step*.5+hipTurn*.63,
         32+lift*(climbing?11:3.5)-drop*.56);
       if(s===-1)bend[1]+=lunge*.44;
@@ -2807,6 +2971,12 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     }
     function leg({hip,bend,sole,lift,s},lit){
       const loose=teacher||training;
+      if(chamber&&s===punchSide){
+        shoe(...sole,s,lift);
+        sleeve(bend,sole,7.1,6.2,lit,true);
+        sleeve(hip,bend,8,7.1,lit);
+        return;
+      }
       if(!down)oval('#120d0b2b',sole[0]+1,sole[1]+5+lift*9.2,7.3,2.5);
       shoe(...sole,s,lift+(s===1?drive*.58:0));
       if(basket||jersey){
@@ -3003,7 +3173,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
 
     function jacket(){
       const w=width*(1-.26*side*side);
-      const [dark,body,lit,edgeLight]=coat;
+      const [dark,body,lit,edgeLight]=robe?wool:coat;
       const weave=grad(-w,-88,w,-80,lit,body,body,dark,body);
       g.beginPath();
       g.moveTo(-w-1,-49);
@@ -3054,6 +3224,13 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
         if(side<.94)line(ivory,3.5,m-4,-81,m+4,-81,m-1.5,-68);
         patch(navy[1],-w,-58,w,-58,w+1,-49,-w-1,-49);
       }else if(training){
+        if(robe){
+          // The dark sleeveless hoi sits over the white cotton gi.
+          patch(weave,-w,-63,w,-63,w+5,-43,1,-40,-w-5,-43);
+          for(let i=-2;i<=2;i++)line(lit,.92,i*4,-61,i*6,-43);
+          line(edgeLight,.95,-w-5,-43,1,-40,w+5,-43);
+          if(!back)line(cotton[2],4,-6,-94,m,-82,6,-94);
+        }
         if(back)line(coat[2],4.1,-6,-94,1,-93.5,6,-94);
         if(!back){
           line(dark,5.5,-4,-95,m+2,-81);
@@ -3353,6 +3530,27 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       return wrist;
     }
 
+    if(pose==='sleep'){
+      // The cached side desk supplies the chair, bent legs and books.
+      const folds=grad(0,-58,8,-29,wool[2],wool[1],wool[0]);
+      shape(folds,'M-11-28 Q-13-48 4-58 Q18-68 32-59 L32-49 L16-40 L11-27Z',ink);
+      line(wool[3],1,-10,-40,-6,-49,4,-57,18,-62);
+      line(wool[0],1,-5,-37,4,-48,13,-51);
+      line(wool[2],1,-7,-35,3,-40,11,-48);
+      sleeve([21,-55],[21,-37],7,5.6,true);
+      sleeve([21,-37],[38,-46],5.7,4.4,true,true);
+      hand(40,-46);
+      g.save();g.translate(41,-60);g.rotate(.72);
+      head();
+      g.restore();
+      oval('#36708f8c',48,-33,7.7,2.9);
+      oval('#82e7fc',48,-34,6.3,2.1);
+      shape('#82e7fc','M42-50 Q47-49 46-44 C45-41 48-40 46-38 Q42-37 44-44 Q45-48 42-50Z','#36708f');
+      line('#e7feff',1,44,-40,44,-42);
+      line('#e7feff',1,48,-35,52,-34);
+      g.restore();
+      return;
+    }
     if(down){
       for(const s of [-1,1])leg(foot(s),s===1);
       if(visitor)shape(navy[1],'M-10-57 L10-57 L25-32 Q5-25-20-29Z',ink);
@@ -5328,6 +5526,11 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     dot(29, 29, 8, paper, 2), dot(29, 29, 6.4, '#df3c30'),
     line(paper, 'M28 26 25.5 27V32L28 31M26 29H28M30 33V26H32.5V31H31.5', 1.2));
 
+  add('flashcards',
+    shape('#924131','M4 13L31 7 37 30 10 36Z',2),
+    rect(5,9,31,22,2,paper,1.7),rect(5,9,31,5,1,'#ac392a'),
+    line('#36486f','M19 18H28L19 26H28M10 20H15L10 25H15',1.8),
+    dot(10,10,4,ink),dot(10,10,2.6,gold),dot(10,10,1,ink));
   add('disk',
     shape('#214e79','M4 3H30L36 9V37H4Z',2.2),
     rect(9,3,19,13,1,'#a6b8bd',1.6),rect(20,5,5,9,.4,ink),
@@ -9809,7 +10012,61 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       const reader=selected?[5,6,5,4,6][slot%5]:4+slot%4;
       desks.push({x,y,tile:slot<(selected?10:4)?reader:(i+group.n)%4});
     }
-    return Object.assign(walker(actor,classroom,240),{label,floor,desks,seating,entry:seating});
+    const space=Object.assign(walker(actor,classroom,240),{label,floor,desks,seating,entry:seating});
+    if(label==='高3I組')recess(space);
+    return space;
+  }
+
+  function recess(space){
+    const boy=(id,name,variant)=>({id,name,variant,kind:'student',year:6,honors:true,hasBag:false,
+      dir:0,moving:false,phase:0,pose:'idle'});
+    const seated=(id,name,variant,seat)=>{
+      const {x,y}=space.desks[seat];
+      return {...boy(id,name,variant),seat,x:x-12,y,pose:id==='hata'?'sleep':'sit'};
+    };
+    const asako=boy('asako','朝子',4),tatsuya=boy('tatsuya','達也',1);
+    const calls=['','ウフー','ウフフー','アサコー！','',''];
+    const fuku={...boy('fukushima','福島',3),x:490,y:463,dir:.86,robe:true,martial:'shorinji'};
+    space.classmates=[seated('hata','畑',2,12),seated('kuramitsu','倉光',5,1),
+      seated('tamura','田村',0,11),asako,tatsuya,fuku];
+    // Follow the same four aisles, one second apart. Cutting the corners
+    // toward the runner's current position would take Tatsuya through the desks.
+    let progress=45,time=0;
+    function lap(a,d,hold){
+      const side=386,end=118,half=side+end;
+      const s=d%(2*half),u=s%half,forward=s<half;
+      a.x=forward?125+Math.min(u,side):511-Math.min(u,side);
+      a.y=forward?235+Math.max(0,u-side):353-Math.max(0,u-side);
+      a.dir=(forward?0:Math.PI)+(u<side?0:Math.PI/2);
+      a.phase=d*.052;
+      a.moving=a.run=!hold;
+    }
+    space.moveClassmates=dt=>{
+      time+=dt;
+      const target=space.goal?.action,hold=target===asako||target===tatsuya;
+      if(!hold)progress+=dt*165;
+      lap(asako,progress+165,hold);
+      lap(tatsuya,progress,hold);
+      const beat=hold?0:Math.floor(time%calls.length);
+      tatsuya.say=calls[beat];
+      asako.say=beat===4?'しつこい！':'';
+      const kick=time%2.4>=1.2,phase=time%1.2;
+      fuku.pose=phase>.72?'guard':kick?'kick':'attack';
+      fuku.swing=phase>.72?0:phase/.72;
+      fuku.punchSide=time%4.8<2.4?1:-1;
+      fuku.say=phase<.87?(kick?'力愛不二':'拳禅一如'):'';
+    };
+    space.moveClassmates(0);
+    space.approachClassmate=a=>{
+      if(a.seat!==undefined)space.go(a.x,a.y,a);
+      else{
+        const spots=[[-62,0],[62,0],[0,-44],[0,44]].map(([x,y])=>({x:a.x+x,y:a.y+y}))
+          .filter(q=>space.walkable(q.x,q.y))
+          .sort((u,v)=>distance(u,space.actor)-distance(v,space.actor));
+        const near=spots[0];
+        space.go(near.x,near.y,a);
+      }
+    };
   }
   globalThis.JohokuHall={create,study,seating,serviceEntry,room,duty,senior,wingName,stride,scale,inset,landing,fromEntrance,
     flight,floor,address,services,passage,nextDoor,floorSpace,walker};
@@ -9903,8 +10160,8 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       }
       for(let i=0;i<4;i++)ellipse(g,'#ffe1a3',Math.sin(i*Math.PI/2)*27,1+Math.cos(i*Math.PI/2)*12,2,2);
     }
-    JohokuPeople.draw(g,0,0,{kind:lead?'hero':u.kind||'student',height:size,year:lead?p.year:u.year,dir:u.dir,phase:u.phase,t:time,
-      variant:u.variant||0,honors:!lead&&honors,moving:u.moving,face:lead?p.face:undefined,bald:lead&&p.bald,hasBag:!lead||!p.bag,outfit:lead?p.outfit:'standard'});
+    JohokuPeople.draw(g,0,0,{...u,kind:lead?'hero':u.kind||'student',height:size,year:lead?p.year:u.year,t:time,
+      variant:u.variant||0,honors:!lead&&honors,face:lead?p.face:undefined,bald:lead&&p.bald,hasBag:lead?!p.bag:u.hasBag!==false,outfit:lead?p.outfit:'standard'});
     g.restore();
   }
   function dust(g,w,h,time){
@@ -10152,11 +10409,11 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   }
   // Only the book and desk top turn in the plane. Legs, readers and chair
   // backs rise vertically from their own footprints in the side view.
-  const seats=[];
-  function sideDesk(tile,art,bags){
+  const seats=Object.create(null);
+  function sideDesk(tile,art,bags,mate){
     const cell=document.createElement('canvas');
     cell.width=300;cell.height=244;
-    const g=cell.getContext('2d'),reader=tile>=4;
+    const g=cell.getContext('2d'),reader=mate||tile>=4,asleep=mate?.pose==='sleep';
     // Mirror the frame in its cached cell. Keep the reader and the books
     // unmirrored so their actual pose and print face the right wall.
     g.setTransform(-2,0,0,2,146,168);
@@ -10189,11 +10446,13 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
         stroke('#30323b',2.2,13,y-27,-9,y-27,-12,y-7);
         ellipse(g,'#171619',-15,y-2,9,3.6);
       }
-      g.save();
-      g.beginPath();g.rect(-18,-84,48,66);g.clip();
-      g.translate(14,15);g.scale(-1,1);g.rotate(.15);
-      JohokuPeople.draw(g,0,0,{kind:'student',height:88,variant:tile-4,dir:0,hasBag:false});
-      g.restore();
+      if(!asleep){
+        g.save();
+        g.beginPath();g.rect(-18,-84,48,mate?59:66);g.clip();
+        g.translate(mate?17:14,mate?12:15);g.scale(-1,1);g.rotate(mate?.09:.15);
+        JohokuPeople.draw(g,0,0,{kind:'student',height:88,variant:tile-4,...mate,dir:0,hasBag:false});
+        g.restore();
+      }
     }
     // Curved varnished chair back at the rear edge of the seat.
     stroke('#372319',8,26,-59,28,-38,26,-27);
@@ -10216,9 +10475,22 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       g.drawImage(art,(240*col+48)*scale,17*scale,155*scale,89*scale,-26,-25,52,50);
     }
     g.restore();
-    if(reader){
-      stroke('#101317',8,9,-45,5,-25,-17,-31);
-      stroke('#343740',2.4,7,-44,3,-26,-15,-32);
+    if(asleep){
+      // Hata's arms and head rest on the desktop, not behind it.
+      g.save();g.translate(14,0);g.scale(-1,1);
+      JohokuPeople.draw(g,0,0,{...mate,height:88,dir:0,hasBag:false});
+      g.restore();
+    }else if(reader){
+      if(mate){
+        const color=mate.id==='kuramitsu'?'#a02318':'#186788';
+        rect(g,color,-37,-51,24,29);
+        rect(g,'#f4e5bd',-35,-51,22,28);
+        for(let i=0;i<5;i++)stroke('#99825d',.8,-31+i*3,-46,-31+i*3,-32+i%3);
+        stroke(color,1.4,-33,-28,-16,-28);
+      }
+      const shoulder=mate?13:9,top=mate?-53:-45,elbow=mate?10:5;
+      stroke('#101317',8,shoulder,top,elbow,-25,-17,-31);
+      stroke('#343740',2.4,shoulder-2,top+1,elbow-2,-26,-15,-32);
       ellipse(g,'#d59665',-20,-32,4,3);
       stroke('#5e4027',1.2,-22,-29,-17,-41);
     }else if(tile===2&&bags.naturalHeight){
@@ -10227,12 +10499,13 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     }
     return cell;
   }
-  function desk(g,u){
-    let cell=seats[u.tile];
+  function desk(g,u,mate){
+    const key=mate?.id??u.tile;
+    let cell=seats[key];
     if(!cell){
       const art=document.getElementById('desksArt'),bags=document.getElementById('bagsArt');
-      cell=sideDesk(u.tile,art,bags);
-      if(art.naturalWidth&&bags.naturalWidth)seats[u.tile]=cell;
+      cell=sideDesk(u.tile,art,bags,mate);
+      if(art.naturalWidth&&bags.naturalWidth)seats[key]=cell;
     }
     g.drawImage(cell,u.x-73,u.y-84,150,122);
   }
@@ -10262,11 +10535,13 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     const a=inside.actor;
     const idle={x:493,y:183,variant:3,dir:.86,phase:0,moving:false};
     const other={x:531,y:222,variant:1,dir:-2.3,phase:0,moving:false};
-    const people=[idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48);
-    for(const u of people)u.year=room.year;
-    for(const u of inside.desks)desk(g,u);
-    for(const u of [...people,a].sort((a,b)=>a.y-b.y)){
-      figure(g,p,time,u,u===a,u===a?89:86+u.variant%6,room.tag==='選抜クラス');
+    const classmates=inside.classmates&&errand?[]:inside.classmates;
+    const people=classmates?classmates.filter(n=>n.seat===undefined):
+      [idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48).map(n=>({...n,year:room.year}));
+    // Draw at floor depth so a pupil crossing an aisle passes behind the next desk.
+    for(const u of [...inside.desks,...people,a].sort((a,b)=>a.y-b.y)){
+      if(u.tile!==undefined)desk(g,u,classmates?.find(n=>inside.desks[n.seat]===u));
+      else figure(g,p,time,u,u===a,u===a?89:86+u.variant%6,room.tag==='選抜クラス');
     }
     dust(g,960,600,time);
   }
@@ -13708,6 +13983,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
   }
 
   function lessonBoard(kind,step) {
+    if (kind === 'physics' && step < 0) return;
     const white = '#f5f8e5', yellow = '#fee486';
     if (kind === 'science') {
       writing('光の反射', 298, 140, 38, 188, yellow, true);
@@ -17742,7 +18018,7 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
     const remaining = until => until <= time + 1e-8 ? 0 : until-time;
     // Only the PE teacher responds to badness. Seniors respond to the grade gap.
     const recovery = 1.72 - (teacher ? .003 * clamp(p.bad || 0, 0, 100) : .08 * gap);
-    let combo = 0, diskRead = false;
+    let combo = 0, diskRead = false, dozed = false;
     const entryAt = 6;
     const reserves = !practice && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
       ? [{at: 13.5, x: 85, y: 285, variant: 4}, {at: 18.5, x: 875, y: outdoor ? 245 : 415, variant: 5}] : [];
@@ -17966,7 +18242,11 @@ dialog.atlas::backdrop{background:#050b10a8;backdrop-filter:none}
       hurtUntil = time+.23;
       onSound('hit');
       burst(player.x, player.y - 32, red, '−' + damage, 48);
-      if (p.hp === 0) finish('lost');
+      if (p.hp === 0 && gear('flashcards') && !dozed) {
+        dozed = true;
+        p.hp = 1;
+        burst(player.x, player.y - 60, mint, 'あと５分… HP 1', 65);
+      } else if (p.hp === 0) finish('lost');
     }
 
     function fire(aim, allowAir = false) {
@@ -27800,9 +28080,10 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       hero?0x262e3a:[0x25262e,0x20242b,0x282c3a,0x1d2027,0x232a32,0x272b32][v];
     const enemy=kind==='rival'||kind==='enemy'&&!martial&&sport!=='basket'&&sport!=='archery';
     const open=p.untidy||outfit!=='standard';
-    const key=[kind,year,v,face,hair,coach,outfit,open,bag,tool,martial,sport,p.snack].join('/');
+    const robe=martial==='shorinji'&&!!p.robe,sleep=p.pose==='sleep';
+    const key=[kind,year,v,face,hair,coach,outfit,open,bag,tool,martial,sport,p.snack,robe,sleep].join('/');
     return {kind,v,role,hero,teacher,enemy,english,artist,master,soccer,face,hair,tool,bag,width,coat,open,outfit,martial,sport,year,
-      malePupil,skin:skins[face],snack:p.snack,key};
+      malePupil,skin:skins[face],snack:p.snack,robe,sleep,key};
   }
 
   // Swept, independently shaped cross-sections. Store the surfaces of every
@@ -28072,7 +28353,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
 
     // The skirt of the jacket overlaps the belt, unlike the shorter sports kit.
-    sweep(torso,coat,body([
+    sweep(torso,a.robe?0x252733:coat,body([
       [sport?1:-9,17.7,12.4,0,0,.61],[sport?2:-7.6,17.9,12.5,0,0,1.13],
       [4,16.6,11.2,.4],[7.3,16.3,10.2,.3,0,.56],[10,16,11,.1,0,1.35],
       [13,15.5,10.7,0,0,.88],[21,15.9,10.5,0],[34,18,11,.9],
@@ -28134,7 +28415,18 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
     if(martial||archer){
       const trim=martial==='kendo'?0x304366:0xece4d6;
-      for(const s of [-1,1])piping(torso,trim,1.98,[[s*5.55,49,6],[s*7,43,11],[0,29,12.2],[-s*9,11,10.8]]);
+      if(a.robe){
+        // The sleeveless hōi covers the trunk but leaves the white gi at the V and arms.
+        sweep(torso,trim,[[30,1,.9,11.7],[44,7.6,1.2,10.1],[50,5.2,1.9,5]],8);
+        for(const s of [-1,1]){
+          piping(torso,trim,1.7,[[s*5.55,49,6],[s*7,43,11],[0,29,12.2]]);
+          piping(torso,0x363945,2.4,[[s*9,49,5],[s*10.7,43,10],[0,23,11.8],[-s*8,11,10.1]]);
+        }
+        sweep(torso,0x20232d,body([[-11,20.9,14.3,0,0,.76],[-9,20.6,14.1],[6,17.2,12.3]]),16,.7);
+        sweep(torso,black,body([[2,18,13.3],[11,17.2,12.5]]),16,.7);
+        ball(torso,brass,13,35,10.3,3.5,3.5,1.5);
+        ball(torso,0x91342b,13,35,11.1,2.55,2.55,1.25);
+      }else for(const s of [-1,1])piping(torso,trim,1.98,[[s*5.55,49,6],[s*7,43,11],[0,29,12.2],[-s*9,11,10.8]]);
       if(archer){
         sweep(torso,pants,body([[-7,20,14.8],[7,18.9,13.9]]),16,.67);
         sweep(torso,black,body([[4,19.6,14.52],[11,17.7,13]]),16,.67);
@@ -28142,7 +28434,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       block(torso,black,0,6,12,6,4,3);
       for(const side of [-1,1])cord(torso,black,1.5,[side,6,12],[side*6,-7,14],2.5);
       if(martial==='kendo')sweep(torso,0x121522,body([[10,16.7,12.7],[31,18.9,13.8,1],[36,17.8,12.6,1]]),12,.65);
-      if(martial==='shorinji')block(torso,0xa93123,11,34,10.7,4.8,5.9,1.26);
+      if(martial==='shorinji'&&!a.robe)block(torso,0xa93123,11,34,10.7,4.8,5.9,1.26);
     }
     if(tracks){
       if(a.soccer)for(const side of [-1,1])for(const d of [-1,1]){
@@ -28192,6 +28484,12 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(!material.map){
       if(face===17)piping(head,0x7b3e33,.33,[[-2.5,5.9,9.1],[0,5,9.63],[2.5,5.9,9.1]]);
       else cord(head,0x7b3e33,.29,[-2.2,5.2,9.28],[2.2,5.2,9.28]);
+    }
+    if(a.sleep){
+      // Fasten the strand and bead to the lip, even as the sleeper breathes.
+      cord(head,0x75dfff,1.04,[-1.6,5.2,9.4],[-.75,4.55,16.4],1.28);
+      ball(head,0x67ddff,-.75,4.55,16.4,2.36,2.13,2.28);
+      ball(head,0xe7fdff,-2.16,4.32,17.83,.78,.87,.78);
     }
     if([0,1,3,9,13,16].includes(face)){
       const square=face===3||face===16;
@@ -28297,6 +28595,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         [-35,7.23*leg,7.8,-.25,0,.75],[-14,7.9*leg,8.45]];
       if(!shorts)aboveKnee.push([-7,7.62*leg,8.05],[0,7.23*leg,7.3,-.7],[4,6.82*leg,7,-1]);
       sweep(thigh,shorts?skin:pants,aboveKnee);
+      // Split the skirt at the hip so the hem follows the raised knee.
+      if(a.robe)sweep(thigh,0x20232d,[[-17,10.4,10.3,0,0,.76],[-15,10.2,10],[3,10.3,10.1]],12,.74);
       if(shorts)sweep(thigh,pants,[[-23.5,10.3,9.9],[-22,10.1,9.9],[-4,9.9,10],[4,8.9,9.4]]);
       if(basket)sweep(thigh,ivory,[[-22,10.25,10],[-20,10.23,10]]);
       sweep(shin,calf,[[-38,6.65*leg,6.4],[-36,7.06*leg,6.85,0,0,.7],[-33,6.4*leg,6.3],
@@ -28459,9 +28759,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   function pose({mesh,bones,look:a,size},p){
     const {dir=pi/2,phase=0,t=0,moving=false,run=false,climbing=false,
       recoil=0,brace=0,punchSide=1,pose='idle'}=p;
-    const sit=pose==='sit',down=pose==='down'||pose==='defeat',bow=pose==='bow';
-    const attacking=pose==='attack',guard=attacking||pose==='guard'||pose==='block';
-    const swing=attacking?(p.swing||(p.melee?0:.38)):0;
+    const sit=pose==='sit'||a.sleep,down=pose==='down'||pose==='defeat',bow=pose==='bow';
+    const attacking=pose==='attack',guard=attacking||pose==='guard'||pose==='block'||pose==='kick';
+    const swing=attacking?(p.swing||(p.melee||a.robe?0:.38)):0;
     const ramp=(from,to)=>smooth((swing-from)/(to-from));
     const load=ramp(0,.10)-ramp(.1,.26),drive=ramp(.055,.3)-ramp(.45,.95);
     const extension=ramp(.1,.32)-ramp(.49,.87);
@@ -28518,33 +28818,48 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       grip.scale.setScalar(kit.nock||kit.ball?1:.0001);
       if(kit.nock)bones[15].position.fromArray(kit.nock);
     }
+    // Lift the rear knee first, then extend and withdraw the foot before lowering it.
+    const cycle=pose==='kick'?p.swing||0:0;
+    const knee=cycle&&(smooth(cycle/.25)-smooth((cycle-.68)/.32));
+    const kick=cycle&&(smooth((cycle-.18)/.21)-smooth((cycle-.46)/.21));
     const hip=sit?53:89-(guard?4+load*3+drive*3:0)-(run?4:2)*d*d;
     const slouch=.04+.015*(a.v%4);
     const lean=bow? .93:sit? .29:(kit?.nock? .02:guard? .12+drive*.16:run? .26:moving? .115:slouch)-recoil*.26;
     const twist=kit?(kit.nock?-.49:0):guard?punchSide*(.18+.14*load-.64*drive):d*(run? .22:.12)+.046*Math.sin(t*.9+a.v);
     waist.position.set(d*1.79,hip+breath,(guard?2+drive*4.75-load*2:0)-recoil*3);
     waist.rotation.set(lean,twist,.023*d,'YXZ');
+    if(a.sleep)waist.rotation.set(.92,0,0);
+    if(knee){
+      waist.position.set(-punchSide*11*knee,hip+breath+knee,2+11*knee);
+      waist.rotation.set(lean-.28*kick,twist-punchSide*.5*knee,0,'YXZ');
+    }
     const chest=(x,y,z)=>new THREE.Vector3(x,y,z).applyQuaternion(waist.quaternion).add(waist.position);
     head.position.copy(chest(0,56+Math.min(0,1-size)*22,2.4));
     head.scale.setScalar(size);
     head.rotation.set(bow?1.04:sit? .48:-.07+lean*.25-recoil*.2,-d*.03+twist*.14+.04*Math.sin(t*.84+a.v),d*.022,'YXZ');
+    if(a.sleep)head.rotation.set(1.45,-.94,0,'XYZ');
     let hit;
     for(const side of [-1,1]){
       const part=side<0?2:8;
       const [thigh,shin,shoe,sleeve,cuff,hand]=bones.slice(part,part+6);
       const step=moving&&!sit?Math.max(0,Math.cos(phase)*side):0;
       const foot=shoe.position;
+      const active=side===punchSide;
       foot.set(side*(guard?14:9)*a.width,7+step*(climbing?19:run?24:9),
         sit?48:guard?-side*punchSide*14+side*d*10:side*d*(run?41:27));
       shoe.rotation.set(step*(climbing? .02:run? .47:.24),side*(guard? .28:.09),0);
-      limb(thigh,shin,chest(side*8.9*a.width,0,0),foot,new THREE.Vector3(side*.07,0,1),41,41.4);
+      if(knee&&active){
+        foot.set(mix(foot.x,side*5,knee),7+34*knee+53*kick,-14+52*knee+58*kick);
+        shoe.rotation.set(.4*knee-.56*kick,side*(.28-.22*knee),0);
+      }
+      limb(thigh,shin,chest(side*8.9*a.width,0,0),foot,new THREE.Vector3(side*.07,active?knee:0,1),41,41.4);
 
       const shoulder=chest(side*17.65*a.width,42.8-side*.28,1.1);
       const carrying=side===1&&a.bag==='satchel'&&!guard;
       const handBeat=-side*d;
       let wrist;
-      const active=side===punchSide;
-      if(sit)wrist=chest(side*11,19,34);
+      if(a.sleep)wrist=new THREE.Vector3(side*7,79,side<0?63:48);
+      else if(sit)wrist=chest(side*11,19,34);
       else if(pose==='whistle'&&side===1)wrist=chest(9,54,19);
       else if(a.tool==='shinai')wrist=chest(side*3.5,33+6*extension,34+5*side+extension*15);
       else if(kit){
@@ -28562,7 +28877,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         wrist=new THREE.Vector3(side*(carrying?29:22.35)*a.width+waist.position.x,
           shoulder.y-55+flex,shoulder.z+swing+(run?18:6+side*1.1)-lean*33);
       }
-      const pole=kit?new THREE.Vector3(side*.64,-.92,-.32):new THREE.Vector3(side*.39,-.92,-.73);
+      const pole=a.sleep?new THREE.Vector3(side,0,0):kit?new THREE.Vector3(side*.64,-.92,-.32):new THREE.Vector3(side*.39,-.92,-.73);
       const aim=limb(sleeve,cuff,shoulder,wrist,pole,30,26);
       hand.position.copy(wrist);hand.quaternion.copy(cuff.quaternion);
       if(guard&&active){
@@ -28602,7 +28917,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     const batch=new THREE.InstancedMesh(new THREE.PlaneGeometry(2,2).rotateX(-pi/2),mat,1024);
     batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     batch.frustumCulled=false;batch.count=0;scene.add(batch);
-    function add({mesh,bones},lift=0){
+    function add({mesh,bones,look},lift=0){
       mesh.updateMatrix();
       const shadow=(index,v)=>{
         v.copy(bones[index].position);
@@ -28623,7 +28938,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       blob(mesh.position.x,mesh.position.z,.23,.17,.41);
       for(const i of [4,10]){
         one.copy(bones[i].position).applyMatrix4(mesh.matrix);
-        blob(one.x,one.z,.145,.085,.148);
+        if(!look.robe||one.y-lift<.18)blob(one.x,one.z,.145,.085,.148);
         if(!realtime){
           cast(i,i-1,.13);cast(i-1,0,.157);cast(i+1,i+3,.13);
         }
@@ -32670,9 +32985,20 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       });
       if(inside.floor==='classroom'){
         const group=H.room(inside.label);
+        const classmates=!fight&&!errand&&inside.classmates;
         for(const [i,d] of inside.desks.entries())if(d.tile>=4){
-          person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),{pose:'sit',year:group.year,variant:d.tile+i,
+          const actor=classmates&&classmates.find(a=>a.seat===i);
+          person('seat:'+inside.label+':'+i,to({x:d.x-12,y:d.y}),actor||{pose:'sit',year:group.year,variant:d.tile+i,
             honors:group.tag==='選抜クラス',hasBag:false},yaw);
+        }
+        if(classmates&&!preview)for(const a of classmates){
+          const seated=a.seat!==undefined;
+          if(!seated)person(a.id,to(a),a,yaw+a.dir);
+          const which={x:a.x,y:a.y,classmate:a};
+          hit(project(a,seated?.77:.9),1.03*cam.scale,(seated?1.24:1.75)*cam.scale,which,1);
+          if(seated)hit(project(inside.desks[a.seat],.75),1.15*cam.scale,.7*cam.scale,which,1);
+          const color=a.say?mint:a.id==='hata'&&!p.owned.includes('flashcards')?gold:ivory;
+          tag(project(a,seated?(a.pose==='sleep'?1.38:1.88):2.08),a.say||a.name,color,which);
         }
       }
       if(preview||encounter?.outside)return;
@@ -32726,16 +33052,16 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       let target={lift:0,...area.base};
       const key=flight?'flight':view==='study'&&encounter?.outside?'corridor':view;
       target.overhead=key==='corridor'?1:0;
-      // In a short landscape room the opening line and controls occupy
-      // almost the bottom third. Keep the arrival point above the speech.
-      target.short=key==='study'&&width>height&&height<600;
+      // The dialogue is above the duel. Keep room for the name over the teacher,
+      // while following the player's feet closely enough to clear the controls.
+      const compact=key==='study'&&width>height&&height<600;
+      target.short=compact&&!state.fight;
       // Look at the front of the right-hand blackboard in the classroom
       // and from the corridor. Leave the actor's world direction alone.
       const heading=area.turn+(key==='corridor'||key==='study'&&inside.floor==='classroom'?W.hallTurn:0);
       if(key==='study'){
         const center=area.to({x:480,y:354});
-        // Keep the player's feet above the two attack buttons and opening line on short screens.
-        const t=fullScene?1:target.short&&state.fight ? .1 : clamp((width/height-.48)*.96,.18,inside.floor==='classroom'?.55:.83);
+        const t=fullScene?1:compact&&state.fight ? .1 : clamp((width/height-.48)*.96,.18,inside.floor==='classroom'?.55:.83);
         target.x+=t*(center.x-target.x);target.y+=t*(center.y-target.y);
       }
       if(prior!==key){
@@ -32810,6 +33136,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
           cam=area=state=marks=prior=motion=focus=null;
         }
       },
+      get turning(){return !!motion;},
       get scale(){return cam?.scale;},
       get turn(){return turn;}};
   }
@@ -33189,6 +33516,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
   }
   function sceneMusic(){
+    if(view==='physics'&&sceneStep===1)return null;
     return JohokuMusic.cue(view,fight,stage,errand,p.year,memory);
   }
   function syncMusic(){
@@ -33354,13 +33682,56 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     keys.clear();fireTap=secondaryFire=false;waypoint=aim=finger=fireFinger=rightFinger=axis=null;
     hero.moving=false;auto=0;hero.goal=null;pan=null;
   }
+  // iOS may still zoom a page when a second thumb lands outside a button.
+  // Leave ordinary taps alone: doors, menus and blackboard labels need click.
+  const viewport=window.visualViewport;
+  let pageFit=1,nextFit=0;
+  function cancelZoom(e){if(e.cancelable)e.preventDefault();}
+  const captureTouch={capture:true,passive:false};
+  for(const type of ['gesturestart','gesturechange','gestureend'])
+    window.addEventListener(type,cancelZoom,captureTouch);
+  for(const type of ['touchstart','touchmove'])
+    window.addEventListener(type,e=>{if(e.touches.length>1)cancelZoom(e);},captureTouch);
+  game.addEventListener('dblclick',e=>{if(!sheet.open)cancelZoom(e);});
+
+  // Safari can keep a magnified visual viewport after rotation or a tab switch.
+  // Fit the layout into the visible area without resizing the graphics buffers.
+  // The modal lives in the browser's top layer and needs its own offset.
+  function fitViewport(){
+    nextFit=performance.now()+650;
+    if(!viewport||document.hidden||!viewport.width||!viewport.height)return;
+    const w=game.clientWidth,h=game.clientHeight;
+    if(!w||!h)return;
+    // A software keyboard by itself only reduces the height.
+    const k=viewport.width<w-1?Math.min(viewport.width/w,viewport.height/h):1;
+    if(k===1&&pageFit===1)return;
+    pageFit=k;
+    const x=viewport.pageLeft+(viewport.width-k*w)/2;
+    const y=viewport.pageTop+(viewport.height-k*h)/2;
+    for(const el of [game,sheet]){
+      const visible=k!==1&&(el===game||sheet.open);
+      el.style.translate=visible?
+        (x-(1-k)*el.offsetLeft)+'px '+(y-(1-k)*el.offsetTop)+'px':'';
+      el.style.scale=visible?String(k):'';
+    }
+  }
+  function requestFit(){nextFit=0;}
+  if(viewport){
+    for(const type of ['scroll','resize','scrollend'])viewport.addEventListener(type,requestFit);
+    for(const type of ['resize','orientationchange','pageshow','focusout','touchend','touchcancel','gestureend'])
+      window.addEventListener(type,requestFit,{capture:true,passive:true});
+    document.addEventListener('visibilitychange',requestFit);
+    if(window.ResizeObserver)new ResizeObserver(requestFit).observe(sheet);
+  }
   function resize(){
+    const lessonOpen=sheet.open&&sheet.classList.contains('lesson')&&!sheet.classList.contains('inspecting');
+    if(lessonOpen)frame.style.setProperty('--talk',sheet.offsetHeight+'px');
     const wasAvailable=!terrain.failed;
     const three=terrain.uses(view);
     if(wasAvailable&&terrain.failed)tell('この端末では3Dを開始できません。2Dで続けられます。',6);
     game.dataset.graphics=three?'3d':'2d';
     pitch=three?JohokuLocations3D.pitch:JohokuWalkArt.pitch;
-    const {width:w,height:h}=frame.getBoundingClientRect();
+    const w=frame.clientWidth,h=frame.clientHeight;
     const outdoor=['road','sweets','north','walk'].includes(view);
     sceneLeft=0;
     lens.hidden=true;
@@ -33391,7 +33762,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       if(view==='album'&&albumPage===0){
         wide=JohokuWalkArt.overview.width;high=JohokuWalkArt.overview.height;
       }
-      scale=Math.min((w-14)/wide,Math.max(60,h-6)/high);
+      // The teacher and the board occupy the top half of the painting. On
+      // short screens we can crop the back row, keeping the board readable.
+      scale=Math.min((w-14)/wide,Math.max(60,h-6)/(lessonOpen?high*.67:high));
       if(view==='album'&&photoZoom){
         scale=Math.max(1,scale*2.35);
         wide=Math.min(960,(w-14)/scale);
@@ -33409,7 +33782,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     ctx.setTransform(field.width/wide,0,0,field.height/high,0,0);
     if(view==='study'&&!three){
       // Align the cutaway with the playable floor, even when switching in place.
-      const bounds=field.getBoundingClientRect();
+      const left=frame.offsetLeft+field.offsetLeft,top=frame.offsetTop+field.offsetTop;
       const extra=(960-wide)*scale;
       const w=game.clientWidth+extra,h=game.clientHeight;
       const ratio=Math.min(1,Math.sqrt(2000000/(w*h)));
@@ -33417,7 +33790,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       ambience.style.width=w+'px';
       ambience.style.transform='';
       const g=ambience.getContext('2d');
-      g.setTransform(scale*ratio,0,0,scale*ratio,bounds.left*ratio,bounds.top*ratio);
+      g.setTransform(scale*ratio,0,0,scale*ratio,left*ratio,top*ratio);
       JohokuRooms.surround(g,inside,hall,w/scale,h/scale);
     }else if(ambience.width)ambience.width=0;
   }
@@ -33598,6 +33971,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         (near?b('use','door',use,'E',near.label===destination||H.senior(near,p.year)?'primary':'emerald'):''));
     }else if(view==='study'){
       html=b('road','door',hall?'廊下へ':'屋外へ','Q')+b('map','map','校内図','M')+bag;
+      if(inside.classmates)html+=b('use','book','クラスメイト','E','emerald');
       if(inside.floor==='classroom')html+=b('board','board','黒板を調べる','R','emerald')+
         (missingTools().length?b('lost','book','忘れ物の机','Z','emerald'):'')+
         (inside.label==='高2D組'?b('shorinji','shorinji','少林寺拳法部を見学','J'):'')+
@@ -33716,6 +34090,10 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       line=inside.floor==='infirmary'?'共通棟２階　／　体力を回復':room?'日直 '+H.duty(inside.label)+'　／　チョーク '+p.chalk+'本':next?.name||'放課後';
       hint=!room?(hall?'Q で廊下へ':'Q で屋外へ')+'　・　F で次の目的地へ':missingTools().length?'黒板でチョーク補給　・　忘れ物の机で武器を１つずつ入手':
         '右の黒板で補給　・　左手前から廊下へ　・　模擬戦は自由参加';
+      if(inside.classmates){
+        line='高3I組の休み時間　／　チョーク '+p.chalk+'本';
+        hint='生徒をタップして話す　・　E でクラスメイト　・　'+(p.owned.includes('flashcards')?'R でチョーク補給':'左手前の机に何か光っている');
+      }
       if(inside.activity){
         line=S.martial[inside.activity].name+'　／　放課後の練習';
         hint=atVenue()?'F で本編を進める　・　E で先輩と話す　・　G で手合わせ':'床を押して移動　・　先輩を押して話す　・　G で手合わせ';
@@ -33750,6 +34128,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   function show(tag,title,body,items=[],opt={}) {
     stopInput();menuItems=items;back=opt.back||null;
     sheet.className=opt.style||'';
+    if(opt.style==='scene'&&['physics','science','english','bow'].includes(view))sheet.classList.add('lesson');
     const itemHtml=items.map(([name,act,style,id],i)=>
       '<button type="button" data-i="'+i+'" '+(act?'':'disabled')+' class="'+(style||'')+'">'+
       (id?icon(id):'')+name+'</button>').join('');
@@ -33767,6 +34146,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     sheet.scrollTop=0;
     const focus=sheet.querySelector('.choices button.primary:not(:disabled)')||sheet.querySelector('button');
     focus?.focus({preventScroll:true});
+    if(sheet.classList.contains('lesson'))resize();
+    fitViewport();
     hud();
   }
   const leave=()=>{};
@@ -33781,6 +34162,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     const open=sheet.classList.toggle('inspecting');
     preview.textContent=open?'会話に戻る':'背景を見る';
     preview.focus({preventScroll:true});
+    if(sheet.classList.contains('lesson'))resize();
+    fitViewport();
   }
   sheet.addEventListener('cancel',event=>{
     event.preventDefault();
@@ -33789,6 +34172,14 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   });
   sheet.addEventListener('click',event=>{
     if(event.target.closest('.preview')){togglePreview();return;}
+    const bar=event.target.closest('[data-intake]');
+    if(bar){
+      const chart=bar.closest('figure');
+      chart.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+      bar.setAttribute('aria-pressed','true');
+      sheet.querySelector('output').textContent=bar.dataset.detail;
+      return;
+    }
     const btn=event.target.closest('button[data-i]');
     if(btn&&!btn.disabled)choose(btn.dataset.i);
   });
@@ -34073,7 +34464,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       '<p>先生たちの絵は、資料を参考に当時の姿を想像して描いています。役柄やせりふ、指導、校則、通学路での出来事はゲームのための創作です。</p>'+
       '<p class="note">公道の線形は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> の道路データを加工（ODbL 1.0）。街並みには、国土交通省「<a href="https://www.mlit.go.jp/plateau/open-data/" target="_blank" rel="noopener">3D都市モデル（Project PLATEAU）東京都板橋区（2025年度）</a>」を加工して作成したデータを使用。道や建物を1999年のイメージに合わせて補っています。立体表示には Three.js（MIT）を使用しています。川島商店・旧ローソンの位置と外観は記憶をもとにした概略です。現地案内には使えません。</p>'+
       '<p class="note">'+(onlineEdition?'ログインすると保存した記録を別の端末でも開けます。':'ファイル版では主人公の名前と進行を、お使いのブラウザ内に保存します。')+'</p>',
-      [['戻る',menu,'primary']],{back:menu});
+      [['東大合格者のグラフ',()=>admissionRecord(credits)],['戻る',menu,'primary']],{back:menu});
   }
   const chronicle=[
     '小川と帰宅部を結成。名簿の裏に最初の下校時刻を記した。','仲間を呼ぶ校内放送が開通。「笛をしまう先生」が扉を開けてくれた。',
@@ -34754,6 +35145,38 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     else if(door.label==='中1A組'&&p.year===1&&p.stage>0&&!p.memories.includes('chemistry'))
       playMemory('chemistry',()=>afterBattle('classroom',1));
   }
+  function classmates(){
+    const choices=inside.classmates.map(a=>[a.id==='hata'?'畑の机':a.name,()=>inside.approachClassmate(a)]);
+    show(inside.label+'　／　選抜クラス','誰のところへ行く？',
+      '<p>教室で直接、生徒や机をタップしても話せる。</p>',[...choices,['教室に戻る',leave,'primary']],{back:leave,style:'pause'});
+  }
+  function talkToClassmate(a){
+    const actor=inside.actor;
+    actor.dir=Math.atan2(a.y-actor.y,a.x-actor.x);
+    const tag=inside.label+'　／　休み時間',back=['教室に戻る',leave,'primary'];
+    const lines={
+      kuramitsu:'「倉光なら東大、余裕で受かるだろ」<br>「うん。でも僕は慶應大学の総合政策学部に行きたいんだ」<br>東大模試のＡ判定を裏返して、湘南台からのバスの時刻を書き込んでいる。',
+      tamura:'「大学に入ったらフィギュアスケートをやるんだ」<br>物理のノートに小さなスケート靴が描いてある。<br>「ほら、腕を閉じると回転が速くなるだろ？」',
+      asako:'朝子「頼む、達也に俺の居場所言うなよ」<br>窓側から「ウフーウフフーアサコー！」<br>朝子「なんで一周ごとにキー上げてくんだよ！」',
+      tatsuya:'達也「ウフーウフフーアサコー！」<br>朝子「しつこい！　もう六周目だぞ！」<br>達也「ウフー。数えててくれたんだあ」<br>朝子「そこ喜ぶな！」',
+      fukushima:'黒い法衣の裾がひるがえる。<br>「拳禅一如！」　突き。「力愛不二！」　蹴り。<br>「福島、次なんの授業？」<br>「拳禅一如！」'
+    };
+    if(a.id!=='hata'){
+      show(tag,a.name,'<p>'+lines[a.id]+'</p>',[back],{back:leave});
+      return;
+    }
+    const found=p.owned.includes('flashcards');
+    const search=()=>{
+      if(!p.owned.includes('flashcards')){S.award(p,'flashcards');sound('tap');save();}
+      const [name,effect,gag]=S.gear.flashcards;
+      show(tag,'「'+name+'」を手に入れた','<p>一枚目はまだ乾いていた。'+gag+'</p><p class="note">'+
+        effect+(p.equipped==='flashcards'?'　装備した。':'　カバンから装備できる。')+'</p>',[back],{back:leave});
+    };
+    show(tag,'畑','<p>机に突っ伏したまま、口元からよだれが一滴。<br>'+
+      (found?'「……あと５分」<br>さっきの単語帳の形に、そこだけ机が乾いている。':
+        '肘の下に、銀色のリングが光った。畑が寝言で「それ、やる……」。')+'</p>',
+      found?[back]:[['机を調べる',search,'primary'],['起こさずに戻る',leave]],{back:leave});
+  }
   function blackboard(){
     const room=H.room(inside.label);
     const notices=[
@@ -34897,7 +35320,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     canteen:['食堂','昼休み　／　あと４分'],
     counter:['売店','共通棟３階　／　Ｋ３１２'],
     science:['理科の授業','中１の夏　／　鏡と光'],
-    physics:['物理の授業','高３の秋　／　高3I組の大学物理'],
+    physics:['物理の授業','高３の４月　／　高3I組の大学物理'],
     english:['英語の授業','中１の夏　／　英仏海峡'],
     preparation:['吹き抜けで垂れ幕作り','共通棟と高校棟の間　／　夏']
   };
@@ -35164,12 +35587,105 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       follow({spot:'gate',name:'正門',home:true});return;
     }
     if(p.year===6){graduation(0);return;}
+    if(p.year===5){
+      sceneStep=-2;subtitle='高２　／　最後の物理';enter('physics');
+      lastPhysics(false);
+    }else walkHome();
+  }
+  function walkHome(){
     trip=null;S.homeward(p);enter('road',true);
     tell('終礼！　携帯も戻った。今日は上板橋まで一緒に帰ろう。',3);
   }
+  // In March 2003 the teacher can only show four results. The retrospective
+  // is player-facing and is also available via the production notes.
+  function admissionsChart(archive){
+    const years=archive?S.admissions:S.admissions.slice(0,4);
+    const block=(kind,n)=>n?'<span class="'+kind+'" style="height:'+n*100/30+'%"><em>'+n+'</em></span>':'';
+    const detail=(name,r,h,u)=>name+(r+h+u)+'（'+(r==null?'文理不明':'理'+r+' 文'+h+(u?' 不明'+u:''))+'）';
+    let plot='';
+    for(let i=0;i<years.length;i+=9){
+      const bars=years.slice(i,i+9).map(([r,h,a,b,u=0,v=0],j)=>{
+        const y=2000+i+j,total=r+h+a+b+u+v;
+        const label=y+'年 '+detail('現役',r,h,u)+' '+detail('浪人',a,b,v);
+        return '<button type="button" data-intake="'+y+'" data-detail="'+label+'" aria-pressed="false" '+
+          'aria-label="'+label+' 合計'+total+'人">'+block('current science',r)+block('current arts',h)+
+          block('current other',u)+block('former science',a)+block('former arts',b)+block('former other',v)+
+          '<strong>'+total+'</strong><small>'+y+'</small></button>';
+      }).join('');
+      plot+='<div class="years">'+bars+'</div>';
+    }
+    return '<figure class="admissions"><figcaption>東京大学合格者数　全校（人）'+
+      '<span><i class="current science"></i>理系現役 <i class="current arts"></i>文系現役 '+
+      '<i class="former science"></i>理系浪人 <i class="former arts"></i>文系浪人 <i class="other"></i>不明</span></figcaption>'+
+      '<div class="bars">'+plot+'</div><output>棒を押すと内訳を表示</output></figure>';
+  }
+  function admissionRecord(back){
+    const rows=[
+      ['理科一類',9,1,10,'12〜13','3〜4',16],['理科二類',4,0,4,'0〜1','5〜6',6],['理科三類',0,0,0,0,0,0],
+      ['理系計',13,1,14,13,9,22],
+      ['文科一類',4,0,4,1,0,1],['文科二類',4,1,5,2,2,4],['文科三類',0,0,0,2,0,2],
+      ['文系計',8,1,9,5,2,7],['合計',21,2,23,18,11,29]
+    ];
+    const table='<table><thead><tr><th rowspan="2" scope="col">科類</th>'+
+      '<th colspan="3" scope="colgroup">2003年</th><th colspan="3" scope="colgroup">2004年</th></tr>'+
+      '<tr>'+('<th scope="col">現役</th><th scope="col">浪人</th><th scope="col">計</th>').repeat(2)+'</tr></thead><tbody>'+
+      rows.map(([name,...values])=>'<tr><th scope="row">'+name+'</th><td>'+values.join('</td><td>')+'</td></tr>').join('')+
+      '</tbody></table>';
+    const source=(title,url)=>'<a href="'+url+'" target="_blank" rel="noopener">'+title+'</a>';
+    const report=(year,file,page=4)=>source(year+'年 同窓会報','https://johoku-obkai.com/wp/wp-content/uploads/'+file+'.pdf#page='+page);
+    const snapshot=(year,time)=>source(year+'年','https://web.archive.org/web/'+time+
+      '/http://www.inter-edu.com/univ/'+year+(year<2010?'t.php':'/detail.php?s=9'));
+    const edu=year=>source(year+'年版','https://www.inter-edu.com/univ/'+year+'/schools/13/jisseki_hikaku/todai/');
+    show('卒業アルバム　／　進路資料','東大合格者の推移　<span>2000〜2026年</span>',
+      admissionsChart(true)+'<p class="note">棒の上は全校の合計。青が現役、赤が浪人（既卒）。無地は理系、斜線は文系、点は文理の内訳が不明な分。先生の宣言は１クラスの話。</p>'+
+      '<details><summary>2003・2004年の科類別内訳（人）</summary>'+table+
+      '<p>2004年の後期合格は理科一類２人・二類１人。うち浪人１人の科類が不明のため、通年の現役・浪人の内訳を範囲で示した。</p>'+
+      '<p>'+report(2003,'heisei15_05_06')+'　'+report(2004,'heisei16_11_25')+'　'+
+      source('科類別の総数','https://www.shindeme.com/school/tk/13698a/')+'　インターエデュ保存版　'+
+      snapshot(2003,'20110407034439')+'　'+
+      source('2004年前期','https://web.archive.org/web/20100110213829/http://www.inter-edu.com/univ/2004t.php')+'</p></details>'+
+      '<details><summary>出典と集計方法</summary>'+
+      '<p>春の入試年で集計。2001年は理系10人・文系13人の現浪別内訳が不明。2002年は後から判明した浪人１人の文理が不明。該当する分を点で表した。</p>'+
+      '<p>2011年は通年の科類別総数から前期を引き、現役の後期２人を理系に算入。2018年の工学部推薦１人も理系に含めた。</p>'+
+      '<p>'+source('2000〜2021年　進学校データ名鑑（東京）','https://www.shindeme.com/school/tk/13698a/')+'　'+
+      source('2002年 学校発表（５月）','https://web.archive.org/web/20020605185129/http://johoku.ac.jp/goukaku14.htm')+'</p>'+
+      '<p>'+[report(2000,'heisei13_01_20',2),report(2002,'heisei14_04_25'),report(2005,'heisei18_03_15'),
+        report(2006,'heisei19_03_15',6),report(2008,'heisei20_11_25')].join('　')+'</p>'+
+      '<p>インターエデュ保存版　'+[snapshot(2007,'20091125001343'),snapshot(2009,'20091124212922'),
+        snapshot(2010,'20160529035027'),snapshot(2011,'20160715100038'),snapshot(2012,'20160529030458'),
+        snapshot(2013,'20160529045405')].join('　')+'</p>'+
+      '<p>'+source('2014〜2016年　学校公表の文理別集計（PDF）','https://www.johoku.ac.jp/contents/wp-content/uploads/2016/09/16ae2d4ed098cc37904d5cf2a6675713.pdf#page=1')+'　'+
+      source('2015〜2017年　学校公表の文理別集計（PDF）','https://www.johoku.ac.jp/contents/wp-content/uploads/2017/06/6e392199cc49458c3ebcc4f0f625324e.pdf#page=1')+'</p>'+
+      '<p>インターエデュ　'+[2019,2021,2023,2025,2026].map(edu).join('　')+'</p>'+
+      '<p>'+source('2024〜2026年　学校公表の入試結果（PDF）','https://www.johoku.ac.jp/contents/wp-content/uploads/2026/05/2c847deea8acee164551a4b2e3218f00-1.pdf#page=1')+'</p>'+
+      '</details>',[['戻る',back,'primary']],{back,style:'notes results'});
+    // Keep the selected year's figures beside the scroll area so they never cover a second row.
+    sheet.querySelector('.sheetText').after(sheet.querySelector('output'));
+  }
+  function lastPhysics(pledged){
+    const line=pledged?'「来年はな、俺のクラスから東大に20人入れる！」':
+      '「これ、俺がまとめたグラフだ」';
+    show('高２　／　３月　最後の物理','ハッタリ先生',
+      '<p class="boast">'+line+'</p>'+admissionsChart(false),
+      [['卒業後の記録も見る',()=>admissionRecord(()=>lastPhysics(pledged))],
+       pledged?['授業を終えて下校する',walkHome,'primary']:['先生の宣言を聞く',()=>lastPhysics(true),'primary']],
+      {who:'physics',style:'notes handout'});
+  }
   function physicsLesson(step){
     sceneStep=step;subtitle=sights.physics[1];enter('physics');
-    const [line,button]=[
+    if(step<0){
+      const first=step===-2;
+      scene('ハッタリ先生',first?
+        '倉光「先生、去年の最後に『俺のクラスから東大に20人』って言いましたよね。先生、今年は私立文系の担任ですよね？」<br>田村「しかも、あのクラスの東大志望、ゼロですよ」':
+        '先生「だから今、選抜クラスに来てるんだよ」<br>倉光「うちの担任、別の先生ですけど」<br>「……物理を始めます」',
+        [[first?'先生の返事を聞く':'授業を始める',()=>physicsLesson(step+1),'primary']],'physics','高3I組　選抜クラス　／　高３最初の物理');
+      return;
+    }
+    const lines=[
+      ['「昨日ね、『ファインマン物理学』っていうのを読んだんだよね。家で」<br>'+
+        '先生は、みんなが感心するのを待った。','後ろの席からひと言'],
+      ['後ろの席の誰か「でも先生、青山大学の物理科ですよね」<br>'+
+        '先生「……」<br><span class="quietBeat">壁の時計の秒針が、三つ進んだ。</span>','先生が黒板を向く'],
       ['「今日は特別に大学物理を教える。まずはアインシュタインだ」<br>'+
         '黒板には <strong>ENSTEIN</strong>。L君「先生、Iが抜けています」','先生の手元を見る'],
       ['「お、そうか」　先生が I を書き足した。<strong>EINSTEIN</strong>。<br>'+
@@ -35181,9 +35697,10 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         '<span class="integral" role="math" aria-label="ゼロから T まで、ハッタリを t で積分すると、アキまる">'+
         '<span class="sign">∫</span><span class="limits">T<br>0</span><span>ハッタリ dt ＝ アキ〇</span></span>'+
         'チャイムが鳴った。49人が、そこだけ写した。','授業を終える']
-    ][step];
+    ];
+    const [line,button]=lines[step];
     function next(){
-      if(step<3)return physicsLesson(step+1);
+      if(step<lines.length-1)return physicsLesson(step+1);
       S.win(p,'physics');enter('study');save();
     }
     scene('ハッタリ先生',line,[[button,next,'primary']],'physics','高３　物理　／　高3I組');
@@ -35209,7 +35726,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       return;
     }
     if(lesson.kind==='sugar'){sugar(0);return;}
-    if(lesson.kind==='physics')return physicsLesson(0);
+    if(lesson.kind==='physics')return physicsLesson(-2);
     startFight(lesson,room);
   }
   function brief(){
@@ -35252,6 +35769,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     stage=lesson;
     errand=JohokuErrands.create({year:p.year,name:p.name,onToast:tell,onSound:sound});
     speak(lesson.line,'student',brief,9,'やり方');
+    // The first envelope crosses the help button as we turn through the doorway.
+    // Keep the floor tappable from frame one and reveal the brief once framed.
+    if(terrain.active&&view==='study')speech.hidden=true;
     hud();
   }
   function finishErrand(){
@@ -35310,7 +35830,6 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     let text=lesson.line;
     if(lesson.exam){
       who=lesson.face;
-      text=lesson.line+'　'+fight.hint;
     }else if(fight.isSenior){
       who='rival';
       text='日直の'+H.duty(lesson.label)+'先輩「'+(roomTag==='高入生'?'高校から来たばっかりだ。先輩の練習に付き合え！':'上級生の教室だぞ。ノックしていいか、誰に聞いた？')+'」';
@@ -35329,6 +35848,11 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     else if(lesson.kind==='pool')text='点検主任が補習の札を３枚隠した。光をよけて回収し、掲示板に戻ろう。';
     else if(lesson.match)text=S.martial[lesson.match].hint;
     speak(text,who,brief,waiting?14:7,'作戦');
+    if(lesson.exam){
+      const advice=document.createElement('strong');
+      advice.textContent=fight.hint;
+      byId('words').append(' ',advice);
+    }
     hud();
   }
   function withdraw(){
@@ -35844,6 +36368,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }else if(view==='study'){
       if(cmd==='map')campus();
       else if(cmd==='road')follow({name:'廊下',leave:true});
+      else if(inside.classmates&&cmd==='use')classmates();
       else if(inside.activity&&cmd==='use')greetPartner();
       else if(inside.activity&&(cmd==='practice'||cmd==='auto'))sparring(inside.activity);
       else if(inside.service&&cmd==='use')detour(inside.service);
@@ -35959,6 +36484,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
     act(button.dataset.do);e.preventDefault();
   });
+  function classmateLabelY(a){
+    return a.y-(a.seat===undefined?104:a.pose==='sleep'?78:94);
+  }
   function fieldPoint(e){
     const r=field.getBoundingClientRect();
     const x=(e.clientX-r.left)*wide/r.width,y=(e.clientY-r.top)*high/r.height;
@@ -35970,6 +36498,15 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
     const local={x:sceneLeft+x,y};
     if(view==='study'&&inside.seating&&!errand){
+      if(!fight&&inside.classmates){
+        // A moving boy may pass behind another name. Pick the visible label first.
+        const hit=inside.classmates.findLast(a=>Math.abs(y-classmateLabelY(a)+3)<=14&&
+          Math.abs(local.x-a.x)<=(a.say||a.name).length*8+12)||inside.classmates.findLast(a=>{
+          const seated=a.seat!==undefined;
+          return Math.abs(local.x-a.x-(seated?12:0))<(seated?57:34)&&y>=a.y-(seated?83:124)&&y<=a.y+11;
+        });
+        if(hit)local.classmate=hit;
+      }
       local.board=local.x>891&&y>=187&&y<=473;
       local.door=Math.abs(local.x-inside.seating.door.x)<74&&y>=539;
     }
@@ -36030,7 +36567,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(e.detail&&press&&press.scene!==(errand||view))return;
     // A tap belongs to the target under the finger at press time, even as the
     // doorway camera turns. A drag still uses the final point on the floor.
-    const tap=e.detail&&press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<10;
+    const tap=e.detail&&press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<10*pageFit;
     const destination=tap?press.loc:fieldPoint(e),{x,y}=destination;
     if(errand){
       const target=errand.targets.find(t=>!t.lit&&Math.abs(x-t.x)<=Math.max(40,Math.min(94,t.label.length*9))&&
@@ -36055,7 +36592,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }else if(view==='study'){
       itinerary=null;
       const peer=inside.partner;
-      if(peer&&(destination.partner||!terrain.active&&Math.abs(x-peer.x)<54&&y>peer.y-135&&y<peer.y+10)){
+      if(destination.classmate)inside.approachClassmate(destination.classmate);
+      else if(peer&&(destination.partner||!terrain.active&&Math.abs(x-peer.x)<54&&y>peer.y-135&&y<peer.y+10)){
         inside.go(peer.x+72,peer.y+26,'greet');
       }else if(inside.floor==='infirmary'&&(x<92||x>868||Math.hypot(x-540,y-260)<66))inside.go(477,303,'rest');
       else if(inside.seating&&(destination.exit||destination.door||destination.board)){
@@ -36095,7 +36633,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(fight&&fireFinger===e.pointerId)aim=loc;
     if(finger!==e.pointerId)return;
     if(view==='album'&&photoZoom&&pan){
-      if(Math.hypot(e.clientX-pan.startX,e.clientY-pan.startY)>4)pan.moved=true;
+      if(Math.hypot(e.clientX-pan.startX,e.clientY-pan.startY)>4*pageFit)pan.moved=true;
       if(pan.moved){photoZoom.x=pan.x-loc.x;photoZoom.y=pan.y-loc.y;clampPhoto();}
       return;
     }
@@ -36223,6 +36761,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       else if(hall.near!==near)hud();
       if(now>nextSave){save();nextSave=now+1;}
     }else if(view==='study'){
+      if(!errand&&inside.classmates)inside.moveClassmates(dt);
       const action=inside.step(dt,{x,y,run:running()});
       if(errand){
         errand.step(dt,inside.actor);
@@ -36234,6 +36773,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         if(dest&&!dest.leave)follow(dest);
       }else if(action==='exit'||inside.seating&&y>.5&&inside.actor.y>=527&&Math.abs(inside.actor.x-inside.seating.door.x)<56||
         !inside.seating&&inside.entry&&y<-.5&&inside.actor.y<=171&&Math.abs(inside.actor.x-inside.entry.door.x)<56)leaveRoom();
+      else if(action&&inside.classmates?.includes(action))talkToClassmate(action);
       else if(action==='greet')greetPartner();
       else if(action==='rest')infirmary();
       else if(action==='board')blackboard();
@@ -36337,7 +36877,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(kind==='overview')JohokuWalkArt.overview.draw(ctx,trip,now,albumScale,p.charred,p);
     else if(kind==='faculty')facultyPage();
     else if(['library','hall','gym','science','physics','english'].includes(kind))
-      JohokuScenery.draw(ctx,kind,now,view==='album'||anniversary(),view==='physics'?sceneStep:undefined);
+      // The first two lines of the physics scene happen before any chalk reaches the board.
+      JohokuScenery.draw(ctx,kind,now,view==='album'||anniversary(),view==='physics'?Math.max(-1,sceneStep-2):undefined);
     else if(['junior','senior','counter','canteen'].includes(kind))JohokuGrounds.draw(ctx,kind,now);
     else if(kind==='computer')JohokuPC.draw(ctx,now,view!=='album'&&p.owned.includes('disk'));
     else if(['judo','kendo','archery','shorinji','pool','turf'].includes(kind))JohokuRooms.draw(ctx,kind,{time:now,year:view==='album'?2:p.year});
@@ -36369,6 +36910,16 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       if(fight)fight.draw(ctx,sceneLeft,wide);
       else{
         JohokuHallArt.study(ctx,inside,p,now,errand);
+        if(!errand&&inside.classmates){
+          ctx.textAlign='center';ctx.font='bold 16px sans-serif';
+          for(const a of inside.classmates){
+            const label=a.say||a.name,x=a.x,y=classmateLabelY(a);
+            const w=ctx.measureText(label).width+16;
+            ctx.fillStyle='#151311eb';ctx.fillRect(x-w/2,y-14,w,22);
+            ctx.fillStyle=a.say?'#a2efd6':a.id==='hata'&&!p.owned.includes('flashcards')?'#ffcd70':'#fff1d8';
+            ctx.fillText(label,x,y+2);
+          }
+        }
         errand?.draw(ctx,sceneLeft,wide);
       }
     }
@@ -36381,10 +36932,13 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     else if(view==='festival'&&sceneStep===0)paintSchool('arch');
     else if(view==='arcade')arcade.draw(ctx);
     else drawScene();
+    if(errand&&chapterNote===brief&&speech.hidden&&!terrain.turning)speech.hidden=false;
     ctx.restore();
   }
   function loop(stamp){
     const dt=Math.max(0,Math.min(.055,(stamp-prev)/1000));prev=stamp;now+=dt;hero.time=now;
+    // Recover even when a mobile browser drops the last viewport event.
+    if(viewport&&stamp>=nextFit&&(navigator.maxTouchPoints||nextFit===0||pageFit!==1))fitViewport();
     if(!sheet.open&&!document.hidden)update(dt);
     else if(!speech.hidden)speechUntil+=dt;
     if(now>noticeUntil&&byId('toast').textContent)byId('toast').textContent='';
@@ -36397,7 +36951,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   byId('coin').innerHTML=icon('coin');
   byId('displayChoice').querySelector('[data-do=audio]').hidden=!window.AudioContext;
   window.addEventListener('resize',()=>{
-    if(finger!==null||fireFinger!==null)stopInput();
+    if(finger!==null||fireFinger!==null||rightFinger!==null)stopInput();
     resize();
   });
   titleScreen();

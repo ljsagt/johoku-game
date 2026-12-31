@@ -84,8 +84,8 @@
       }
       for(let i=0;i<4;i++)ellipse(g,'#ffe1a3',Math.sin(i*Math.PI/2)*27,1+Math.cos(i*Math.PI/2)*12,2,2);
     }
-    JohokuPeople.draw(g,0,0,{kind:lead?'hero':u.kind||'student',height:size,year:lead?p.year:u.year,dir:u.dir,phase:u.phase,t:time,
-      variant:u.variant||0,honors:!lead&&honors,moving:u.moving,face:lead?p.face:undefined,bald:lead&&p.bald,hasBag:!lead||!p.bag,outfit:lead?p.outfit:'standard'});
+    JohokuPeople.draw(g,0,0,{...u,kind:lead?'hero':u.kind||'student',height:size,year:lead?p.year:u.year,t:time,
+      variant:u.variant||0,honors:!lead&&honors,face:lead?p.face:undefined,bald:lead&&p.bald,hasBag:lead?!p.bag:u.hasBag!==false,outfit:lead?p.outfit:'standard'});
     g.restore();
   }
   function dust(g,w,h,time){
@@ -333,11 +333,11 @@
   }
   // Only the book and desk top turn in the plane. Legs, readers and chair
   // backs rise vertically from their own footprints in the side view.
-  const seats=[];
-  function sideDesk(tile,art,bags){
+  const seats=Object.create(null);
+  function sideDesk(tile,art,bags,mate){
     const cell=document.createElement('canvas');
     cell.width=300;cell.height=244;
-    const g=cell.getContext('2d'),reader=tile>=4;
+    const g=cell.getContext('2d'),reader=mate||tile>=4,asleep=mate?.pose==='sleep';
     // Mirror the frame in its cached cell. Keep the reader and the books
     // unmirrored so their actual pose and print face the right wall.
     g.setTransform(-2,0,0,2,146,168);
@@ -370,11 +370,13 @@
         stroke('#30323b',2.2,13,y-27,-9,y-27,-12,y-7);
         ellipse(g,'#171619',-15,y-2,9,3.6);
       }
-      g.save();
-      g.beginPath();g.rect(-18,-84,48,66);g.clip();
-      g.translate(14,15);g.scale(-1,1);g.rotate(.15);
-      JohokuPeople.draw(g,0,0,{kind:'student',height:88,variant:tile-4,dir:0,hasBag:false});
-      g.restore();
+      if(!asleep){
+        g.save();
+        g.beginPath();g.rect(-18,-84,48,mate?59:66);g.clip();
+        g.translate(mate?17:14,mate?12:15);g.scale(-1,1);g.rotate(mate?.09:.15);
+        JohokuPeople.draw(g,0,0,{kind:'student',height:88,variant:tile-4,...mate,dir:0,hasBag:false});
+        g.restore();
+      }
     }
     // Curved varnished chair back at the rear edge of the seat.
     stroke('#372319',8,26,-59,28,-38,26,-27);
@@ -397,9 +399,22 @@
       g.drawImage(art,(240*col+48)*scale,17*scale,155*scale,89*scale,-26,-25,52,50);
     }
     g.restore();
-    if(reader){
-      stroke('#101317',8,9,-45,5,-25,-17,-31);
-      stroke('#343740',2.4,7,-44,3,-26,-15,-32);
+    if(asleep){
+      // Hata's arms and head rest on the desktop, not behind it.
+      g.save();g.translate(14,0);g.scale(-1,1);
+      JohokuPeople.draw(g,0,0,{...mate,height:88,dir:0,hasBag:false});
+      g.restore();
+    }else if(reader){
+      if(mate){
+        const color=mate.id==='kuramitsu'?'#a02318':'#186788';
+        rect(g,color,-37,-51,24,29);
+        rect(g,'#f4e5bd',-35,-51,22,28);
+        for(let i=0;i<5;i++)stroke('#99825d',.8,-31+i*3,-46,-31+i*3,-32+i%3);
+        stroke(color,1.4,-33,-28,-16,-28);
+      }
+      const shoulder=mate?13:9,top=mate?-53:-45,elbow=mate?10:5;
+      stroke('#101317',8,shoulder,top,elbow,-25,-17,-31);
+      stroke('#343740',2.4,shoulder-2,top+1,elbow-2,-26,-15,-32);
       ellipse(g,'#d59665',-20,-32,4,3);
       stroke('#5e4027',1.2,-22,-29,-17,-41);
     }else if(tile===2&&bags.naturalHeight){
@@ -408,12 +423,13 @@
     }
     return cell;
   }
-  function desk(g,u){
-    let cell=seats[u.tile];
+  function desk(g,u,mate){
+    const key=mate?.id??u.tile;
+    let cell=seats[key];
     if(!cell){
       const art=document.getElementById('desksArt'),bags=document.getElementById('bagsArt');
-      cell=sideDesk(u.tile,art,bags);
-      if(art.naturalWidth&&bags.naturalWidth)seats[u.tile]=cell;
+      cell=sideDesk(u.tile,art,bags,mate);
+      if(art.naturalWidth&&bags.naturalWidth)seats[key]=cell;
     }
     g.drawImage(cell,u.x-73,u.y-84,150,122);
   }
@@ -443,11 +459,13 @@
     const a=inside.actor;
     const idle={x:493,y:183,variant:3,dir:.86,phase:0,moving:false};
     const other={x:531,y:222,variant:1,dir:-2.3,phase:0,moving:false};
-    const people=[idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48);
-    for(const u of people)u.year=room.year;
-    for(const u of inside.desks)desk(g,u);
-    for(const u of [...people,a].sort((a,b)=>a.y-b.y)){
-      figure(g,p,time,u,u===a,u===a?89:86+u.variant%6,room.tag==='選抜クラス');
+    const classmates=inside.classmates&&errand?[]:inside.classmates;
+    const people=classmates?classmates.filter(n=>n.seat===undefined):
+      [idle,other].filter(n=>Math.hypot(a.x-n.x,a.y-n.y)>48).map(n=>({...n,year:room.year}));
+    // Draw at floor depth so a pupil crossing an aisle passes behind the next desk.
+    for(const u of [...inside.desks,...people,a].sort((a,b)=>a.y-b.y)){
+      if(u.tile!==undefined)desk(g,u,classmates?.find(n=>inside.desks[n.seat]===u));
+      else figure(g,p,time,u,u===a,u===a?89:86+u.variant%6,room.tag==='選抜クラス');
     }
     dust(g,960,600,time);
   }

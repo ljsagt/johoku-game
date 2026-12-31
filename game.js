@@ -134,6 +134,7 @@
     }
   }
   function sceneMusic(){
+    if(view==='physics'&&sceneStep===1)return null;
     return JohokuMusic.cue(view,fight,stage,errand,p.year,memory);
   }
   function syncMusic(){
@@ -299,13 +300,56 @@
     keys.clear();fireTap=secondaryFire=false;waypoint=aim=finger=fireFinger=rightFinger=axis=null;
     hero.moving=false;auto=0;hero.goal=null;pan=null;
   }
+  // iOS may still zoom a page when a second thumb lands outside a button.
+  // Leave ordinary taps alone: doors, menus and blackboard labels need click.
+  const viewport=window.visualViewport;
+  let pageFit=1,nextFit=0;
+  function cancelZoom(e){if(e.cancelable)e.preventDefault();}
+  const captureTouch={capture:true,passive:false};
+  for(const type of ['gesturestart','gesturechange','gestureend'])
+    window.addEventListener(type,cancelZoom,captureTouch);
+  for(const type of ['touchstart','touchmove'])
+    window.addEventListener(type,e=>{if(e.touches.length>1)cancelZoom(e);},captureTouch);
+  game.addEventListener('dblclick',e=>{if(!sheet.open)cancelZoom(e);});
+
+  // Safari can keep a magnified visual viewport after rotation or a tab switch.
+  // Fit the layout into the visible area without resizing the graphics buffers.
+  // The modal lives in the browser's top layer and needs its own offset.
+  function fitViewport(){
+    nextFit=performance.now()+650;
+    if(!viewport||document.hidden||!viewport.width||!viewport.height)return;
+    const w=game.clientWidth,h=game.clientHeight;
+    if(!w||!h)return;
+    // A software keyboard by itself only reduces the height.
+    const k=viewport.width<w-1?Math.min(viewport.width/w,viewport.height/h):1;
+    if(k===1&&pageFit===1)return;
+    pageFit=k;
+    const x=viewport.pageLeft+(viewport.width-k*w)/2;
+    const y=viewport.pageTop+(viewport.height-k*h)/2;
+    for(const el of [game,sheet]){
+      const visible=k!==1&&(el===game||sheet.open);
+      el.style.translate=visible?
+        (x-(1-k)*el.offsetLeft)+'px '+(y-(1-k)*el.offsetTop)+'px':'';
+      el.style.scale=visible?String(k):'';
+    }
+  }
+  function requestFit(){nextFit=0;}
+  if(viewport){
+    for(const type of ['scroll','resize','scrollend'])viewport.addEventListener(type,requestFit);
+    for(const type of ['resize','orientationchange','pageshow','focusout','touchend','touchcancel','gestureend'])
+      window.addEventListener(type,requestFit,{capture:true,passive:true});
+    document.addEventListener('visibilitychange',requestFit);
+    if(window.ResizeObserver)new ResizeObserver(requestFit).observe(sheet);
+  }
   function resize(){
+    const lessonOpen=sheet.open&&sheet.classList.contains('lesson')&&!sheet.classList.contains('inspecting');
+    if(lessonOpen)frame.style.setProperty('--talk',sheet.offsetHeight+'px');
     const wasAvailable=!terrain.failed;
     const three=terrain.uses(view);
     if(wasAvailable&&terrain.failed)tell('この端末では3Dを開始できません。2Dで続けられます。',6);
     game.dataset.graphics=three?'3d':'2d';
     pitch=three?JohokuLocations3D.pitch:JohokuWalkArt.pitch;
-    const {width:w,height:h}=frame.getBoundingClientRect();
+    const w=frame.clientWidth,h=frame.clientHeight;
     const outdoor=['road','sweets','north','walk'].includes(view);
     sceneLeft=0;
     lens.hidden=true;
@@ -336,7 +380,9 @@
       if(view==='album'&&albumPage===0){
         wide=JohokuWalkArt.overview.width;high=JohokuWalkArt.overview.height;
       }
-      scale=Math.min((w-14)/wide,Math.max(60,h-6)/high);
+      // The teacher and the board occupy the top half of the painting. On
+      // short screens we can crop the back row, keeping the board readable.
+      scale=Math.min((w-14)/wide,Math.max(60,h-6)/(lessonOpen?high*.67:high));
       if(view==='album'&&photoZoom){
         scale=Math.max(1,scale*2.35);
         wide=Math.min(960,(w-14)/scale);
@@ -354,7 +400,7 @@
     ctx.setTransform(field.width/wide,0,0,field.height/high,0,0);
     if(view==='study'&&!three){
       // Align the cutaway with the playable floor, even when switching in place.
-      const bounds=field.getBoundingClientRect();
+      const left=frame.offsetLeft+field.offsetLeft,top=frame.offsetTop+field.offsetTop;
       const extra=(960-wide)*scale;
       const w=game.clientWidth+extra,h=game.clientHeight;
       const ratio=Math.min(1,Math.sqrt(2000000/(w*h)));
@@ -362,7 +408,7 @@
       ambience.style.width=w+'px';
       ambience.style.transform='';
       const g=ambience.getContext('2d');
-      g.setTransform(scale*ratio,0,0,scale*ratio,bounds.left*ratio,bounds.top*ratio);
+      g.setTransform(scale*ratio,0,0,scale*ratio,left*ratio,top*ratio);
       JohokuRooms.surround(g,inside,hall,w/scale,h/scale);
     }else if(ambience.width)ambience.width=0;
   }
@@ -543,6 +589,7 @@
         (near?b('use','door',use,'E',near.label===destination||H.senior(near,p.year)?'primary':'emerald'):''));
     }else if(view==='study'){
       html=b('road','door',hall?'廊下へ':'屋外へ','Q')+b('map','map','校内図','M')+bag;
+      if(inside.classmates)html+=b('use','book','クラスメイト','E','emerald');
       if(inside.floor==='classroom')html+=b('board','board','黒板を調べる','R','emerald')+
         (missingTools().length?b('lost','book','忘れ物の机','Z','emerald'):'')+
         (inside.label==='高2D組'?b('shorinji','shorinji','少林寺拳法部を見学','J'):'')+
@@ -661,6 +708,10 @@
       line=inside.floor==='infirmary'?'共通棟２階　／　体力を回復':room?'日直 '+H.duty(inside.label)+'　／　チョーク '+p.chalk+'本':next?.name||'放課後';
       hint=!room?(hall?'Q で廊下へ':'Q で屋外へ')+'　・　F で次の目的地へ':missingTools().length?'黒板でチョーク補給　・　忘れ物の机で武器を１つずつ入手':
         '右の黒板で補給　・　左手前から廊下へ　・　模擬戦は自由参加';
+      if(inside.classmates){
+        line='高3I組の休み時間　／　チョーク '+p.chalk+'本';
+        hint='生徒をタップして話す　・　E でクラスメイト　・　'+(p.owned.includes('flashcards')?'R でチョーク補給':'左手前の机に何か光っている');
+      }
       if(inside.activity){
         line=S.martial[inside.activity].name+'　／　放課後の練習';
         hint=atVenue()?'F で本編を進める　・　E で先輩と話す　・　G で手合わせ':'床を押して移動　・　先輩を押して話す　・　G で手合わせ';
@@ -695,6 +746,7 @@
   function show(tag,title,body,items=[],opt={}) {
     stopInput();menuItems=items;back=opt.back||null;
     sheet.className=opt.style||'';
+    if(opt.style==='scene'&&['physics','science','english','bow'].includes(view))sheet.classList.add('lesson');
     const itemHtml=items.map(([name,act,style,id],i)=>
       '<button type="button" data-i="'+i+'" '+(act?'':'disabled')+' class="'+(style||'')+'">'+
       (id?icon(id):'')+name+'</button>').join('');
@@ -712,6 +764,8 @@
     sheet.scrollTop=0;
     const focus=sheet.querySelector('.choices button.primary:not(:disabled)')||sheet.querySelector('button');
     focus?.focus({preventScroll:true});
+    if(sheet.classList.contains('lesson'))resize();
+    fitViewport();
     hud();
   }
   const leave=()=>{};
@@ -726,6 +780,8 @@
     const open=sheet.classList.toggle('inspecting');
     preview.textContent=open?'会話に戻る':'背景を見る';
     preview.focus({preventScroll:true});
+    if(sheet.classList.contains('lesson'))resize();
+    fitViewport();
   }
   sheet.addEventListener('cancel',event=>{
     event.preventDefault();
@@ -734,6 +790,14 @@
   });
   sheet.addEventListener('click',event=>{
     if(event.target.closest('.preview')){togglePreview();return;}
+    const bar=event.target.closest('[data-intake]');
+    if(bar){
+      const chart=bar.closest('figure');
+      chart.querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+      bar.setAttribute('aria-pressed','true');
+      sheet.querySelector('output').textContent=bar.dataset.detail;
+      return;
+    }
     const btn=event.target.closest('button[data-i]');
     if(btn&&!btn.disabled)choose(btn.dataset.i);
   });
@@ -1018,7 +1082,7 @@
       '<p>先生たちの絵は、資料を参考に当時の姿を想像して描いています。役柄やせりふ、指導、校則、通学路での出来事はゲームのための創作です。</p>'+
       '<p class="note">公道の線形は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> の道路データを加工（ODbL 1.0）。街並みには、国土交通省「<a href="https://www.mlit.go.jp/plateau/open-data/" target="_blank" rel="noopener">3D都市モデル（Project PLATEAU）東京都板橋区（2025年度）</a>」を加工して作成したデータを使用。道や建物を1999年のイメージに合わせて補っています。立体表示には Three.js（MIT）を使用しています。川島商店・旧ローソンの位置と外観は記憶をもとにした概略です。現地案内には使えません。</p>'+
       '<p class="note">'+(onlineEdition?'ログインすると保存した記録を別の端末でも開けます。':'ファイル版では主人公の名前と進行を、お使いのブラウザ内に保存します。')+'</p>',
-      [['戻る',menu,'primary']],{back:menu});
+      [['東大合格者のグラフ',()=>admissionRecord(credits)],['戻る',menu,'primary']],{back:menu});
   }
   const chronicle=[
     '小川と帰宅部を結成。名簿の裏に最初の下校時刻を記した。','仲間を呼ぶ校内放送が開通。「笛をしまう先生」が扉を開けてくれた。',
@@ -1699,6 +1763,38 @@
     else if(door.label==='中1A組'&&p.year===1&&p.stage>0&&!p.memories.includes('chemistry'))
       playMemory('chemistry',()=>afterBattle('classroom',1));
   }
+  function classmates(){
+    const choices=inside.classmates.map(a=>[a.id==='hata'?'畑の机':a.name,()=>inside.approachClassmate(a)]);
+    show(inside.label+'　／　選抜クラス','誰のところへ行く？',
+      '<p>教室で直接、生徒や机をタップしても話せる。</p>',[...choices,['教室に戻る',leave,'primary']],{back:leave,style:'pause'});
+  }
+  function talkToClassmate(a){
+    const actor=inside.actor;
+    actor.dir=Math.atan2(a.y-actor.y,a.x-actor.x);
+    const tag=inside.label+'　／　休み時間',back=['教室に戻る',leave,'primary'];
+    const lines={
+      kuramitsu:'「倉光なら東大、余裕で受かるだろ」<br>「うん。でも僕は慶應大学の総合政策学部に行きたいんだ」<br>東大模試のＡ判定を裏返して、湘南台からのバスの時刻を書き込んでいる。',
+      tamura:'「大学に入ったらフィギュアスケートをやるんだ」<br>物理のノートに小さなスケート靴が描いてある。<br>「ほら、腕を閉じると回転が速くなるだろ？」',
+      asako:'朝子「頼む、達也に俺の居場所言うなよ」<br>窓側から「ウフーウフフーアサコー！」<br>朝子「なんで一周ごとにキー上げてくんだよ！」',
+      tatsuya:'達也「ウフーウフフーアサコー！」<br>朝子「しつこい！　もう六周目だぞ！」<br>達也「ウフー。数えててくれたんだあ」<br>朝子「そこ喜ぶな！」',
+      fukushima:'黒い法衣の裾がひるがえる。<br>「拳禅一如！」　突き。「力愛不二！」　蹴り。<br>「福島、次なんの授業？」<br>「拳禅一如！」'
+    };
+    if(a.id!=='hata'){
+      show(tag,a.name,'<p>'+lines[a.id]+'</p>',[back],{back:leave});
+      return;
+    }
+    const found=p.owned.includes('flashcards');
+    const search=()=>{
+      if(!p.owned.includes('flashcards')){S.award(p,'flashcards');sound('tap');save();}
+      const [name,effect,gag]=S.gear.flashcards;
+      show(tag,'「'+name+'」を手に入れた','<p>一枚目はまだ乾いていた。'+gag+'</p><p class="note">'+
+        effect+(p.equipped==='flashcards'?'　装備した。':'　カバンから装備できる。')+'</p>',[back],{back:leave});
+    };
+    show(tag,'畑','<p>机に突っ伏したまま、口元からよだれが一滴。<br>'+
+      (found?'「……あと５分」<br>さっきの単語帳の形に、そこだけ机が乾いている。':
+        '肘の下に、銀色のリングが光った。畑が寝言で「それ、やる……」。')+'</p>',
+      found?[back]:[['机を調べる',search,'primary'],['起こさずに戻る',leave]],{back:leave});
+  }
   function blackboard(){
     const room=H.room(inside.label);
     const notices=[
@@ -1842,7 +1938,7 @@
     canteen:['食堂','昼休み　／　あと４分'],
     counter:['売店','共通棟３階　／　Ｋ３１２'],
     science:['理科の授業','中１の夏　／　鏡と光'],
-    physics:['物理の授業','高３の秋　／　高3I組の大学物理'],
+    physics:['物理の授業','高３の４月　／　高3I組の大学物理'],
     english:['英語の授業','中１の夏　／　英仏海峡'],
     preparation:['吹き抜けで垂れ幕作り','共通棟と高校棟の間　／　夏']
   };
@@ -2109,12 +2205,105 @@
       follow({spot:'gate',name:'正門',home:true});return;
     }
     if(p.year===6){graduation(0);return;}
+    if(p.year===5){
+      sceneStep=-2;subtitle='高２　／　最後の物理';enter('physics');
+      lastPhysics(false);
+    }else walkHome();
+  }
+  function walkHome(){
     trip=null;S.homeward(p);enter('road',true);
     tell('終礼！　携帯も戻った。今日は上板橋まで一緒に帰ろう。',3);
   }
+  // In March 2003 the teacher can only show four results. The retrospective
+  // is player-facing and is also available via the production notes.
+  function admissionsChart(archive){
+    const years=archive?S.admissions:S.admissions.slice(0,4);
+    const block=(kind,n)=>n?'<span class="'+kind+'" style="height:'+n*100/30+'%"><em>'+n+'</em></span>':'';
+    const detail=(name,r,h,u)=>name+(r+h+u)+'（'+(r==null?'文理不明':'理'+r+' 文'+h+(u?' 不明'+u:''))+'）';
+    let plot='';
+    for(let i=0;i<years.length;i+=9){
+      const bars=years.slice(i,i+9).map(([r,h,a,b,u=0,v=0],j)=>{
+        const y=2000+i+j,total=r+h+a+b+u+v;
+        const label=y+'年 '+detail('現役',r,h,u)+' '+detail('浪人',a,b,v);
+        return '<button type="button" data-intake="'+y+'" data-detail="'+label+'" aria-pressed="false" '+
+          'aria-label="'+label+' 合計'+total+'人">'+block('current science',r)+block('current arts',h)+
+          block('current other',u)+block('former science',a)+block('former arts',b)+block('former other',v)+
+          '<strong>'+total+'</strong><small>'+y+'</small></button>';
+      }).join('');
+      plot+='<div class="years">'+bars+'</div>';
+    }
+    return '<figure class="admissions"><figcaption>東京大学合格者数　全校（人）'+
+      '<span><i class="current science"></i>理系現役 <i class="current arts"></i>文系現役 '+
+      '<i class="former science"></i>理系浪人 <i class="former arts"></i>文系浪人 <i class="other"></i>不明</span></figcaption>'+
+      '<div class="bars">'+plot+'</div><output>棒を押すと内訳を表示</output></figure>';
+  }
+  function admissionRecord(back){
+    const rows=[
+      ['理科一類',9,1,10,'12〜13','3〜4',16],['理科二類',4,0,4,'0〜1','5〜6',6],['理科三類',0,0,0,0,0,0],
+      ['理系計',13,1,14,13,9,22],
+      ['文科一類',4,0,4,1,0,1],['文科二類',4,1,5,2,2,4],['文科三類',0,0,0,2,0,2],
+      ['文系計',8,1,9,5,2,7],['合計',21,2,23,18,11,29]
+    ];
+    const table='<table><thead><tr><th rowspan="2" scope="col">科類</th>'+
+      '<th colspan="3" scope="colgroup">2003年</th><th colspan="3" scope="colgroup">2004年</th></tr>'+
+      '<tr>'+('<th scope="col">現役</th><th scope="col">浪人</th><th scope="col">計</th>').repeat(2)+'</tr></thead><tbody>'+
+      rows.map(([name,...values])=>'<tr><th scope="row">'+name+'</th><td>'+values.join('</td><td>')+'</td></tr>').join('')+
+      '</tbody></table>';
+    const source=(title,url)=>'<a href="'+url+'" target="_blank" rel="noopener">'+title+'</a>';
+    const report=(year,file,page=4)=>source(year+'年 同窓会報','https://johoku-obkai.com/wp/wp-content/uploads/'+file+'.pdf#page='+page);
+    const snapshot=(year,time)=>source(year+'年','https://web.archive.org/web/'+time+
+      '/http://www.inter-edu.com/univ/'+year+(year<2010?'t.php':'/detail.php?s=9'));
+    const edu=year=>source(year+'年版','https://www.inter-edu.com/univ/'+year+'/schools/13/jisseki_hikaku/todai/');
+    show('卒業アルバム　／　進路資料','東大合格者の推移　<span>2000〜2026年</span>',
+      admissionsChart(true)+'<p class="note">棒の上は全校の合計。青が現役、赤が浪人（既卒）。無地は理系、斜線は文系、点は文理の内訳が不明な分。先生の宣言は１クラスの話。</p>'+
+      '<details><summary>2003・2004年の科類別内訳（人）</summary>'+table+
+      '<p>2004年の後期合格は理科一類２人・二類１人。うち浪人１人の科類が不明のため、通年の現役・浪人の内訳を範囲で示した。</p>'+
+      '<p>'+report(2003,'heisei15_05_06')+'　'+report(2004,'heisei16_11_25')+'　'+
+      source('科類別の総数','https://www.shindeme.com/school/tk/13698a/')+'　インターエデュ保存版　'+
+      snapshot(2003,'20110407034439')+'　'+
+      source('2004年前期','https://web.archive.org/web/20100110213829/http://www.inter-edu.com/univ/2004t.php')+'</p></details>'+
+      '<details><summary>出典と集計方法</summary>'+
+      '<p>春の入試年で集計。2001年は理系10人・文系13人の現浪別内訳が不明。2002年は後から判明した浪人１人の文理が不明。該当する分を点で表した。</p>'+
+      '<p>2011年は通年の科類別総数から前期を引き、現役の後期２人を理系に算入。2018年の工学部推薦１人も理系に含めた。</p>'+
+      '<p>'+source('2000〜2021年　進学校データ名鑑（東京）','https://www.shindeme.com/school/tk/13698a/')+'　'+
+      source('2002年 学校発表（５月）','https://web.archive.org/web/20020605185129/http://johoku.ac.jp/goukaku14.htm')+'</p>'+
+      '<p>'+[report(2000,'heisei13_01_20',2),report(2002,'heisei14_04_25'),report(2005,'heisei18_03_15'),
+        report(2006,'heisei19_03_15',6),report(2008,'heisei20_11_25')].join('　')+'</p>'+
+      '<p>インターエデュ保存版　'+[snapshot(2007,'20091125001343'),snapshot(2009,'20091124212922'),
+        snapshot(2010,'20160529035027'),snapshot(2011,'20160715100038'),snapshot(2012,'20160529030458'),
+        snapshot(2013,'20160529045405')].join('　')+'</p>'+
+      '<p>'+source('2014〜2016年　学校公表の文理別集計（PDF）','https://www.johoku.ac.jp/contents/wp-content/uploads/2016/09/16ae2d4ed098cc37904d5cf2a6675713.pdf#page=1')+'　'+
+      source('2015〜2017年　学校公表の文理別集計（PDF）','https://www.johoku.ac.jp/contents/wp-content/uploads/2017/06/6e392199cc49458c3ebcc4f0f625324e.pdf#page=1')+'</p>'+
+      '<p>インターエデュ　'+[2019,2021,2023,2025,2026].map(edu).join('　')+'</p>'+
+      '<p>'+source('2024〜2026年　学校公表の入試結果（PDF）','https://www.johoku.ac.jp/contents/wp-content/uploads/2026/05/2c847deea8acee164551a4b2e3218f00-1.pdf#page=1')+'</p>'+
+      '</details>',[['戻る',back,'primary']],{back,style:'notes results'});
+    // Keep the selected year's figures beside the scroll area so they never cover a second row.
+    sheet.querySelector('.sheetText').after(sheet.querySelector('output'));
+  }
+  function lastPhysics(pledged){
+    const line=pledged?'「来年はな、俺のクラスから東大に20人入れる！」':
+      '「これ、俺がまとめたグラフだ」';
+    show('高２　／　３月　最後の物理','ハッタリ先生',
+      '<p class="boast">'+line+'</p>'+admissionsChart(false),
+      [['卒業後の記録も見る',()=>admissionRecord(()=>lastPhysics(pledged))],
+       pledged?['授業を終えて下校する',walkHome,'primary']:['先生の宣言を聞く',()=>lastPhysics(true),'primary']],
+      {who:'physics',style:'notes handout'});
+  }
   function physicsLesson(step){
     sceneStep=step;subtitle=sights.physics[1];enter('physics');
-    const [line,button]=[
+    if(step<0){
+      const first=step===-2;
+      scene('ハッタリ先生',first?
+        '倉光「先生、去年の最後に『俺のクラスから東大に20人』って言いましたよね。先生、今年は私立文系の担任ですよね？」<br>田村「しかも、あのクラスの東大志望、ゼロですよ」':
+        '先生「だから今、選抜クラスに来てるんだよ」<br>倉光「うちの担任、別の先生ですけど」<br>「……物理を始めます」',
+        [[first?'先生の返事を聞く':'授業を始める',()=>physicsLesson(step+1),'primary']],'physics','高3I組　選抜クラス　／　高３最初の物理');
+      return;
+    }
+    const lines=[
+      ['「昨日ね、『ファインマン物理学』っていうのを読んだんだよね。家で」<br>'+
+        '先生は、みんなが感心するのを待った。','後ろの席からひと言'],
+      ['後ろの席の誰か「でも先生、青山大学の物理科ですよね」<br>'+
+        '先生「……」<br><span class="quietBeat">壁の時計の秒針が、三つ進んだ。</span>','先生が黒板を向く'],
       ['「今日は特別に大学物理を教える。まずはアインシュタインだ」<br>'+
         '黒板には <strong>ENSTEIN</strong>。L君「先生、Iが抜けています」','先生の手元を見る'],
       ['「お、そうか」　先生が I を書き足した。<strong>EINSTEIN</strong>。<br>'+
@@ -2126,9 +2315,10 @@
         '<span class="integral" role="math" aria-label="ゼロから T まで、ハッタリを t で積分すると、アキまる">'+
         '<span class="sign">∫</span><span class="limits">T<br>0</span><span>ハッタリ dt ＝ アキ〇</span></span>'+
         'チャイムが鳴った。49人が、そこだけ写した。','授業を終える']
-    ][step];
+    ];
+    const [line,button]=lines[step];
     function next(){
-      if(step<3)return physicsLesson(step+1);
+      if(step<lines.length-1)return physicsLesson(step+1);
       S.win(p,'physics');enter('study');save();
     }
     scene('ハッタリ先生',line,[[button,next,'primary']],'physics','高３　物理　／　高3I組');
@@ -2154,7 +2344,7 @@
       return;
     }
     if(lesson.kind==='sugar'){sugar(0);return;}
-    if(lesson.kind==='physics')return physicsLesson(0);
+    if(lesson.kind==='physics')return physicsLesson(-2);
     startFight(lesson,room);
   }
   function brief(){
@@ -2197,6 +2387,9 @@
     stage=lesson;
     errand=JohokuErrands.create({year:p.year,name:p.name,onToast:tell,onSound:sound});
     speak(lesson.line,'student',brief,9,'やり方');
+    // The first envelope crosses the help button as we turn through the doorway.
+    // Keep the floor tappable from frame one and reveal the brief once framed.
+    if(terrain.active&&view==='study')speech.hidden=true;
     hud();
   }
   function finishErrand(){
@@ -2255,7 +2448,6 @@
     let text=lesson.line;
     if(lesson.exam){
       who=lesson.face;
-      text=lesson.line+'　'+fight.hint;
     }else if(fight.isSenior){
       who='rival';
       text='日直の'+H.duty(lesson.label)+'先輩「'+(roomTag==='高入生'?'高校から来たばっかりだ。先輩の練習に付き合え！':'上級生の教室だぞ。ノックしていいか、誰に聞いた？')+'」';
@@ -2274,6 +2466,11 @@
     else if(lesson.kind==='pool')text='点検主任が補習の札を３枚隠した。光をよけて回収し、掲示板に戻ろう。';
     else if(lesson.match)text=S.martial[lesson.match].hint;
     speak(text,who,brief,waiting?14:7,'作戦');
+    if(lesson.exam){
+      const advice=document.createElement('strong');
+      advice.textContent=fight.hint;
+      byId('words').append(' ',advice);
+    }
     hud();
   }
   function withdraw(){
@@ -2789,6 +2986,7 @@
     }else if(view==='study'){
       if(cmd==='map')campus();
       else if(cmd==='road')follow({name:'廊下',leave:true});
+      else if(inside.classmates&&cmd==='use')classmates();
       else if(inside.activity&&cmd==='use')greetPartner();
       else if(inside.activity&&(cmd==='practice'||cmd==='auto'))sparring(inside.activity);
       else if(inside.service&&cmd==='use')detour(inside.service);
@@ -2904,6 +3102,9 @@
     }
     act(button.dataset.do);e.preventDefault();
   });
+  function classmateLabelY(a){
+    return a.y-(a.seat===undefined?104:a.pose==='sleep'?78:94);
+  }
   function fieldPoint(e){
     const r=field.getBoundingClientRect();
     const x=(e.clientX-r.left)*wide/r.width,y=(e.clientY-r.top)*high/r.height;
@@ -2915,6 +3116,15 @@
     }
     const local={x:sceneLeft+x,y};
     if(view==='study'&&inside.seating&&!errand){
+      if(!fight&&inside.classmates){
+        // A moving boy may pass behind another name. Pick the visible label first.
+        const hit=inside.classmates.findLast(a=>Math.abs(y-classmateLabelY(a)+3)<=14&&
+          Math.abs(local.x-a.x)<=(a.say||a.name).length*8+12)||inside.classmates.findLast(a=>{
+          const seated=a.seat!==undefined;
+          return Math.abs(local.x-a.x-(seated?12:0))<(seated?57:34)&&y>=a.y-(seated?83:124)&&y<=a.y+11;
+        });
+        if(hit)local.classmate=hit;
+      }
       local.board=local.x>891&&y>=187&&y<=473;
       local.door=Math.abs(local.x-inside.seating.door.x)<74&&y>=539;
     }
@@ -2975,7 +3185,7 @@
     if(e.detail&&press&&press.scene!==(errand||view))return;
     // A tap belongs to the target under the finger at press time, even as the
     // doorway camera turns. A drag still uses the final point on the floor.
-    const tap=e.detail&&press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<10;
+    const tap=e.detail&&press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)<10*pageFit;
     const destination=tap?press.loc:fieldPoint(e),{x,y}=destination;
     if(errand){
       const target=errand.targets.find(t=>!t.lit&&Math.abs(x-t.x)<=Math.max(40,Math.min(94,t.label.length*9))&&
@@ -3000,7 +3210,8 @@
     }else if(view==='study'){
       itinerary=null;
       const peer=inside.partner;
-      if(peer&&(destination.partner||!terrain.active&&Math.abs(x-peer.x)<54&&y>peer.y-135&&y<peer.y+10)){
+      if(destination.classmate)inside.approachClassmate(destination.classmate);
+      else if(peer&&(destination.partner||!terrain.active&&Math.abs(x-peer.x)<54&&y>peer.y-135&&y<peer.y+10)){
         inside.go(peer.x+72,peer.y+26,'greet');
       }else if(inside.floor==='infirmary'&&(x<92||x>868||Math.hypot(x-540,y-260)<66))inside.go(477,303,'rest');
       else if(inside.seating&&(destination.exit||destination.door||destination.board)){
@@ -3040,7 +3251,7 @@
     if(fight&&fireFinger===e.pointerId)aim=loc;
     if(finger!==e.pointerId)return;
     if(view==='album'&&photoZoom&&pan){
-      if(Math.hypot(e.clientX-pan.startX,e.clientY-pan.startY)>4)pan.moved=true;
+      if(Math.hypot(e.clientX-pan.startX,e.clientY-pan.startY)>4*pageFit)pan.moved=true;
       if(pan.moved){photoZoom.x=pan.x-loc.x;photoZoom.y=pan.y-loc.y;clampPhoto();}
       return;
     }
@@ -3168,6 +3379,7 @@
       else if(hall.near!==near)hud();
       if(now>nextSave){save();nextSave=now+1;}
     }else if(view==='study'){
+      if(!errand&&inside.classmates)inside.moveClassmates(dt);
       const action=inside.step(dt,{x,y,run:running()});
       if(errand){
         errand.step(dt,inside.actor);
@@ -3179,6 +3391,7 @@
         if(dest&&!dest.leave)follow(dest);
       }else if(action==='exit'||inside.seating&&y>.5&&inside.actor.y>=527&&Math.abs(inside.actor.x-inside.seating.door.x)<56||
         !inside.seating&&inside.entry&&y<-.5&&inside.actor.y<=171&&Math.abs(inside.actor.x-inside.entry.door.x)<56)leaveRoom();
+      else if(action&&inside.classmates?.includes(action))talkToClassmate(action);
       else if(action==='greet')greetPartner();
       else if(action==='rest')infirmary();
       else if(action==='board')blackboard();
@@ -3282,7 +3495,8 @@
     if(kind==='overview')JohokuWalkArt.overview.draw(ctx,trip,now,albumScale,p.charred,p);
     else if(kind==='faculty')facultyPage();
     else if(['library','hall','gym','science','physics','english'].includes(kind))
-      JohokuScenery.draw(ctx,kind,now,view==='album'||anniversary(),view==='physics'?sceneStep:undefined);
+      // The first two lines of the physics scene happen before any chalk reaches the board.
+      JohokuScenery.draw(ctx,kind,now,view==='album'||anniversary(),view==='physics'?Math.max(-1,sceneStep-2):undefined);
     else if(['junior','senior','counter','canteen'].includes(kind))JohokuGrounds.draw(ctx,kind,now);
     else if(kind==='computer')JohokuPC.draw(ctx,now,view!=='album'&&p.owned.includes('disk'));
     else if(['judo','kendo','archery','shorinji','pool','turf'].includes(kind))JohokuRooms.draw(ctx,kind,{time:now,year:view==='album'?2:p.year});
@@ -3314,6 +3528,16 @@
       if(fight)fight.draw(ctx,sceneLeft,wide);
       else{
         JohokuHallArt.study(ctx,inside,p,now,errand);
+        if(!errand&&inside.classmates){
+          ctx.textAlign='center';ctx.font='bold 16px sans-serif';
+          for(const a of inside.classmates){
+            const label=a.say||a.name,x=a.x,y=classmateLabelY(a);
+            const w=ctx.measureText(label).width+16;
+            ctx.fillStyle='#151311eb';ctx.fillRect(x-w/2,y-14,w,22);
+            ctx.fillStyle=a.say?'#a2efd6':a.id==='hata'&&!p.owned.includes('flashcards')?'#ffcd70':'#fff1d8';
+            ctx.fillText(label,x,y+2);
+          }
+        }
         errand?.draw(ctx,sceneLeft,wide);
       }
     }
@@ -3326,10 +3550,13 @@
     else if(view==='festival'&&sceneStep===0)paintSchool('arch');
     else if(view==='arcade')arcade.draw(ctx);
     else drawScene();
+    if(errand&&chapterNote===brief&&speech.hidden&&!terrain.turning)speech.hidden=false;
     ctx.restore();
   }
   function loop(stamp){
     const dt=Math.max(0,Math.min(.055,(stamp-prev)/1000));prev=stamp;now+=dt;hero.time=now;
+    // Recover even when a mobile browser drops the last viewport event.
+    if(viewport&&stamp>=nextFit&&(navigator.maxTouchPoints||nextFit===0||pageFit!==1))fitViewport();
     if(!sheet.open&&!document.hidden)update(dt);
     else if(!speech.hidden)speechUntil+=dt;
     if(now>noticeUntil&&byId('toast').textContent)byId('toast').textContent='';
@@ -3342,7 +3569,7 @@
   byId('coin').innerHTML=icon('coin');
   byId('displayChoice').querySelector('[data-do=audio]').hidden=!window.AudioContext;
   window.addEventListener('resize',()=>{
-    if(finger!==null||fireFinger!==null)stopInput();
+    if(finger!==null||fireFinger!==null||rightFinger!==null)stopInput();
     resize();
   });
   titleScreen();

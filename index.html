@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#171615">
   <meta name="description" content="1999年４月１日、駅の南口から始まる帰宅部の物語。街を歩き、仲間を集めて放課後を取り戻す、非公式の創作学園アクション。">
   <title>J北学園 〜仁義なき六年間〜｜非公式の創作ゲーム</title>
@@ -57,6 +57,10 @@
         <div class="balance"><span id="coin"></span><span id="money"></span><small id="condition"></small></div>
       </div>
     </section>
+    <button type="button" id="speech" data-do="story" hidden>
+      <canvas id="speaker" width="102" height="124" aria-hidden="true"></canvas>
+      <span id="words"></span><small id="more">詳しく</small>
+    </button>
     <section id="mission" class="plate">
       <small id="chapter"></small>
       <h1 id="location"></h1>
@@ -70,10 +74,6 @@
   </header>
   <aside id="toast" role="status" aria-live="polite"></aside>
   <footer>
-    <button type="button" id="speech" data-do="story" hidden>
-      <canvas id="speaker" width="102" height="124" aria-hidden="true"></canvas>
-      <span id="words"></span><small id="more">詳しく</small>
-    </button>
     <div id="hint"></div>
     <nav id="dock" aria-label="アクション"></nav>
   </footer>

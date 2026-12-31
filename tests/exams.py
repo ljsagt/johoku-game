@@ -29,7 +29,15 @@ with sync_playwright() as pw:
     def enter():
         button(room + "に入る").click()
         page.locator("#game[data-view=study][data-combat]").wait_for()
-        page.wait_for_function("!!frame3D.state.fight")
+        # Poll the rendered frame directly. A delayed string eval on the next frame is blocked by the release CSP.
+        assert page.evaluate("""async teacher=>{
+            const deadline=performance.now()+10000;
+            while(performance.now()<deadline){
+                if(frame3D.state?.fight?.frame.leader===teacher)return true;
+                await new Promise(requestAnimationFrame);
+            }
+            return false;
+        }""",teacher),(room,teacher,'teacher did not reach the rendered frame')
         if year==1 and page.evaluate("frame3D.scene.active"):
             # On entry the teacher's head and the hero's feet must both be on the playfield.
             for w,h in [(390,844),(568,320),(1000,680)]:

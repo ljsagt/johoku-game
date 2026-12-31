@@ -114,6 +114,32 @@ with sync_playwright() as pw:
           });
         }"""), "a practice partner must not steal taps from the recording assignment"
 
+        # A freshly projected envelope used to sit under the bottom two pixels
+        # of the help button. Track it across the turn, before it reaches the aisle.
+        page.set_viewport_size({"width":1280,"height":800})
+        stand_at("中3F組",2,3)
+        page.evaluate("""()=>{
+          window.doorTaps=[];
+          frame3D.onFrame=({state,screen})=>{
+            const t=state.errand?.targets.find(t=>t.active);
+            if(t?.label!=='星印')return;
+            const [x,y]=screen(t);
+            doorTaps.push([x,y,document.elementFromPoint(x,y)?.id]);
+          };
+        }""")
+        page.keyboard.press("e")
+        page.locator("#game[data-errand] #speech").wait_for()
+        page.wait_for_timeout(550)
+        points=page.evaluate("()=>{frame3D.onFrame=null;return doorTaps}")
+        assert points and points[-1][1]-points[0][1]>100, "the camera must still turn smoothly"
+        assert all(hit=="field" for _,_,hit in points),[p for p in points if p[2]!="field"]
+        page.locator("#speech").tap()
+        page.locator("dialog[open] h2",has_text="開封厳禁、本人限定").wait_for()
+        page.get_by_role("button",name="戻る",exact=True).tap()
+        page.touchscreen.tap(*points[-1][:2])
+        page.locator("#location",has_text="三角の封筒").wait_for()
+        assert not page.locator('dialog[open]').count()
+
         # At running speed the fourth seat in the normal camera used to be
         # under the nine-second introduction, reopening the instructions.
         for width,height,overview in [(844,390,False),(1280,800,False),(1280,800,True),(390,844,True)]:
@@ -126,7 +152,8 @@ with sync_playwright() as pw:
                 page.get_by_role("button",name="全景",exact=True).tap()
                 page.wait_for_function("() => frame3D.state.fullScene")
                 assert len(readers("高3I組"))==10
-            assert page.locator("#speech").is_visible()
+            if overview or width!=1280:
+                page.locator("#speech").wait_for()
             for name in ["ＭＤ再生","17番","６番","48番","49番"]:
                 page.wait_for_function("label=>frame3D.state.errand?.targets.some(t=>t.label===label&&t.active)",arg=name)
                 if name=="17番":

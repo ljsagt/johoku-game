@@ -27,7 +27,7 @@
       {kind:'sugar',name:'角砂糖の魔法',label:'高2C組　黒板',room:'高2C組',line:'体育科が書いた言葉は、誤字まで現実になる。'}
     ],
     [
-      {kind:'physics',name:'ハッタリ先生の特別授業',label:'高3I組　選抜クラス',room:'高3I組',line:'高校棟５階。中１のときに鏡を持ってきた先生が、放課後に特別授業を開く。'},
+      {kind:'physics',name:'ハッタリ先生の特別授業',label:'高3I組　選抜クラス',room:'高3I組',line:'高校棟５階。高３最初の物理だ。あの先生、去年の最後の授業で何て言ったっけ。'},
       {kind:'turf',name:'肉の無限点呼',label:'土のグラウンド',line:'得点板の「自主練は全員参加」に、ラグビー部顧問の体育教師が書き足した。「卒業生も含む」\n肉「17＋6は21だ！」\n高１のスポーツ大会でも消えた２人。俺は点呼表を広げ、二人の名前を読み上げた。「先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
     ]
   ];
@@ -104,6 +104,18 @@
       {kind:'errand',label:task.room,floor:'classroom',...task});
     if(exams[i])chapter.splice(3,0,{kind:'exam',label:exams[i].room,...exams[i]});
   });
+  // Spring intake, school-wide. [science, humanities] for current pupils, then
+  // the same for alumni. Two optional counts keep unclassified pupils separate.
+  // In 2001 only the margins are known. In 2011 both late admissions are in
+  // science by subtraction from the full-year course totals (see the archive).
+  const admissions=[
+    [10,7,4,5],[null,null,null,null,18,5],[7,4,6,4,0,1],[13,8,1,1],[13,5,9,2], // 2000–2004
+    [6,2,6,0],[4,5,5,2],[8,3,3,3],[4,4,2,2],[9,1,4,1], // 2005–2009
+    [7,2,7,4],[14,6,3,3],[5,6,2,3],[5,2,5,0],[4,6,4,4], // 2010–2014
+    [3,3,1,1],[3,6,2,0],[7,3,4,2],[7,3,0,2],[4,3,3,2], // 2015–2019
+    [2,5,0,1],[2,3,2,2],[4,2,2,1],[3,0,2,1],[2,3,1,1], // 2020–2024
+    [1,6,2,1],[1,5,0,0] // 2025–2026
+  ];
   const gear={
     shield:['学級日誌「特になし」','最初の一撃を帳消しにする。','日直２名は保健室。本日も異常なし。'],
     watch:['校長の「手短に」','敵の動きが遅くなる。','「最後にもう一点」が５回続いた。'],
@@ -113,6 +125,7 @@
     stamp:['学年主任の決裁印','攻撃の威力が25％上がる。','誰も読んでないが、全員押した。'],
     eraser:['伝統の黒板消し','扉の落下攻撃が２倍。','先に来た腕章隊まで真っ白。'],
     box:['早弁の達人の弁当箱','一口で体力全回復。','唯一の欠点は昼に何も残っていないこと。'],
+    flashcards:['睡眠学習の単語帳','１戦に一度、倒れる寸前にHPが１残る。','表に「あと５分」。裏にも「あと５分」。'],
     disk:['定時下校ディスク','体育教師の最初の号令を一度だけ取り消す。','空き容量は１時間目から６時間目まで。']
   };
   const proof={poster:'全員参加の掲示',witness:'部員の証言',pages:'一字十ページの指示書'};
@@ -612,7 +625,7 @@
   function allocate(p,id) {
     if(p.points>0 && id>=0 && id<3){p.points--;p.ability[id]++;}
   }
-  globalThis.JohokuSchool={fresh,restore,arm,rightAction,clubs,join,rewards,visit,pupilName,grade,titles,stages,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
+  globalThis.JohokuSchool={fresh,restore,arm,rightAction,clubs,join,rewards,visit,pupilName,grade,titles,stages,admissions,gear,proof,orders,styles,wearable,favor,goods,canBuy,buy,skills,snack,snacks,evidence,prepare,inspect,risk,mischief,meetMother,suspend,avoid,rollEvent,travel,
     begin,canCall,call,win,lose,award,recover,homeward,nextYear,nextStage,allocate,martial,signClub,flipScreens,streetResult,omuraResult,
     techniques,unspent,learn,repairing};
 })();
