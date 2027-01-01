@@ -38,6 +38,8 @@
       classrooms.find(r=>r.wing===wing&&r.floor===i+1)||{wing,floor:i+1,label:wingName(wing)+(i+1)+'階'}));
   const floor=(wing,n)=>floors.find(r=>r.wing===wing&&r.floor===n);
   const address=label=>room(label)||floors.find(d=>d.label===label);
+  // A separate passage, kept out of the original service-door order used by old saves.
+  const staffroom={wing:'common',floor:2,label:'体育科教員室'};
   const services={
     junior:{wing:'junior',floor:1,label:'中学棟の中庭'},
     senior:{wing:'senior',floor:1,label:'高校棟の中庭'},
@@ -149,7 +151,7 @@
         link('library',800,back,0,1);
         link('nurse',1660,back,0,1);
         // Pamphlet p.18. Right from the atrium, beside the training room.
-        extra('体育科教員室','office',1280,front,0,-1);
+        extra(staffroom.label,'office',1280,front,0,-1);
       }else if(floor===3){
         link('gym',825,front,0,-1);
         link('counter',1550,back,0,1);
@@ -605,5 +607,5 @@
     space.moveClassmates(0);
   }
   globalThis.JohokuHall={create,study,seating,serviceEntry,room,duty,senior,wingName,stride,scale,inset,landing,fromEntrance,
-    flight,floor,address,services,passage,nextDoor,floorSpace,walker};
+    flight,floor,address,services,staffroom,passage,nextDoor,floorSpace,walker};
 })();

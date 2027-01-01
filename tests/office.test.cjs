@@ -173,3 +173,60 @@ test('the old electrical hum is a single quiet loop and is released when leaving
   assert.equal(heard.length,2);
   assert.equal(heard[0].buffer,heard[1].buffer);
 });
+
+test('the guide to 肉 ends on the normal side of the bend and cannot open the staffroom',()=>{
+  const target=H.staffroom;
+  const h=H.create('高3I組');
+  assert.equal(H.nextDoor(h,target).delta,-1);
+  const lobby=H.fromEntrance('common','atrium');
+  const {door}=H.nextDoor(lobby,target);
+  assert.equal(door.link,'office');
+  assert.equal(door.label,JohokuSchool.stages[5].at(-1).label);
+  lobby.approach(door.label,false);
+  for(let i=0;i<400;i++)assert.ok(!lobby.step(1/60,{run:true}));
+  assert.equal(lobby.near,door);
+  const trip=JohokuOffice.create();
+  trip.enter();
+  assert.ok(!trip.inside&&!trip.atDesks,'the bend is not the room');
+  const step=()=>trip.step(1/60,0,-1,()=>{});
+  for(let i=0;i<360;i++)step();
+  assert.ok(trip.near&&!trip.atDesks,'standing outside the door never starts a fight');
+  trip.enter();
+  assert.ok(trip.inside&&!trip.atDesks);
+  for(let i=0;i<90;i++)step();
+  assert.ok(trip.atDesks,'the teacher waits for the pupil to reach the first desks');
+});
+
+test('only the last visit parts the desks and brings 肉 down to the aisle',()=>{
+  require('../office.js');
+  const {floor}=JohokuOffice;
+  for(const final of [false,true]){
+    const trip=JohokuOffice.create(),sounds=[];
+    trip.actor.y=-trip.length;
+    trip.enter(final);
+    assert.equal(trip.rise,0);
+    const chief=trip.seats.find(s=>s.coach==='turf'),side=trip.seats[0];
+    assert.equal(floor.teacher(chief,0).pose,'perched');
+    assert.equal(floor.desk(side,0).x,side.x);
+    const step=n=>{for(let i=0;i<n;i++)trip.step(1/60,0,-1,s=>sounds.push(s));};
+    step(48);
+    const middle=trip.rise;
+    assert.ok(final?middle>0&&middle<1:middle===0);
+    if(final){
+      assert.ok(floor.desk(side,middle).x<side.x);
+      assert.ok(floor.teacher(chief,middle).y>chief.y);
+    }
+    step(42);
+    assert.equal(trip.rise,final?1:0);
+    assert.equal(sounds.filter(s=>s==='scrape').length,final?1:0);
+    const actors=trip.seats.map(s=>floor.teacher(s,trip.rise));
+    assert.equal(actors.filter(a=>a.pose==='perched').length,final?7:8);
+    if(final){
+      const landing=actors.find(a=>a.coach==='turf');
+      assert.deepEqual(floor.fromOffice(landing),{x:565,y:198});
+      assert.equal(floor.desk(side,1).x,-2.84);
+      trip.step(2,0,1,()=>{});
+      assert.ok(!trip.inside&&trip.rise===0,'nothing changes before a fresh visit');
+    }
+  }
+});

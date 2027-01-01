@@ -459,18 +459,25 @@ test('the extra class does not revive the boss or displace a lost bag in older s
   const saved=S.restore(p);
   assert.equal(S.nextStage(saved).kind,'turf');
   S.recover(saved);
-  assert.equal(S.nextStage(saved).label,'土のグラウンド');
+  assert.equal(S.nextStage(saved).label,'体育科教員室');
 });
 
-test('the last roll call takes place on the old dirt field', () => {
-  assert.equal(S.stages[5].at(-1).label, '土のグラウンド');
+test('肉 is the relay opponent and returns for the last roll call in the staffroom', () => {
+  const duels=S.stages.flat().filter(s=>S.teachers[s.coach]==='肉');
+  assert.deepEqual(duels,[S.stages[3][0],S.stages[5].at(-1)]);
+  assert.equal(duels[0].kind,'relay');
+  assert.match(duels[0].label,/ラグビー場/);
+  assert.doesNotMatch(JSON.stringify(duels),/根上先生/);
+  assert.equal(duels[1].kind,'turf','keep the stage ID used by old saves');
+  assert.equal(duels[1].label,'体育科教員室');
+  assert.match(S.stages[5].at(-2).ending,/共通棟.*体育科教員室/);
 });
 
-test('the school sports notice foreshadows two missing students without naming the final adviser early', () => {
+test('the last roll call recalls the two missing runners from the first match', () => {
   const notice=S.stages[3][0].line;
   assert.match(notice,/６人×２組/);
   assert.match(notice,/計10名/);
-  assert.doesNotMatch(notice,/肉/);
+  assert.match(notice,/肉/);
   assert.match(S.stages[5].at(-1).line,/スポーツ大会/);
 });
 

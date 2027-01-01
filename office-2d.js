@@ -85,18 +85,37 @@
     g.restore();
   }
 
-  function draw(g,w,h,office,p){
+  const roof=2.95;
+  function camera(w,h,{actor,inside=true,hud}){
+    const back=inside?-10.4:-10.8;
+    let camZ,camX,eye,f,size,cy,stretch=1;
+    if(actor){
+      // Keep the shoulder camera inside the aisle, clear of open locker doors.
+      size=Math.min(h*.27,w*.44);f=Math.min(h*(inside?.91:1.04),w*(inside?.63:.82));
+      camZ=actor.y+f/size;camX=clamp(actor.x+Math.min(.56,w*.105/size),-1.25,inside?1.25:.82);
+      eye=1.96+(actor.moving?.018*Math.sin(2*actor.phase):0);
+      cy=h*.82-eye*size;
+    }else{
+      // The coach's bar starts a quarter of the way down this view. Leave
+      // space for his name below the speech, and for the dock at the door.
+      const door=h*(hud?.bottom??.75),label=h*(hud?.top??0)+30;
+      const top=clamp((label-door*.25)/.75,h*(w>h?.14:.166),door*.5);
+      size=Math.min((door-top)*.16,w*.148);
+      stretch=Math.min(2,w*.148/size);
+      camX=0;camZ=28;f=camZ*size;
+      eye=((door-top)*(camZ-back)/size-roof*camZ)/-back;
+      cy=door-eye*size;
+    }
+    const scale=z=>f/Math.max(.18,camZ-z);
+    const cx=w*.5+clamp(camX*scale(back),-w*.15,w*.15);
+    const at=(x,z,y=0)=>[cx+(x-camX)*stretch*scale(z),cy+(eye-y)*scale(z)];
+    return {at,scale,camX,camZ,cx,cy,eye,f,size,stretch,back,front:actor?camZ-.18:6};
+  }
+  function draw(g,w,h,office,p,duel){
     const {actor,inside,seats,time:t,marked=false}=office;
     const dread=clamp(office.dread??0,0,1);
-    const half=inside?3.75:1.6,back=inside?-10.4:-10.8,roof=2.95;
-    const size=Math.min(h*.27,w*.44),f=Math.min(h*(inside?.91:1.04),w*(inside?.63:.82));
-    // Keep the shoulder camera inside the aisle, clear of open locker doors.
-    const camZ=actor.y+f/size,camX=clamp(actor.x+Math.min(.56,w*.105/size),-1.25,inside?1.25:.82);
-    const eye=1.96+(actor.moving?.018*Math.sin(2*actor.phase):0);
-    const scale=z=>f/Math.max(.18,camZ-z);
-    const cx=w*.5+clamp(camX*scale(back),-w*.15,w*.15),cy=h*.82-eye*size;
-    const at=(x,z,y=0)=>[cx+(x-camX)*scale(z),cy+(eye-y)*scale(z)];
-    const front=camZ-.18;
+    const half=inside?3.75:1.6;
+    const {at,scale,camX,cx,cy,eye,f,size,stretch,back,front}=duel||camera(w,h,office);
     const glowLevel=.89+.055*Math.sin(t*3.7)+.025*Math.sin(t*7.2);
     function path(points){
       g.beginPath();
@@ -131,7 +150,7 @@
       poly(color,at(a,z1,y),at(b,z1,y),at(b,z2,y),at(a,z2,y));
     }
     function board(a,b,z,y1,y2,color){
-      const [x,y]=at(a,z,y2);rect(color,x,y,(b-a)*scale(z),(y2-y1)*scale(z));
+      const [x,y]=at(a,z,y2);rect(color,x,y,(b-a)*stretch*scale(z),(y2-y1)*scale(z));
     }
     function decal(paint,i,x,z,y,width,height,tilt=0,side=false){
       const s=scale(z),[u,v]=at(x,z,y);
@@ -139,9 +158,9 @@
       // Use the far edge of an angled print to measure its projected
       // width. A tangent at the centre blows up when it passes the lens.
       const far=side?scale(z-(width*Math.abs(Math.cos(tilt))+height*Math.abs(Math.sin(tilt)))/2):0;
-      if(side&&(cx+(x-camX)*far<0||cx+(x-camX)*far>w))return;
+      if(side&&(cx+(x-camX)*stretch*far<0||cx+(x-camX)*stretch*far>w))return;
       g.save();
-      if(side)g.transform(Math.abs(x-camX)*s*far/f,Math.sign(x)*(eye-y)*s*far/f,0,s,u,v);
+      if(side)g.transform(Math.abs(x-camX)*stretch*s*far/f,Math.sign(x)*(eye-y)*s*far/f,0,s,u,v);
       else{g.translate(u,v);g.scale(s,s);}
       g.rotate(tilt);
       if(paint===paper)g.scale(width/104,height/388);else g.scale(width/248,height/248);
@@ -193,9 +212,9 @@
       const k=scale(z);
       line('#030d0f8a',Math.max(.6,.007*k),at(-half,z),at(half,z));
       line('#b4ddc82e',1,at(-half,z+.012),at(half,z+.012));
-      line('#00080790',.006*k,at(-half,z,roof),at(half,z,roof));
+      if(!duel)line('#00080790',.006*k,at(-half,z,roof),at(half,z,roof));
     }
-    for(const x of [-1.1,-.58,.58,1.1])line('#02090978',1.4,at(x,back,roof),at(x,front,roof));
+    if(!duel)for(const x of [-1.1,-.58,.58,1.1])line('#02090978',1.4,at(x,back,roof),at(x,front,roof));
     for(let z=back+.9;z<front;z+=3.24){
       const k=scale(z);
       glow(at(0,z),1.68*k,.42*k,'#a8e3cc4d');
@@ -433,7 +452,7 @@
       watcher(-1.88+.04*Math.sin(t*.32),back,2.02,.31,.53+.24*dread);
       // No one casts this shadow. Its fingers creep toward the stopped clock.
       const a=.074*Math.sin(t*.62),wrist=1.17+.094*actor.y+a;
-      g.save();g.translate(...at(0,back));g.scale(k,-k);
+      g.save();g.translate(...at(0,back));g.scale(k*stretch,-k);
       g.globalAlpha=.84;g.fillStyle='#020809';
       g.beginPath();g.moveTo(1.33,0);
       g.bezierCurveTo(1.68,.91,1.21,1.71,1.55+a,1.94);
@@ -470,7 +489,7 @@
 
     // Missing ceiling tiles reveal the support rails. The lamp hangs
     // unevenly below them on two short wires, with one dead tube.
-    for(let i=0,z=back+.9;z<front-.32;z+=3.24,i++){
+    if(!duel)for(let i=0,z=back+.9;z<front-.32;z+=3.24,i++){
       const s=scale(z),side=i%2?-1:1;
       const hole=(x,d,y=0)=>at(x*side,z+d,roof-y);
       const rim=[[-.37,-.68],[.69,-.68],[.74,-.51],[1.28,-.5],[1.28,.13],
@@ -522,8 +541,10 @@
 
     // The desk top is .76 m up. A seated actor's hips, not his toes, sit
     // over the reference point, 13 cm behind the edge nearest the aisle.
-    function desk(a){
-      const {x,y,dir,coach}=a,s=scale(y),c=Math.cos(dir),d=Math.sin(dir);
+    const rise=duel?1:office.rise||0;
+    function desk(seat){
+      const {x,y,dir,coach}=JohokuOffice.floor.desk(seat,rise);
+      const s=scale(y),c=Math.cos(dir),d=Math.sin(dir);
       const q=(u,v,z)=>at(x+d*u+c*v,y-c*u+d*v,z);
       const slab=(u,v,r,l,z,color)=>poly(color,q(u,v,z),q(r,v,z),q(r,l,z),q(u,l,z));
       glow(q(0,-.19,0),s*1.24,s*.27,'#000407e6');
@@ -561,9 +582,13 @@
         text(p.name,0,.043*s,.128*s,.374*s,'#8e1f1a');
         g.restore();
       }
-      glow(q(0,-.1,.768),.43*s,.065*s,'#000408ce');
-      const [u,v]=q(0,0,0),dx=actor.x-x,dy=actor.y-y;
-      JohokuPeople.draw(g,u,v,{kind:'teacher',coach,dir,height:1.65*s,pose:'perched',t,
+      if(duel&&coach==='turf')return;
+      const {x:tx,y:ty,...look}=JohokuOffice.floor.teacher(seat,rise);
+      const perched=look.pose==='perched',k=scale(ty);
+      if(perched)glow(q(0,-.1,.768),.43*s,.065*s,'#000408ce');
+      else glow(at(tx,ty),.56*k,.12*k,'#000408ee');
+      const dx=actor.x-tx,dy=actor.y-ty;
+      JohokuPeople.draw(g,...at(tx,ty),{kind:'teacher',...look,height:(perched?1.65:1.65+.26*rise)*k,t,
         gaze:(dx*d-dy*c)/Math.max(.1,Math.hypot(dx,dy)),hasBag:false});
     }
     for(const a of [...seats].sort((a,b)=>a.y-b.y)){
@@ -572,12 +597,14 @@
       if(x<-1.22*scale(a.y)||x>w+1.22*scale(a.y))continue;
       desk(a);
     }
-    const [x,y]=at(actor.x,actor.y);
-    glow([x,y],size*.58,size*.13,'#000307ef');
-    glow([x,y-size*.92],size*.84,size*1.04,'#a5f2e246');
-    JohokuPeople.draw(g,x,y,{kind:'hero',dir:actor.dir,moving:actor.moving,phase:actor.phase,
-      year:p.year,height:1.65*size,face:p.face,makeover:p.makeover,
-      bald:p.bald,outfit:p.outfit,hasBag:!p.bag,untidy:p.tidy===false,t});
+    if(!duel){
+      const [x,y]=at(actor.x,actor.y);
+      glow([x,y],size*.58,size*.13,'#000307ef');
+      glow([x,y-size*.92],size*.84,size*1.04,'#a5f2e246');
+      JohokuPeople.draw(g,x,y,{kind:'hero',dir:actor.dir,moving:actor.moving,phase:actor.phase,
+        year:p.year,height:1.65*size,face:p.face,makeover:p.makeover,
+        bald:p.bald,outfit:p.outfit,hasBag:!p.bag,untidy:p.tidy===false,t});
+    }
     // Keep the path readable in the centre. Dust drifts, but the grain
     // and all high-frequency detail stay put when the game is paused.
     rect(fade([0,0],[0,h],'#00091172','#071a1e16','#07131552'),0,0,w,h);
@@ -592,5 +619,45 @@
     texture(g,w,h);
     g.restore();
   }
-  globalThis.JohokuOffice2D={draw};
+  const targets=new WeakMap();
+  function point(w,h,fight,x,y,hud){
+    const mark=targets.get(fight);
+    if(mark&&mark.w===w&&mark.h===h&&Math.abs(x-mark.x)<=mark.rx&&Math.abs(y-mark.y)<=mark.ry)return mark.target;
+    // Intersect this ray with the floor, even on the first tap after rotation.
+    const cam=camera(w,h,{hud}),s=(y-cam.cy)/cam.eye;
+    const floor=JohokuOffice.floor;
+    const a=floor.fromOffice({x:(x-cam.cx)/(s*cam.stretch),y:cam.camZ-cam.f/s});
+    floor.slide(a);
+    return a;
+  }
+  function battle(g,w,h,office,p,fight,now,waypoint){
+    const cam=camera(w,h,{hud:office.hud}),frame=fight.frame,to=JohokuOffice.floor.toOffice;
+    draw(g,w,h,{...office,actor:to(fight.player),time:office.time+frame.time,dread:1},p,cam);
+    function screen(a,z=0){
+      const [x,y]=cam.at(a.x,a.y,z);
+      return {x,y,s:cam.scale(a.y)};
+    }
+    const project=(a,z)=>screen(to(a),z);
+    function ring(q,color,r=.36){
+      g.beginPath();g.ellipse(q.x,q.y,r*q.s*cam.stretch,r*q.s*q.s*cam.eye/cam.f,0,0,tau);
+      g.strokeStyle='#091014cf';g.lineWidth=5;g.stroke();
+      g.strokeStyle=color;g.lineWidth=2;g.stroke();
+    }
+    function person(key,a,look,dir){
+      const q=screen(a),hero=key==='hero';
+      g.beginPath();g.ellipse(q.x,q.y,.46*q.s,.14*q.s,0,0,tau);
+      g.fillStyle='#000408af';g.fill();
+      if(hero&&!frame.makeover)ring(q,'#ffd17a',.38);
+      JohokuPeople.draw(g,q.x,q.y,{...look,height:(hero?1.65:1.91)*q.s,dir});
+    }
+    // Only 肉 is selectable. The seven seated teachers are scenery.
+    targets.delete(fight);
+    function hit(q,width,height,target){
+      targets.set(fight,{w,h,x:q.x,y:q.y,rx:width/2,ry:Math.max(height/2,1.1*q.s),target});
+    }
+    const people=[...frame.people].sort((a,b)=>a.actor.y-b.actor.y);
+    JohokuCombat3D.draw({g,w,h,area:{to},scale:cam.size,project,person,hit,ring,visible:()=>true},
+      {p,waypoint,fight:{player:fight.player,frame:{...frame,people}}});
+  }
+  globalThis.JohokuOffice2D={draw,battle,point};
 })();

@@ -22,6 +22,9 @@
         {to:L.ground,from:L.plan,turn:0,base};
     }
     if(view==='corridor')return {to:L.hall,from:L.onFloor,turn:0,base:L.hall(hall.actor)};
+    if(view==='office'&&fight&&encounter?.office){
+      return {to:encounter.toOffice,from:encounter.fromOffice,turn:W.frontTurn,base:encounter.toOffice(fight.player)};
+    }
     if(view==='study'){
       const door=inside.door||hall?.doors.find(d=>d.label===inside.label);
       const room=inside.service==='hall'?L.auditorium():L.classroom(door,inside.floor==='classroom');
@@ -58,7 +61,7 @@
       marks.push({x:q.x,y:q.y,w:w/2,h:h/2,value,priority});
     }
     function point(x,y){
-      if(state.flight||state.office)return {x,y};
+      if(state.flight||state.office&&!state.fight)return {x,y};
       let best,weight=-Infinity;
       for(const m of marks){
         const u=Math.abs(x-m.x)/m.w,v=Math.abs(y-m.y)/m.h;
@@ -80,6 +83,7 @@
         return state.trip.pick(a.x,a.y);
       }
       const a=area.from(p);
+      if(state.view==='office')state.encounter.slide(a);
       if(state.view==='corridor')a.door=state.hall.pick(a.x,a.y);
       return a;
     }
@@ -227,7 +231,7 @@
       for(const [i,a] of hall.pupils().entries())person('hall'+i,L.hall(a),a);
       if(occupied)return;
       const next=JohokuSchool.nextStage(p);
-      const wanted=itinerary?.label||next?.room;
+      const wanted=itinerary?.label||(next?.kind==='turf'?H.staffroom.label:next?.room);
       for(const d of hall.doors){
         const q=L.hall(d),front=d.dy>0||d.dx<0;
         const pin=front?metres({x:q.x+d.dx*.85,y:q.y+d.dy*.85}):metres(q,1.98);
@@ -354,6 +358,11 @@
       focus=target;
       return target;
     }
+    function overlay(drawPerson=person){
+      const {view,fight}=state;
+      if(fight)JohokuCombat3D.draw({g,w:width,h:height,area,person:drawPerson,project,hit,tag,ring,pointer,visible,scale:cam.scale},state);
+      if(view!=='north'&&view!=='sweets'&&!fight?.makeover)ring(metres(area.base),gold,.38);
+    }
     function draw(ctx,w,h,s){
       g=ctx;state=s;width=w;height=h;marks=[];
       const {view,p,flight,fight,trip,hall,hero,inside,now,fullScene,encounter}=s;
@@ -361,7 +370,18 @@
       g.clearRect(0,0,w,h);
       if(view==='office'){
         prior=motion=null;
-        display.office(w,h,g.canvas.width/w,s.office,p);
+        if(fight){
+          // Depth is 50 combat units per metre and width is 100. Looking
+          // down at 30 degrees makes both axes match the movement keys.
+          turn=area.turn;
+          // From the threshold to the leader's health bar is 5.4 projected
+          // metres. Reserve another 28 logical pixels for his name.
+          const {top=.14,bottom=.76}=s.office.hud||{};
+          const span=Math.max(6.95,5.4*w/Math.max(1,h*(bottom-top)-28));
+          const screenY=(h*(top+bottom)+28)/2;
+          cam=W.camera(w,h,{x:0,y:-5.4,screenY,tilt:pi/6},span,turn);
+        }
+        display.office(w,h,g.canvas.width/w,s.office,p,fight&&{actor:area.base,camera:cam.camera,time:now,draw:overlay});
         return;
       }
       const indoor=['corridor','study'].includes(view);
@@ -394,8 +414,7 @@
           JohokuCombat3D.fighter(person,'fallen'+i,to,a,look);
         });
       }
-      if(fight)JohokuCombat3D.draw({g,w,h,area,person,project,hit,tag,ring,pointer,visible,scale:cam.scale},s);
-      if(view!=='north'&&view!=='sweets'&&!fight?.makeover)ring(metres(area.base),gold,.38);
+      overlay();
       display.render();
     }
     return {uses,draw,point,project,displayMode:()=>classic?'classic':'auto',

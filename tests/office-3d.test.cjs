@@ -1,7 +1,11 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 globalThis.window=globalThis;
-for(const file of ['three.min','world-3d','people','people-3d','school','office','office-3d'])require('../'+file+'.js');
+require('../three.min.js');
+// Exercise the real display and combat pipeline with just the GPU stubbed out.
+globalThis.THREE={...THREE};
+for(const file of ['world-3d','people','people-3d','school','office','office-3d','route','campus','walk',
+  'hallway','locations-3d','rooms-3d','combat-3d','scene-3d'])require('../'+file+'.js');
 
 const visit=JohokuOffice.create();
 visit.actor.y=-visit.length;visit.enter();
@@ -18,14 +22,147 @@ function setup(t){
     scene=world;camera=cam;scene.updateMatrixWorld();camera.updateMatrixWorld();
   }};
   t.after(()=>{view.dispose();delete globalThis.document;});
-  function frame(inside,y=0,x=0,time=1,w=1280,h=720,dread=0,marked=false){
+  function frame(inside,y=0,x=0,time=1,w=1280,h=720,dread=0,marked=false,rise=0){
     const actor={x,y,dir:-Math.PI/2,phase:1,moving:false};
-    view.draw(renderer,{inside,actor,seats:inside?seats:[],length:inside?7:10,time,dread,marked},p,w,h);
+    view.draw(renderer,{inside,actor,seats:inside?seats:[],length:inside?7:10,time,dread,marked,rise},p,w,h);
     const models=scene.children.filter(m=>m.isSkinnedMesh&&m.visible);
     return {scene,camera,models,project:(x,y,z)=>new THREE.Vector3(x,y,z).project(camera)};
   }
-  return {frame,signs};
+  return {frame,signs,g,p};
 }
+
+function duel(t){
+  const {signs,g,p}=setup(t),events={};
+  const renderer=THREE.WebGLRenderer;
+  let scene,camera;
+  THREE.WebGLRenderer=class{
+    shadowMap={};
+    setSize(){}
+    dispose(){}
+    render(world,cam){
+      scene=world;camera=cam;scene.updateMatrixWorld();camera.updateMatrixWorld();
+    }
+  };
+  const screen=JohokuScene3D.create({getContext:()=>({}),addEventListener:(name,fn)=>events[name]=fn});
+  t.after(()=>{screen.select('classic');THREE.WebGLRenderer=renderer;});
+  const player={x:480,y:440},boss={x:565,y:198,resolve:180,max:180,slot:0};
+  const people=[{actor:player,appearance:{kind:'hero',year:6,pose:'guard',dir:-1.24}},
+    {actor:boss,appearance:{kind:'teacher',coach:'turf',pose:'guard',dir:1.9},chief:true}];
+  const fight={player,frame:{leader:'肉',people,time:1,effects:[],loot:[],shots:[]}};
+  const encounter={office:true,...JohokuOffice.floor};
+  const office=JohokuOffice.create();
+  office.actor.y=-office.length;office.enter();office.actor.y=-2;
+  function frame(battle,w=1280,h=720){
+    assert.ok(screen.uses('office'));
+    g.canvas={width:w,height:h};
+    screen.draw(g,w,h,{view:'office',office,p,now:2,...(battle?{encounter,fight}:{})});
+    const models=scene.children.filter(m=>m.isSkinnedMesh&&m.visible);
+    return {scene,camera,models};
+  }
+  return {screen,frame,signs,player,boss,encounter,events,office};
+}
+
+test('during the final approach the desks move with their seated teachers and 肉 steps out before the cut',t=>{
+  const {frame}=setup(t);
+  const row=rise=>frame(true,-1-rise,0,1,1280,720,0,false,rise);
+  const start=row(0),desk=seats[0];
+  const mentor=start.models.find(m=>m.position.x===desk.x&&m.position.z===desk.y);
+  const meshes=[];
+  start.scene.traverseVisible(m=>{if(m.geometry?.attributes.finishUV)meshes.push(m);});
+  const top=x=>new THREE.Raycaster(new THREE.Vector3(x,.8,desk.y),new THREE.Vector3(0,-1,0))
+    .intersectObjects(meshes,false)[0]?.object;
+  const table=top(desk.x);
+  for(const rise of [.3,.66,1,0]){
+    const {models,camera}=row(rise),x=desk.x-.59*rise;
+    assert.ok(camera.isPerspectiveCamera&&models.length===9);
+    assert.ok(Math.abs(mentor.position.x-x)<.001&&top(x)===table,'the same desk follows the model');
+    assert.ok(Math.abs(table.position.x+.59*rise)<.001);
+    if(rise===1)assert.ok(models.some(m=>Math.hypot(m.position.x-.85,m.position.z+6.84)<.001));
+  }
+});
+
+test('opening speech and the longest attack dock leave both ends of the duel tappable',t=>{
+  const {screen,frame,office}=duel(t);
+  for(const [w,h,top,bottom] of [[1060,596,.26,.76],[524,787,.34,.60],[931,525,.2,.62],[550,1190,.23,.76]]){
+    office.hud={top,bottom};frame(true,w,h);
+    assert.ok(screen.project({x:480,y:540}).y<=bottom*h+.01,'nearest feet clear the dock');
+    assert.ok(screen.project({x:565,y:198},2.11).y-25>=top*h-.01,'speech clears the name and HP bar');
+  }
+});
+
+test('the final objective highlights the office door without an automatic itinerary',t=>{
+  const {g,p}=setup(t),world=JohokuWorld3D,display=world.display;
+  t.after(()=>{world.display=display;});
+  world.display=()=>({start:(w,h,p,turn,span)=>world.camera(w,h,p,span,turn),layer(){},person(){},render(){}});
+  const view=JohokuScene3D.create({getContext:()=>({}),addEventListener(){}});
+  const hall=JohokuHall.fromEntrance('common','office'),labels=[];
+  g.canvas={width:1000};g.measureText=()=>({width:100});
+  g.fillText=text=>{if(text===JohokuHall.staffroom.label)labels.push(g.fillStyle);};
+  view.uses('corridor');
+  for(const stage of [1,2])view.draw(g,1000,650,{p:{...JohokuSchool.fresh(),...p,stage},view:'corridor',hall,now:1});
+  assert.deepEqual(labels,['#91e3ba','#ffdc8c']);
+});
+
+test('when 肉 leaves his desk the same room opens overhead, with a clear aisle between seven seated witnesses',t=>{
+  const {screen,frame,signs,player,boss,encounter}=duel(t);
+  const before=frame(false),shadow=before.scene.getObjectByName('watcher');
+  assert.ok(before.camera.isPerspectiveCamera);
+  assert.deepEqual(screen.point(123,254),{x:123,y:254},'a tap still advances through the doorway');
+  const {scene,models,camera}=frame(true);
+  assert.ok(camera.isOrthographicCamera&&camera.position.y>10);
+  assert.equal(scene.getObjectByName('watcher'),shadow,'the walk and fight share the stained blackboard');
+  assert.equal(models.length,9,'the coach and pupil each appear once');
+  const at=({x,y})=>models.find(m=>Math.hypot(m.position.x-x,m.position.z-y)<.01);
+  assert.ok(at(encounter.toOffice(player))&&at(encounter.toOffice(boss)));
+  const desks=[];
+  scene.traverseVisible(m=>{if(m.geometry?.attributes.finishUV)desks.push(m);});
+  for(const seat of seats){
+    const {x,y}=JohokuOffice.floor.desk(seat);
+    const coach=at({x,y});
+    if(seat.coach==='turf')assert.equal(coach,undefined);
+    else assert.ok(before.models.includes(coach),'keep '+seat.coach+' on his own desk');
+    const ray=new THREE.Raycaster(new THREE.Vector3(x,.8,y),new THREE.Vector3(0,-1,0));
+    assert.ok(Math.abs(ray.intersectObjects(desks,false)[0]?.point.y-.76)<.001,seat.coach);
+  }
+  assert.ok(signs.includes('17 ＋ 6 ＝ 21')&&signs.includes('点 呼 簿'));
+  for(const x of [-2,0,2])for(const z of [-7.14,-5.5,-4.25,-2,0]){
+    const sight=new THREE.Raycaster(new THREE.Vector3(x,.1,z),camera.getWorldDirection(new THREE.Vector3()).negate(),0,12);
+    assert.equal(sight.intersectObjects(desks,false).length,0,'no desk, light or ceiling obscures '+x+', '+z);
+  }
+  assert.ok(frame(false).models.some(m=>m.position.x===2.25),'another visit restores the original seating');
+});
+
+test('the office duel uses live combat targets and reversible floor taps after rotation and context restoration',t=>{
+  const {screen,frame,signs,boss,encounter,events}=duel(t);
+  for(const [w,h] of [[1280,720],[390,844],[844,390],[320,480]]){
+    const {camera}=frame(true,w,h);
+    const picked=(a,z=0)=>{
+      const {x,y}=screen.project(a,z),p=encounter.toOffice(a);
+      const q=new THREE.Vector3(p.x,z,p.y).project(camera);
+      assert.ok(Math.hypot(x-(1+q.x)*w/2,y-(1-q.y)*h/2)<.001,'combat overlay follows WebGL');
+      assert.ok(x>0&&x<w&&y>0&&y<h,JSON.stringify({w,h,x,y}));
+      return screen.point(x,y);
+    };
+    assert.deepEqual(picked(boss,.82),{x:boss.x,y:boss.y-23},'pick the standing coach, not the floor behind him');
+    assert.ok(signs.includes('肉'),'the fight paints its leader label');
+    assert.deepEqual(screen.point(0,0),{x:280,y:183},'a tap beyond the desks must leave a reachable destination');
+    assert.deepEqual(screen.point(w,h),{x:680,y:540},'the near wall stops movement on a tall phone too');
+    for(const a of [{x:280,y:183},{x:280,y:540},{x:680,y:540},{x:548,y:364}]){
+      const b=picked(a);
+      assert.ok(Math.hypot(b.x-a.x,b.y-a.y)<.001);
+    }
+    const u=screen.project({x:280,y:183}),v=screen.project({x:680,y:183});
+    assert.ok(Math.abs(u.y-v.y)<.001&&u.x<v.x,'holding right walks horizontally');
+    const down=screen.project({x:280,y:283});
+    assert.ok(Math.abs((v.x-u.x)/4-(down.y-u.y))<.001,'a sidestep and a retreat cover equal screen distances');
+    const chalk=new THREE.Vector3(-.94,1.97,-10.18).project(camera);
+    assert.ok(chalk.y<1,'leave the 17 ＋ 6 ＝ 21 clue on screen');
+    assert.ok(screen.project({x:480,y:540}).y<h*.8,'the exit end of the aisle stays above the controls');
+    events.webglcontextlost({preventDefault(){}});
+    assert.equal(screen.uses('office'),false);
+    events.webglcontextrestored();
+  }
+});
 
 test('the perspective stays behind the pupil and keeps the door and the final desk visible on wide and tall phones',t=>{
   const {frame,signs}=setup(t);

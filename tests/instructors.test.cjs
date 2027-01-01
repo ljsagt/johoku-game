@@ -20,8 +20,9 @@ function duel(id,space){
     game.step(6.01);
   }
   const {actor:boss,appearance}=game.frame.people.find(p=>p.chief);
-  assert.equal(appearance.coach,id);
-  assert.equal(game.frame.leader,JohokuSchool.teachers[id]);
+  const coach=id==='relay'?'turf':id;
+  assert.equal(appearance.coach,coach);
+  assert.equal(game.frame.leader,JohokuSchool.teachers[coach]);
   function place(range){
     Object.assign(boss,{x:380,y:353,wait:0});
     Object.assign(game.player,{x:380+range,y:353});
@@ -306,6 +307,21 @@ test('the field coaches change move on their second ranged turn',()=>{
     game.step(.64);
     assert.ok(profile.hp<hp);
   }
+});
+
+test('肉 tackles in the relay but only the final tackle leaves him counting',()=>{
+  const {game,boss,place}=duel('relay',{outdoor:true,lane:()=>223});
+  place(211);
+  const {text,end,length}=boss.cast;
+  assert.match(text,/タックル/);
+  assert.equal(length,223);
+  for(const world of [false,true])assert.ok(render(game,world).labels.includes(text));
+  game.step(end-game.frame.time+.1);
+  assert.equal(game.frame.people.find(p=>p.chief).appearance.melee,'tackle');
+  game.step(.6);
+  assert.ok(!boss.weak&&!game.frame.effects.some(f=>f.text==='２人足りない！'));
+  place(211);
+  assert.equal(boss.cast.type,'baton');
 });
 
 test('Haruo names instant contact hits without spending either ranged turn',()=>{

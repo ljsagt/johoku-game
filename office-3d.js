@@ -243,10 +243,17 @@
     }
   }
 
-  function desk(w,seat,i,name){
+  function slide(w,dx,build){
+    if(!dx)return build();
+    w.when(({rise=0},mesh)=>{
+      mesh.position.x=dx*rise;
+      return true;
+    },build);
+  }
+  function desk(w,seat,i,name,dx){
     w.local(seat.x,seat.y,0,seat.dir-pi/2,()=>{
       // Every chair is conspicuously empty. The coaches sit on the desks.
-      w.local(0,-1,0,.15*Math.sin(i*2),()=>{
+      slide(w,Math.sign(dx)*.16,()=>w.local(0,-1,0,.15*Math.sin(i*2),()=>{
         w.shade(0,0,0,.76,.68,.62);
         w.box(0,0,.39,.448,.43,.061,0x253536);
         w.box(0,-.21,.606,.458,.06,.246,0x202e30);
@@ -254,7 +261,7 @@
           w.box(s*.17,-.174,.01,.026,.028,.703,trim);
           w.box(s*.17,.174,.01,.026,.028,.391,trim);
         }
-      });
+      }));
       w.shade(0,-.19,0,2.05,1.6,.83);
       w.box(0,-.26,.702,1.37,.78,.058,0x96613c,0,'wood');
       w.box(0,-.243,.57,1.28,.718,.134,0x646861,0,'metal');
@@ -346,7 +353,55 @@
         }
       });
     }
-    seats.forEach((seat,i)=>desk(w,seat,i,name));
+    // The rear pair stay against the blackboard. Slide each side desk and
+    // its occupant together, tucking the chair under it to clear the wall.
+    seats.forEach((seat,i)=>{
+      const dx=JohokuOffice.floor.desk(seat).x-seat.x;
+      slide(w,dx,()=>desk(w,seat,i,name,dx));
+    });
+  }
+
+  // Looking down, the pipes above the adjacent bays run past the open
+  // walls. Keep them in deep shadow so movement reads only in the aisle.
+  function surround(w,rng){
+    w.box(0,-6,-1.44,32,34,.1,0x121b1c);
+    // The lintel behind the clock joins the cracked slab over each bay.
+    for(let i=0;i<8;i++)w.box(0,-11.2-1.19*i,.08,7.85,1.16,.24,0x252e2a,0,'concrete');
+    for(const side of [-1,1]){
+      const edge=3.93;
+      for(let i=0;i<9;i++)for(let j=-6;j<19;j++){
+        const x=side*(edge+.64+i*1.28),y=-12+j*1.19;
+        if(rng()<.14)continue;
+        const height=.07+.13*rng(),crack=rng()<.12;
+        const stone=[0x3c4340,0x433e36,0x303734,0x333835][i%4];
+        w.box(x,y,height,1.253,1.162,.17,stone,crack?.12*rng():0,'concrete');
+        for(const s of [-1,1])w.box(x+s*.5,y-.45,height+.17,.047,.047,.019,0x151713);
+      }
+      for(let i=0;i<4;i++){
+        const x=side*(edge+.54+i*.196),z=.63+.19*(i%2);
+        const rust=i===1?0x733f2c:0x464d45;
+        w.rod([x,-21,z],[x,10,z],.078,rust,8,'metal');
+        for(let j=-9;j<=4;j++){
+          const y=j*2.24;
+          w.rod([x,y,z],[x,y+.097,z],.109,0x292421,8,'metal');
+        }
+      }
+      for(let j=-5;j<3;j++){
+        const y=j*3.75+.94;
+        w.box(side*(edge+5),y,.41,10,.27,.12,0x272827,0,'metal');
+        const length=4+4*rng();
+        w.box(side*(edge+length),y,.53,.13,.19,1.36,0x30312d,0,'metal');
+        for(let i=0;i<3;i++){
+          let last=[side*edge,y,1.39];
+          const sag=rng();
+          for(let n=1;n<=15;n++){
+            const t=n/15,a=t*pi;
+            const next=[side*(edge+length*t),y+sag*Math.sin(a),1.39-.44*Math.sin(a)+t*.18*i];
+            w.rod(last,next,.022,i===1?0x592817:0x131815,4);last=next;
+          }
+        }
+      }
+    }
   }
 
   function ceiling(w,half,rng){
@@ -540,7 +595,7 @@
       w.shade(x,y,0,r*2.41,r*1.79,.69);
       w.box(x,y,.002,r*1.5,r*.76,r*.269,[0x746a51,0x554536,0x948871,0x1f1e17][i%4],i*.951,'stucco');
     }
-    ceiling(w,half,rng);
+    w.when(key=>!key.duel,()=>ceiling(w,half,rng));
     function panel(map,width,height,x,y,z,material){
       const mesh=new T.Mesh(new T.PlaneGeometry(width,height),material);
       material.map=map;
@@ -601,17 +656,19 @@
       light.addColorStop(.44,'#ffffff23');light.addColorStop(1,'#ffffff00');
       g.fillStyle=light;g.fillRect(0,0,128,128);
     });
-    function glow(x,y,z,color,size,alpha){
+    function glow(x,y,z,color,size,alpha,parent=group){
       const m=new T.SpriteMaterial({map:radiance,color,transparent:true,depthWrite:false,opacity:alpha,blending:T.AdditiveBlending});
       const sprite=new T.Sprite(m);
-      sprite.scale.set(size,size,1);sprite.position.set(x,z,y);group.add(sprite);
+      sprite.scale.set(size,size,1);sprite.position.set(x,z,y);parent.add(sprite);
       return m;
     }
     const bulbs=new T.MeshBasicMaterial({color:0xa0d5c1});
     const tube=new T.BoxGeometry(1.094,.026,.039);
     const banks=inside?[-1.71,1.71]:[0];
+    const fixtures=new T.Group();
+    group.add(fixtures);
     let broken;
-    for(const x of banks)for(const y of [1.02,-2.22,-5.54,-8.75]){
+    function fixture(x,y){
       if(y===-2.22&&x<=0){
         broken=new T.Group();broken.name='broken-fixture';
         broken.position.set(x,2.511,y);
@@ -622,22 +679,26 @@
           const beam=new T.Mesh(tube,s<0?bulbs:new T.MeshLambertMaterial({color:0x7b7a68}));
           beam.position.set(0,-.071,.063*s);broken.add(beam);
         }
-        group.add(broken);glow(x,y,2.42,0x7eb4b8,1.25,.129);
-        continue;
+        fixtures.add(broken);glow(x,y,2.42,0x7eb4b8,1.25,.129,fixtures);
+        return;
       }
       w.box(x,y,2.805,1.208,.255,.09,0x504d44,0,'metal');
       w.box(x,y,2.791,1.161,.24,.02,0xbdbba5);
       for(const side of [-1,1]){
         const beam=new T.Mesh(tube,bulbs);
-        beam.position.set(x,2.77,y+.065*side);group.add(beam);
+        beam.position.set(x,2.77,y+.065*side);fixtures.add(beam);
       }
-      glow(x,y,2.74,0xb5fbec,1.86,.19);
+      glow(x,y,2.74,0xb5fbec,1.86,.19,fixtures);
     }
+    w.when(key=>!key.duel,()=>{
+      for(const x of banks)for(const y of [1.02,-2.22,-5.54,-8.75])fixture(x,y);
+    });
     const light=(x,y,z,tint,power,radius)=>{
       const lamp=new T.PointLight(tint,power,radius,1.7);
       lamp.position.set(x,z,y);group.add(lamp);return lamp;
     };
-    group.add(new T.HemisphereLight(0xb5d4d2,0x88705d,.46));
+    const ambient=new T.HemisphereLight(0xb5d4d2,0x88705d,.46);
+    group.add(ambient);
     const key=light(inside?-1.4:-.48,-2.46,2.51,0xa5e8da,7.6,6.08);
     const back=light(inside?1.28:-.23,-7.38,2.5,0xb7e6ca,7.5,6.2);
     const lamp=light(inside?-1.96:1.128,inside?-9.51:-9.98,inside?2.295:1.66,0xff311a,3.48,4.24);
@@ -664,10 +725,28 @@
       fragmentShader:'varying vec2 v;void main(){float d=dot(v,v);float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(.006,.012,.011,.55*smoothstep(.24,1.84,d)+.054*grain);}'
     }));
     vignette.frustumCulled=false;vignette.renderOrder=50;group.add(vignette);
+    if(inside){
+      w.when(key=>!!key.duel,()=>surround(w,rng));
+      const rust=new T.MeshLambertMaterial({transparent:true,depthWrite:false,opacity:.76,color:0x908779});
+      for(const side of [-1,1]){
+        const roof=panel(damp,29,11.5,side*9.68,-4.6,.391,rust);
+        roof.rotation.set(-pi/2,0,side*pi/2);
+      }
+    }
     const built=w.finish(group);
-    built.focus(0,0,0,{overhead:1}); // No overhead cutaways in a perspective scene.
+    built.focus(0,0,0,{overhead:1}); // The office has its own ceiling cutaway.
+    let layout={};
     return {inside,
-      update(t,actor,dread,marked){
+      update(t,actor,dread,marked,duel,rise){
+        if(layout.duel!==duel||layout.rise!==rise){
+          layout={duel,rise};
+          built.select(layout);
+        }
+        fixtures.visible=!duel;
+        // The combat lens sits 80 m away. Keep the haze in the room.
+        scene.fog.density=duel?.0025:.061;
+        ambient.intensity=duel?1.78:.46;
+        rim.intensity=duel?4.35:2.16;
         const pulse=.5+.5*Math.sin(14*t+.31)*Math.sin(19*t);
         key.intensity=7.15+.87*pulse;
         back.intensity=7.98-.5*pulse;
@@ -709,11 +788,7 @@
     scene.background=new T.Color(0x071418);
     scene.fog=new T.FogExp2(0x142626,.061);
     let room;
-    function draw(renderer,{actor,inside,time,seats,dread=0,marked=false},p,width,height){
-      if(!room||room.inside!==inside){
-        room?.dispose();room=stage(scene,inside,seats,p.name);
-      }
-      room.update(time,actor,dread,marked);
+    function follow(actor,time,inside,width,height){
       const {x,y,phase}=actor;
       const aspect=width/height,portrait=Math.min(1,Math.max(0,(1.52-aspect)/1.06));
       const entrance=inside?1-T.MathUtils.smoothstep(-y,0,2.75):0;
@@ -723,16 +798,32 @@
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
       camera.position.set(cx,1.886+bob+.16*portrait,y+depth);
       camera.rotation.set(-.113,Math.atan2(cx,Math.max(6,10.6+y+depth)),.011*Math.sin(time*.52),'YXZ');
+    }
+    function draw(renderer,visit,p,width,height,duel){
+      const {inside,marked=false}=visit;
+      if(!room||room.inside!==inside){
+        room?.dispose();room=stage(scene,inside,visit.seats,p.name);
+      }
+      const {actor,time}=duel||visit;
+      const rise=duel?1:visit.rise||0;
+      room.update(time,actor,Math.max(rise,visit.dread||0),marked,!!duel,rise);
       people.begin();
-      people.person({...actor,key:'hero',kind:'hero',year:p.year,face:p.face,bald:p.bald,makeover:p.makeover,
-        outfit:p.outfit,untidy:p.tidy===false,hasBag:true,t:time});
-      if(inside)for(const seat of seats){
-        const dx=x-seat.x,dy=y-seat.y;
+      if(duel){
+        duel.draw((key,q,look,dir)=>people.person({...look,...q,key,dir}));
+      }else{
+        follow(actor,time,inside,width,height);
+        people.person({...actor,key:'hero',kind:'hero',year:p.year,face:p.face,bald:p.bald,makeover:p.makeover,
+          outfit:p.outfit,untidy:p.tidy===false,hasBag:true,t:time});
+      }
+      if(inside)for(const place of visit.seats){
+        if(duel&&place.coach==='turf')continue;
+        const seat=JohokuOffice.floor.teacher(place,rise);
+        const dx=actor.x-seat.x,dy=actor.y-seat.y;
         const gaze=(dx*Math.sin(seat.dir)-dy*Math.cos(seat.dir))/Math.max(.1,Math.hypot(dx,dy));
-        people.person({...seat,key:seat.coach,kind:'teacher',pose:'perched',gaze,t:time});
+        people.person({...seat,key:seat.coach,kind:'teacher',gaze,t:time});
       }
       people.end();
-      renderer.render(scene,camera);
+      renderer.render(scene,duel?duel.camera:camera);
     }
     return {draw,dispose(){room?.dispose();people.dispose();}};
   }

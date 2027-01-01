@@ -32,7 +32,7 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | タイトルの2Dと3D、同一セーブと戦闘中の切り替え、WebGLのない端末 | `python3 -B tests/display-modes.py webkit chrome firefox` |
 | 2Dでも同じ机を回り込み、黒板・入口を押す。表示切替と回転後の教室 | `python3 -B tests/aisles.py webkit chrome firefox 2d` と `python3 -B tests/rooms-2d.py webkit chrome firefox` |
 | 2Dの左右の攻撃と移動、主武器を変えない右操作 | `python3 -B tests/controls.py 2d` |
-| 両方の表示で校庭の腕章・接敵・勝利・撤退・高１の根上先生と旧セーブの移行 | `python3 -B tests/field-parity.py webkit chrome firefox` |
+| 両方の表示で校庭の腕章・接敵・勝利・撤退・高１の肉との初戦と旧セーブの移行 | `python3 -B tests/field-parity.py webkit chrome firefox` |
 | 図書館・講堂・中庭の歩行と切り替え、正門側の街への復帰 | `python3 -B tests/services.py webkit chrome firefox` と `python3 -B tests/plazas.py webkit chrome firefox` |
 | スマホの階段の行先、廊下の追跡中の表示切り替えと先輩の帰路 | `python3 -B tests/hall-phone.py webkit chrome firefox` |
 | 表示切り替えの保存、教室・校庭・通学路の WebGL 2 中断と復帰 | `python3 -B tests/graphics.py chrome firefox webkit` |
@@ -42,7 +42,7 @@ Python の Playwright で、変更した箇所に対応するテストを選ぶ�
 | 共通棟２階、角を曲がった先の視点・教員室・点呼簿・復帰 | `python3 -B tests/office.py webkit chrome firefox` |
 | 廊下で声を掛けられてから同じ床で対決、逃走、敗北、再開 | `python3 -B tests/hall-fights.py webkit chrome firefox` |
 | 高２以降の髪型と眼鏡、５種類の主人公、ワル度、再開 | `python3 -B tests/makeover.py webkit` |
-| 最後の肉の着替え前後、戦闘と移動速度を両表示で確認 | `python3 -B tests/niku.py webkit chrome` |
+| 高３の旧校庭セーブ、必ず歩く通路、教員室での再戦・変身・敗北・カバン回収・卒業を両表示で確認 | `python3 -B tests/niku.py webkit chrome firefox` |
 | 校内図からの再開、吹き抜けの手動移動と案内 | `python3 -B tests/landing.py webkit chrome firefox` |
 | 廊下の４方向と右向きの16席、柔道部顧問の柔道場でのタップ位置と高2I組の机 | `python3 -B tests/rooms-3d.py webkit chrome firefox` |
 | 教室の横通路３本と中央の縦通路、黒板と出口をスマホ幅とＰＣ幅で往復 | `python3 -B tests/aisles.py webkit chrome firefox` |

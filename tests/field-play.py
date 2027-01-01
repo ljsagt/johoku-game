@@ -81,7 +81,8 @@ with sync_playwright() as pw:
         restore(6,2,{"x":291,"y":154},lost=True)
         tap("カバンを取りに行く")
         tap("受け取る")
-        page.locator("#game[data-view=walk]").wait_for()
+        page.locator("#game[data-view=corridor]").wait_for()
+        page.get_by_role("button",name="体育科教員室に入る",exact=True).wait_for()
         page.wait_for_timeout(400)
         assert not page.locator("[data-combat]").count()
         tap("カバン")
@@ -102,7 +103,7 @@ with sync_playwright() as pw:
         active('walk')
 
         # Walk across a real boundary using the keyboard only. Guidance is not necessary.
-        for year,stage in [(3,2),(4,0),(6,2)]:
+        for year,stage in [(3,2),(4,0)]:
             restore(year,stage,{"x":310,"y":211})
             frame=page.locator('#field').bounding_box()
             assert not page.locator('[data-combat]').count()

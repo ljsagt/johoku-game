@@ -256,7 +256,9 @@
     const friendly = exam==='literature';
     const shooting = match==='basket'||match==='archery';
     const seating = classroom && space?.seating;
-    const {board,door,threshold} = seating || fixtures;
+    const office = kind==='turf' && space?.office;
+    const {door,threshold} = seating || fixtures;
+    const board = office ? {x:480,y:183} : seating?.board || fixtures.board;
     // Approach the door from inside. The teacher steps into the open front
     // aisle beside each fixture, leaving room for the student using it.
     const doorUse = seating ? threshold : door;
@@ -270,14 +272,16 @@
     const instructor = !practical && !street && !senior && !match && !challenger;
     const role = geography ? 'geography' : exam || (instructor ?
       (classroom ? (practice || year===3 ? 'pe' : year===5 ? 'proof' : 'recruit') : kind) : '');
+    // 肉 leads both events. Only the last encounter uses his final tactics.
+    const instructorId = role==='relay' ? 'turf' : role;
     const leader = challenger ? label+(gap?'の先輩':'の同級生') :
-      street ? (space.adult?'絡んできた大人':'他校の不良') : senior ? label + 'の先輩' : role ? JohokuSchool.teachers[role] : {
+      street ? (space.adult?'絡んできた大人':'他校の不良') : senior ? label + 'の先輩' : role ? JohokuSchool.teachers[instructorId] : {
       basketMatch:'バスケ部の先輩', archeryMatch:'弓道部の先輩',
       judoMatch:'柔道部の先輩', kendoMatch:'剣道部の先輩', shorinjiMatch:'少林寺拳法部の先輩'
     }[kind];
     // PE penalties and objections do not apply to subject teachers.
     const teacher = instructor && role!=='proof';
-    const coach = friendly ? 'kuramoto' : geography ? '' : role;
+    const coach = friendly ? 'kuramoto' : geography ? '' : instructorId;
     const outdoor = !!space?.outdoor;
     const player = space?.actor || person(480,450,'hero',0);
     if (!space) player.dir = -Math.PI / 2;
@@ -323,7 +327,7 @@
     const recovery = 1.72 - (teacher ? .003 * clamp(p.bad || 0, 0, 100) : .08 * gap);
     let combo = 0, diskRead = false, dozed = false;
     const entryAt = 6;
-    const reserves = !practice && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
+    const reserves = !practice && !office && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
       ? [{at: 13.5, x: 85, y: 285, variant: 4}, {at: 18.5, x: 875, y: outdoor ? 245 : 415, variant: 5}] : [];
     const gear = id => p.equipped === id;
     const skill = i => p.ability?.[i] || 0;
@@ -415,6 +419,10 @@
         const e=opponent(x,y,'enemy',i+3,(space.adult?86:48)+5*year,.46+i*.71);
         e.dir=angle(e,player);
       });
+    } else if (office) {
+      // Step out from the last desk. The seven witnesses stay seated.
+      enter(565,198);
+      boss.dir=angle(boss,player);
     } else if (dojo) {
       // He meets the pupil at the door, with his back to the centre of the mat.
       const dir=angle(player,{x:480,y:350});
@@ -774,10 +782,8 @@
         case 'return': {
           const colors=id==='scatter' ? ['#ff8a83',cream,'#73dcff'] : [mint];
           const rays=colors.map((color,i)=>{
-            const a=dir+(i-(colors.length-1)/2)*.34,dx=Math.cos(a),dy=Math.sin(a);
-            const edgeX=Math.abs(dx)<1e-8 ? Infinity : ((dx<0?65:895)-x)/dx;
-            const edgeY=Math.abs(dy)<1e-8 ? Infinity : ((dy<0?161:544)-y)/dy;
-            return {x,y,color,dir:a,length:outdoor || street || space?.outside ? range : Math.min(range,edgeX,edgeY)};
+            const a=dir+(i-(colors.length-1)/2)*.34;
+            return {x,y,color,dir:a,length:outdoor || street || space?.outside ? range : Math.min(range,laneRange(player,a))};
           });
           mastery={id,x,y,rays,start:time,struck:new Set(),back:false};
           player.dir=dir;
@@ -881,9 +887,7 @@
           const dir=player.dir=angle(player,nearest);
           const dx=Math.cos(dir),dy=Math.sin(dir);
           if (id==='soccer') {
-            const edgeX=dx ? ((dx<0?65:895)-x)/dx : Infinity;
-            const edgeY=dy ? ((dy<0?161:544)-y)/dy : Infinity;
-            const reach=outdoor?range:Math.min(range,edgeX,edgeY);
+            const reach=outdoor?range:Math.min(range,laneRange(player,dir));
             trail(id,{x:x+reach*dx,y:y+reach*dy});
           }
           else effects.push({type:'sweep',x,y:y-30,dir,id:'broom',age:0,life:.4,range});
@@ -990,10 +994,9 @@
       }
     }
 
-    function enter() {
-      const style = practice ? 1 : ({soccer: 1, relay: 3})[kind] || 0;
-      boss = opponent(entrance?.x ?? 480, seating ? entrance.y : 197, 'teacher', style,
-        (practice ? 450 : 690) + 75 * year, 1);
+    function enter(x=entrance?.x ?? 480, y=seating ? entrance.y : 197) {
+      const style = practice || kind==='soccer' ? 1 : 0;
+      boss = opponent(x,y,'teacher',style,(practice ? 450 : 690) + 75 * year,1);
       if (entrance === doorEntry) openUntil = time + 1;
       openingAssist();
     }
@@ -1168,6 +1171,7 @@
     // Store the telegraph in floor coordinates. Both renderers and the
     // damage test use this exact convex outline even if the target moves.
     function laneRange({x,y},dir){
+      if(office)return space.lane({x,y},dir);
       const c=Math.cos(dir),s=Math.sin(dir);
       // cos(π/2) is slightly positive. A shot along the wall should not
       // count as a collision at the instant it leaves a teacher's hand.
@@ -1320,7 +1324,7 @@
           type=turn%2?'complaint':'notebook';text=turn%2?'カスハラ':'パワハラ';
           if(type==='notebook')radius=78;
         } else if (kind === 'relay') {
-          type = turn % 2 ? 'baton' : 'dash'; text = turn % 2 ? 'バトンは投げろ！' : '全員アンカー！';
+          type = turn % 2 ? 'baton' : 'dash'; text = turn % 2 ? 'バトンは投げろ！' : 'タックル！';
         } else if (kind === 'turf') {
           if(turn%3===1){type='shout';text='17＋6＝21！';radius=156;}
           else {type='dash';text='タックル！';}
@@ -1367,13 +1371,11 @@
         // diagonal charge slide along a wall and hit someone outside the lane.
         const cast = foe.cast;
         const dx = Math.cos(cast.dir), dy = Math.sin(cast.dir);
-        const edgeX = street||outdoor ? space.lane?.(cast,cast.dir)??Infinity :
-          dx ? ((dx < 0 ? 65 : 895) - cast.x) / dx : Infinity;
-        const edgeY = !street && !outdoor && dy ? ((dy < 0 ? 161 : 544) - cast.y) / dy : Infinity;
+        const edge = street||outdoor ? space.lane?.(cast,cast.dir)??Infinity : laneRange(cast,cast.dir);
         const slowed = club === 'soccer' ? clamp(15 - cast.end, 0, .51) : 0;
         // A shorter rugby tackle leaves a chance to counter the miscount at close range.
         const tackle = kind === 'turf'||foe.sport==='rugby' ? Math.max(200, distance(foe, player) + 80) : Infinity;
-        cast.length = Math.min(edgeX, edgeY, tackle, 620 * (.51 - .2 * slowed) * (gear('watch') ? .72 : 1));
+        cast.length = Math.min(edge, tackle, 620 * (.51 - .2 * slowed) * (gear('watch') ? .72 : 1));
         cast.target = {x: cast.x + dx * cast.length, y: cast.y + dy * cast.length};
       }
     }
@@ -1463,7 +1465,7 @@
         if(inOutline(cast.path,player))hit(type==='saber'?23:type==='arrow'?17:18,false,foe);
       } else if (type === 'dash') {
         foe.dash = {...cast, until: time + .51};
-        if(foe.sport==='rugby'||foe===boss&&role==='turf'){
+        if(foe.sport==='rugby'||foe===boss&&coach==='turf'){
           foe.counter={id:'tackle',dir,start:time,life:.51};
           foe.attack=foe.dash.until;
         }
@@ -1511,7 +1513,7 @@
         const {dir, x, y, target, length, until} = foe.dash;
         move(foe, target, stride * 620);
         const along = (player.x - x) * Math.cos(dir) + (player.y - y) * Math.sin(dir);
-        if (foe.moving && along >= 0 && along <= length && distance(foe, player) < 44) {
+        if (foe.moving && along >= 0 && along <= length+1e-8 && distance(foe, player) < 44) {
           const men=exam==='kendo'?18:26;
           hit(match==='kendo' ? (dressed ? men/2 : men) : foe.sport==='rugby'?5:14,false,foe);
         }
@@ -1579,6 +1581,13 @@
         return;
       }
       if (foe.attack>time && (foe===boss && role || foe.sport==='soccer')) return;
+      if(office){
+        // In the narrow aisle, approach head-on and wait until the shout can reach.
+        if(distance(foe,player)>96)move(foe,player,stride*100);
+        foe.dir=angle(foe,player);
+        if(foe.wait<=0&&distance(foe,player)<(foe.turn%3===2?240:156))prepare(foe);
+        return;
+      }
       if(foe.stepBack && foe.wait<=.32 && foe.wait>0 && distance(foe,player)<200){
         if(foe.stepBack===true)foe.stepBack=throwingLane(foe);
         move(foe,foe.stepBack,stride*600,true);
@@ -1602,10 +1611,15 @@
       const ox=foe.x,oy=foe.y;
       const x = other.x + (d ? dx / d : 1) * rx;
       const y = other.y + (d ? dy / d : 0) * ry;
-      const free=street||space?.pursuit||outdoor;
+      const free=street||space?.pursuit||outdoor||office;
       foe.x = free ? x : x < 65 ? other.x + rx : x > 895 ? other.x - rx : x;
       foe.y = free ? y : y < 161 ? other.y + ry : y > 544 ? other.y - ry : y;
       space?.slide?.(foe,ox,oy);
+      if(office){
+        // A tackle can end flush against a desk. Recover on the open side.
+        if(foe.x!==x)foe.x=2*other.x-x;
+        if(foe.y!==y)foe.y=2*other.y-y;
+      }
     }
 
     function tick(dt, input) {
@@ -1767,6 +1781,7 @@
         if(role==='english')call=(actor.turn+actor.strikes)%2?'イギリス最高！':'フランス最高！';
         if(role==='proof')call='はい、いいかなー';
         if(role==='soccer')call=actor.counter.id==='throw'?'責任者を出せ！':'体罰';
+        if(role==='relay'&&actor.counter.id==='tackle')call='全員アンカー！';
         if(actor.counter.id==='press')call='胸筋で圧迫！';
       }
       return {actor,appearance,chief,bracing,stroke,phase,call};
@@ -2583,6 +2598,8 @@
       },
       get hint() {
         if (hints[role]) return hints[role];
+        if (office) return 'タックルを横へかわし、肉が数え直す隙に反撃';
+        if (role==='relay') return 'タックルとバトンは横へ。Q で離脱';
         if (street) return '赤い突進を横にかわす';
         if (outdoor) return 'グラウンドの外か Q で離脱';
         if (challenger) return '18ｍ走っても振り切れる';

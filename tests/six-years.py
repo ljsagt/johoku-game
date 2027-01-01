@@ -50,6 +50,7 @@ with sync_playwright() as playwright:
                 for(const actor of people){
                     if(actor.kind==='visitor'&&!cast.guests.includes(state.view))cast.guests.push(state.view);
                     // The gatekeeper has the same model as the final opponent.
+                    if(state.view==='office'&&actor.coach!=='turf')continue;
                     if(state.fight&&actor.key!=='duty'&&actor.kind==='teacher'&&actor.coach){
                         const role=['recruit','math','turf','physics'].indexOf(actor.coach);
                         cast.staff.field=role;
@@ -94,22 +95,29 @@ with sync_playwright() as playwright:
         }""")
     cast_check()
 
+    def save():
+        return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
+
+    def failure(name):
+        state=page.evaluate("""()=>({
+          page:game.dataset.view,place:document.querySelector('#location').textContent,
+          choices:dock.innerText,story:document.querySelector('dialog[open]')?.innerText,
+          focused:document.hasFocus(),hidden:document.hidden
+        })""")
+        pupil=save() or {}
+        return AssertionError((name,state,pupil.get("m"),pupil.get("side"),errors))
+
     def click(name, exact=True):
         try:
             page.get_by_role("button", name=name, exact=exact).click()
         except Exception as cause:
-            state=page.evaluate("""()=>({
-              page:game.dataset.view,place:document.querySelector('#location').textContent,
-              choices:dock.innerText,story:document.querySelector('dialog[open]')?.innerText,
-              focused:document.hasFocus(),hidden:document.hidden
-            })""")
-            raise AssertionError((name,state,errors)) from cause
-
-    def save():
-        return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
+            raise failure(name) from cause
 
     def view(name):
-        page.locator(f"#game[data-view={name}]").wait_for()
+        try:
+            page.locator(f"#game[data-view={name}]").wait_for()
+        except Exception as cause:
+            raise failure(name) from cause
 
     def recollection(key,opener,speaker,last):
         view("memory")
@@ -158,7 +166,16 @@ with sync_playwright() as playwright:
     def start(coach=None):
         page.evaluate("() => {cast.staff = {};delete field.dataset.model;delete field.dataset.coach;}")
         stage = arrive()
-        site = "walk" if stage["kind"] in ("turf","relay","soccer") else "study"
+        if stage["kind"]=="turf":
+            click("体育科教員室に入る")
+            view("office")
+            assert "階段脇" in page.locator("#location").inner_text()
+            assert not page.locator("[data-combat]").count()
+            click("奥へ進む")
+            click("扉を開ける")
+            site = "office"
+        else:
+            site = "walk" if stage["kind"] in ("relay","soccer") else "study"
         page.locator(f"#game[data-view={site}][data-combat]").wait_for()
         assert not dialog.count()
         actual = page.evaluate("cast.fight.frame.leader")
@@ -173,7 +190,7 @@ with sync_playwright() as playwright:
     def win():
         page.locator("#game:not([data-combat])").wait_for()
         assert not dialog.count(), dialog.inner_text() if dialog.count() else errors
-        assert page.locator("#game").get_attribute("data-view") in ("walk","study")
+        assert page.locator("#game").get_attribute("data-view") in ("walk","study","office")
         assert page.locator("#more").text_content() == "顛末", errors
 
     def story():
@@ -195,7 +212,7 @@ with sync_playwright() as playwright:
         win()
 
     def battle(classroom):
-        start()
+        start(coach=2 if save()["year"]==4 else None)
         if classroom:
             click("扉に設置")
         page.keyboard.press("1")
@@ -453,7 +470,7 @@ with sync_playwright() as playwright:
     for teacher in ("二宮先生", "ムチオ先生", "大塚先生", "近藤先生", "倉本先生", "肉"):
         assert teacher in dialog.inner_text()
     assert visits == ["recruit","mentor","english","pool","dojo","kendo","pe","math","soccer",
-                      "relay","artist","festival","proof","lab","geography","literature","sugar",
+                      "turf","artist","festival","proof","lab","geography","literature","sugar",
                       "physics","physics","turf"], visits
     click("記録を閉じる")
     view("ending")

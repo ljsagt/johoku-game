@@ -54,12 +54,15 @@ small{font-size:12px;font-weight:700}
 #game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=office],[data-view=title]) #frame{inset:calc(var(--header) + var(--top)) 0 calc(var(--footer) + var(--bottom))}
 #game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=office],[data-view=title]) #field{box-shadow:0 0 0 2px #26190f,0 0 0 3px #bb9361,0 0 0 6px #110e0b,0 14px 40px #0a0705ba}
 #game[data-view=office]{background:#060807}
-#game[data-view=office] .profile,#game[data-view=office] #mission::before{display:none}
-#game[data-view=office] #mission{min-width:0;width:auto;margin:0 auto 0 0;padding:6px 10px;background:#080e0cbd;border:0;border-left:2px solid #9f4036;box-shadow:none;color:#e5e1ce}
-#game[data-view=office] #chapter{color:#bdb9a9}
-#game[data-view=office] #detail{color:#c7cfc4}
-#game[data-view=office] #dock button{background:#0f1714e6;color:#dedac8;border-color:#768073;box-shadow:0 2px 12px #000}
-#game[data-view=office] #dock button.primary{background:#421f1be8;border-color:#ba7e65}
+@media(max-width:625px),(max-height:580px){
+  #game[data-view=office][data-combat] #hint{display:none}
+}
+#game[data-view=office]:not([data-combat]) .profile,#game[data-view=office]:not([data-combat]) #mission::before{display:none}
+#game[data-view=office]:not([data-combat]) #mission{min-width:0;width:auto;margin:0 auto 0 0;padding:6px 10px;background:#080e0cbd;border:0;border-left:2px solid #9f4036;box-shadow:none;color:#e5e1ce}
+#game[data-view=office]:not([data-combat]) #chapter{color:#bdb9a9}
+#game[data-view=office]:not([data-combat]) #detail{color:#c7cfc4}
+#game[data-view=office]:not([data-combat]) #dock button{background:#0f1714e6;color:#dedac8;border-color:#768073;box-shadow:0 2px 12px #000}
+#game[data-view=office]:not([data-combat]) #dock button.primary{background:#421f1be8;border-color:#ba7e65}
 #game[data-view=title]{background:#121618}
 #game[data-view=title] :is(header,footer,#toast),#game:not([data-view=title]) #titleScreen,[hidden]{display:none!important}
 #game[data-view=title] #field{cursor:default}
@@ -945,7 +948,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
   .ledger .sheetText p:last-child{margin:2vh 0 0}
 }
 </style>
-  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i+MhDtXu7I1yBiEB37CWVHbSeCU9Mfqkw5yUuUUFFpo=' 'sha256-d5+leU0UklanIhygX7ZXxsXZuTsWbQyVgZtpzBirmGE=' 'sha256-Ous4AJjWR1BGYKz6/LlhwDt1BKT1bYh0n/MmF7x8Xv4=' 'sha256-6+0icUS6Jz1dEFiBI8d5YvflhCGgJHRYc5VhzropsP4=' 'sha256-0A306byLaxDMiX7qxSNBo5J2ZzGBkF4Wo3tu/cup39I=' 'sha256-Bg10o6xxCM2X5owlYje+X8w+EgiBRx9QLoA17u9oe10=' 'sha256-u5sgR2h0KpHMm8QfRpX3DnJOjctVhc0+Ir6q6ym7v6w=' 'sha256-Ox1dhSYw5Lt96T7cJiUl7AvIzzoU779BT3YvwHMj/TQ=' 'sha256-VDXoArzSFcrcl75jBxaKEJXjS+2l8pEglFbOiZE3PlY=' 'sha256-RGYYAHlX29ySfqLRYr/ZW3iAgFwEovNdI0TzbRaHimg=' 'sha256-kl7Qdf0uyKtZoO0+Gj4zIVXY2eLtlS1yTH8iZ0or3Bc=' 'sha256-cWcC36pmUUpq52PIo8g6NTqCNMVxCdfxeWtaUIURvw8=' 'sha256-G2+JXl+6ZelI1gEkYPcAB/XzysuwprZ0kT6VdRBpOmI=' 'sha256-0G6IzNw3VNdhjWpAYJro8amD97xQr2JvPGlzloBZeVs=' 'sha256-eDJ93g7PIiHjQSWI7Yjeq6kh5FQ2UH9FoyAph8+NylQ=' 'sha256-i42wq0X2szzWa09BKdU0FmHvKIlkja+eRGs2TE2ymtU=' 'sha256-HU87Ipp6wsE5IDOL3zCuvnoi/RBqxqu81or6Z941Vl0=' 'sha256-q+W/RxhkBZHFyS4BEi8MPU4lfMcG0Cvgsagglj57P7E=' 'sha256-V1pl9tRfTh2e6Mo+rHm2wl/5cldPjsFKEOAjmQf3+tU=' 'sha256-9aoIabpu7mXdUllbxJDABZSxFcy9h7hDQ8moXFlIGys=' 'sha256-XhiFcI4k6inJshd1w5ymD6No74WDf3MCfaftIgVdhRk=' 'sha256-tSKPRGvi2GreUhbsM3eoc4+GftmgoVWr430846ygYWA=' 'sha256-9z1bjxARpGc9TI6cFybVvDutUXZxP2zCJvUrRSFMmXY=' 'sha256-SWMTqLXsSjhUZJ+tYboFoHxGTVjlcb5EPz6QFkNV5Yw=' 'sha256-aTrELuWnPmMc80j9GqHcO7lY+Vn6RD93679OLvVxgw8=' 'sha256-fwJoyRDd50al2AbAQJYNHELsOxveikzjj6VBQGTYHBs=' 'sha256-v6aUXBMin13k6FZ6hxOXpodIV0cFa4PQ71jLT8pyy4A=' 'sha256-63ciFpNWVepdZriy0U2x10MlMvRbxoh89TDGdLlsQa4=' 'sha256-l8PBfc+NBa2O0AtsdYvZClp+uiROWnfzVL05YpsLUxQ=' 'sha256-KYmPQz2DDLMrzjqlTbwtGcYZPS8ZGFRr2b9P5/jYQzI=' 'sha256-X4fQPlGqOO/24AATJTHl0uTWwIQ3FMUQnUHKFk7eMkQ=' 'sha256-T7lx6hfpVWEiwmMMqUy03TKm1r21Byg7NXYJq/a6hf0=' 'sha256-8oWm2PJTSW1CyT3z/G7NH6DvzmsCjkWn9r2Gjq2Fgdc=' 'sha256-dC7+2zPHFNsAVF2rMJIyqIFXwDXgJsTftPjh99SfOdA=' 'sha256-0qLMv7jU43zvz4EfMODlq8DUVr5t5g3zcpx2+vRTobw=' 'sha256-z7scqdanMWprYFD1lifdyufs7t4XUJAHVSkszJbKvVk=' 'sha256-I3a8YyRjobA/aVln82GbQNz66Z9PTrHi2NzCR93+CU4=' 'sha256-8LOy5ZernqN9zJ8mOcQHg7KUgaSi6Wrxb9rBKoWQMIw=' 'sha256-z/e/85z3n5HJoL+KlSXmKpGb9aDMFwzH7bmiwYuDMgw=' 'sha256-PduNESS6pgSqJ/+fMm45xLuEtpM3KJk3NSR8p6hh/Rc=' 'sha256-gFNq/wyWVVq2DY20+6QaJN3upD6m70RaHXQ/YFOpF5s=' 'sha256-5uDJ1ahhHGAOyo7P9klbMlg3O+DMAlicZ+SEKTi10m0='">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'sha256-i+MhDtXu7I1yBiEB37CWVHbSeCU9Mfqkw5yUuUUFFpo=' 'sha256-VQI3h8yLHkoYp28D9TL+jfAiMoaAeo39PSOqYinY4qU=' 'sha256-Ous4AJjWR1BGYKz6/LlhwDt1BKT1bYh0n/MmF7x8Xv4=' 'sha256-6+0icUS6Jz1dEFiBI8d5YvflhCGgJHRYc5VhzropsP4=' 'sha256-0A306byLaxDMiX7qxSNBo5J2ZzGBkF4Wo3tu/cup39I=' 'sha256-Bg10o6xxCM2X5owlYje+X8w+EgiBRx9QLoA17u9oe10=' 'sha256-u5sgR2h0KpHMm8QfRpX3DnJOjctVhc0+Ir6q6ym7v6w=' 'sha256-Ox1dhSYw5Lt96T7cJiUl7AvIzzoU779BT3YvwHMj/TQ=' 'sha256-VDXoArzSFcrcl75jBxaKEJXjS+2l8pEglFbOiZE3PlY=' 'sha256-RGYYAHlX29ySfqLRYr/ZW3iAgFwEovNdI0TzbRaHimg=' 'sha256-kl7Qdf0uyKtZoO0+Gj4zIVXY2eLtlS1yTH8iZ0or3Bc=' 'sha256-cWcC36pmUUpq52PIo8g6NTqCNMVxCdfxeWtaUIURvw8=' 'sha256-C6QGSwLr192yDo7w/ylk9Eqckim4P2M5Jj2i2wRX0LI=' 'sha256-0G6IzNw3VNdhjWpAYJro8amD97xQr2JvPGlzloBZeVs=' 'sha256-eDJ93g7PIiHjQSWI7Yjeq6kh5FQ2UH9FoyAph8+NylQ=' 'sha256-i42wq0X2szzWa09BKdU0FmHvKIlkja+eRGs2TE2ymtU=' 'sha256-HU87Ipp6wsE5IDOL3zCuvnoi/RBqxqu81or6Z941Vl0=' 'sha256-q+W/RxhkBZHFyS4BEi8MPU4lfMcG0Cvgsagglj57P7E=' 'sha256-V1pl9tRfTh2e6Mo+rHm2wl/5cldPjsFKEOAjmQf3+tU=' 'sha256-IxzEUokPJXYoMxKD8ykatJvYSC9cwkCOu7ffWYEAepw=' 'sha256-XhiFcI4k6inJshd1w5ymD6No74WDf3MCfaftIgVdhRk=' 'sha256-tSKPRGvi2GreUhbsM3eoc4+GftmgoVWr430846ygYWA=' 'sha256-9z1bjxARpGc9TI6cFybVvDutUXZxP2zCJvUrRSFMmXY=' 'sha256-SWMTqLXsSjhUZJ+tYboFoHxGTVjlcb5EPz6QFkNV5Yw=' 'sha256-aTrELuWnPmMc80j9GqHcO7lY+Vn6RD93679OLvVxgw8=' 'sha256-fwJoyRDd50al2AbAQJYNHELsOxveikzjj6VBQGTYHBs=' 'sha256-DJm/oZoqzmlmadKRyTNAVfdLgNEaYC5UkFg6uOvGFuI=' 'sha256-63ciFpNWVepdZriy0U2x10MlMvRbxoh89TDGdLlsQa4=' 'sha256-j8d1O9bvy3rxTYGOZJroXoVzFDNlANDxobcSuz79ytc=' 'sha256-tBZ9Aw47JFg9t4m32WmCiEl6eW0mFB2JOx9wqqF6KjU=' 'sha256-X4fQPlGqOO/24AATJTHl0uTWwIQ3FMUQnUHKFk7eMkQ=' 'sha256-T7lx6hfpVWEiwmMMqUy03TKm1r21Byg7NXYJq/a6hf0=' 'sha256-8oWm2PJTSW1CyT3z/G7NH6DvzmsCjkWn9r2Gjq2Fgdc=' 'sha256-dC7+2zPHFNsAVF2rMJIyqIFXwDXgJsTftPjh99SfOdA=' 'sha256-0qLMv7jU43zvz4EfMODlq8DUVr5t5g3zcpx2+vRTobw=' 'sha256-z7scqdanMWprYFD1lifdyufs7t4XUJAHVSkszJbKvVk=' 'sha256-lhYpan8YVcSuZish518rzcuDdBoytwQrPQS39t1xKJI=' 'sha256-T4KoDbiZRErs50D4gVu0KQzscy7nXASWQezjImNeq6U=' 'sha256-TOezK8Wy7Dfy/lJrRi1CQLEVnxotXbEPZvqi1qEWR1s=' 'sha256-oID7KFwVWjS7P4eaRBFeo6sHudv95wWEFEWd0a9vu5k=' 'sha256-gFNq/wyWVVq2DY20+6QaJN3upD6m70RaHXQ/YFOpF5s=' 'sha256-kyY9fs/xjfBbWzcHaBUbFybm+Y5UOF5na+IuuNrCPHU='">
 </head>
 <body>
 <main id="game" data-view="title">
@@ -1272,9 +1275,9 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         line:'サッカー部顧問・ハルオ「一字間違えたら同じ字を十ページ！ 整列！ 右向け右！」 サッカー部顧問の号令は絶対だ。俺「先生、命令書の『漢字』が『幹事』なんですが」',drop:'ruler'}
     ],
     [
-      {kind:'relay',coach:'relay',name:'根上先生の全員アンカー',label:'ラグビー場・クラブ対抗リレー',
+      {kind:'relay',coach:'turf',name:'肉の全員アンカー',label:'ラグビー場・クラブ対抗リレー',
         hint:'突進のコースを横切って背後へ。距離を取ったら、次に飛んでくるのはバトンだ。',
-        line:'高入生３クラスが加わり９クラスに。高校から来た同級生のカノ「自主練なのに出欠とるの？」　ラグビー部の根上先生が掲示の「６人×２組」に赤字で「計10名」と足した。ヨウスケ「２人どこ行った？」　根上先生「全員アンカー！　位置について！」',drop:'stamp'},
+        line:'高入生３クラスが加わり９クラスに。高校から来た同級生のカノ「自主練なのに出欠とるの？」　ラグビー部顧問の肉が掲示の「６人×２組」に赤字で「計10名」と足した。ヨウスケ「２人どこ行った？」　肉「全員アンカー！　位置について！」',drop:'stamp'},
       {kind:'exam',exam:'artist',coach:'artist',name:'ザビエルの金の絵の具',room:'美術室',label:'美術室',face:'artist',
         line:'共通棟５階、美術室。J北祭の大看板。青い夜空に月がない。美術のザビエル「金の絵の具なら、私の頭の上にある。取れるかね？」　小川「やっぱり先生にも見えてたんだ」',
         hint:'「天使の輪」は金色の縁だけに当たる。内側に飛び込むときは拳と足元に注意。',
@@ -1302,10 +1305,10 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
       {kind:'exam',exam:'physics',coach:'physics',name:'ハッタリ先生の実演授業',room:'高3I組',label:'高3I組',face:'physics',
         line:'ハッタリ先生「さっきの式だが、時間がたつほど小さくなる。えー、何がだっけ」　T村「先生、波の振幅です」　先生「そうだ。ちょっとそこに立ってくれ」',
         hint:'「λ減衰波」は３方向。予告線の間に立ち、遅くなった波を回り込もう。接近時は拳と蹴り。',
-        ending:'最後に残った小さな波が、窓をコツンと鳴らした。先生「時間がたっても消えないものもある。あの２人の名前とかな」。校庭で笛が鳴った。'},
-      {kind:'turf',coach:'turf',name:'肉の無限点呼',label:'土のグラウンド',
+        ending:'先生「波は消えても、あの２人の名前は消えないぞ」。共通棟２階の体育科教員室から、あの笛が鳴った。'},
+      {kind:'turf',coach:'turf',name:'肉の無限点呼',label:'体育科教員室',
         hint:'点呼の円から離れ、タックルを横へかわす。密着すると胸筋で圧迫される。肉が数え直す間は攻撃力２倍だ。',
-        line:'得点板の「自主練は全員参加」に、ラグビー部顧問の体育教師が書き足した。「卒業生も含む」\n肉「17＋6は21だ！」\n高１のスポーツ大会でも消えた２人。俺は点呼表を広げ、二人の名前を読み上げた。「先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
+        line:'体育科教員室。誰も動かないのに、両側の机が壁まで下がった。肉の机には高１のリレーの点呼簿。「自主練は全員参加」の下に小さく「卒業生も含む」。\n肉「17＋6は21だ！」\n高１のスポーツ大会でも消えた２人。俺は点呼表を広げ、二人の名前を読み上げた。「先生、23人です。どこに置いてきたんですか」\n肉「じゃあ15人で２人組を８組！ 余った１人は笛！」'}
     ]
   ];
   // Spring intake, school-wide. [science, humanities] for current pupils, then
@@ -9870,6 +9873,8 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
       classrooms.find(r=>r.wing===wing&&r.floor===i+1)||{wing,floor:i+1,label:wingName(wing)+(i+1)+'階'}));
   const floor=(wing,n)=>floors.find(r=>r.wing===wing&&r.floor===n);
   const address=label=>room(label)||floors.find(d=>d.label===label);
+  // A separate passage, kept out of the original service-door order used by old saves.
+  const staffroom={wing:'common',floor:2,label:'体育科教員室'};
   const services={
     junior:{wing:'junior',floor:1,label:'中学棟の中庭'},
     senior:{wing:'senior',floor:1,label:'高校棟の中庭'},
@@ -9981,7 +9986,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         link('library',800,back,0,1);
         link('nurse',1660,back,0,1);
         // Pamphlet p.18. Right from the atrium, beside the training room.
-        extra('体育科教員室','office',1280,front,0,-1);
+        extra(staffroom.label,'office',1280,front,0,-1);
       }else if(floor===3){
         link('gym',825,front,0,-1);
         link('counter',1550,back,0,1);
@@ -10437,7 +10442,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
     space.moveClassmates(0);
   }
   globalThis.JohokuHall={create,study,seating,serviceEntry,room,duty,senior,wingName,stride,scale,inset,landing,fromEntrance,
-    flight,floor,address,services,passage,nextDoor,floorSpace,walker};
+    flight,floor,address,services,staffroom,passage,nextDoor,floorSpace,walker};
 })();
 </script>
 <script>
@@ -18675,7 +18680,9 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
     const friendly = exam==='literature';
     const shooting = match==='basket'||match==='archery';
     const seating = classroom && space?.seating;
-    const {board,door,threshold} = seating || fixtures;
+    const office = kind==='turf' && space?.office;
+    const {door,threshold} = seating || fixtures;
+    const board = office ? {x:480,y:183} : seating?.board || fixtures.board;
     // Approach the door from inside. The teacher steps into the open front
     // aisle beside each fixture, leaving room for the student using it.
     const doorUse = seating ? threshold : door;
@@ -18689,14 +18696,16 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
     const instructor = !practical && !street && !senior && !match && !challenger;
     const role = geography ? 'geography' : exam || (instructor ?
       (classroom ? (practice || year===3 ? 'pe' : year===5 ? 'proof' : 'recruit') : kind) : '');
+    // 肉 leads both events. Only the last encounter uses his final tactics.
+    const instructorId = role==='relay' ? 'turf' : role;
     const leader = challenger ? label+(gap?'の先輩':'の同級生') :
-      street ? (space.adult?'絡んできた大人':'他校の不良') : senior ? label + 'の先輩' : role ? JohokuSchool.teachers[role] : {
+      street ? (space.adult?'絡んできた大人':'他校の不良') : senior ? label + 'の先輩' : role ? JohokuSchool.teachers[instructorId] : {
       basketMatch:'バスケ部の先輩', archeryMatch:'弓道部の先輩',
       judoMatch:'柔道部の先輩', kendoMatch:'剣道部の先輩', shorinjiMatch:'少林寺拳法部の先輩'
     }[kind];
     // PE penalties and objections do not apply to subject teachers.
     const teacher = instructor && role!=='proof';
-    const coach = friendly ? 'kuramoto' : geography ? '' : role;
+    const coach = friendly ? 'kuramoto' : geography ? '' : instructorId;
     const outdoor = !!space?.outdoor;
     const player = space?.actor || person(480,450,'hero',0);
     if (!space) player.dir = -Math.PI / 2;
@@ -18742,7 +18751,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
     const recovery = 1.72 - (teacher ? .003 * clamp(p.bad || 0, 0, 100) : .08 * gap);
     let combo = 0, diskRead = false, dozed = false;
     const entryAt = 6;
-    const reserves = !practice && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
+    const reserves = !practice && !office && ((kind === 'relay' && year === 4) || (kind === 'turf' && year === 6))
       ? [{at: 13.5, x: 85, y: 285, variant: 4}, {at: 18.5, x: 875, y: outdoor ? 245 : 415, variant: 5}] : [];
     const gear = id => p.equipped === id;
     const skill = i => p.ability?.[i] || 0;
@@ -18834,6 +18843,10 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         const e=opponent(x,y,'enemy',i+3,(space.adult?86:48)+5*year,.46+i*.71);
         e.dir=angle(e,player);
       });
+    } else if (office) {
+      // Step out from the last desk. The seven witnesses stay seated.
+      enter(565,198);
+      boss.dir=angle(boss,player);
     } else if (dojo) {
       // He meets the pupil at the door, with his back to the centre of the mat.
       const dir=angle(player,{x:480,y:350});
@@ -19193,10 +19206,8 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         case 'return': {
           const colors=id==='scatter' ? ['#ff8a83',cream,'#73dcff'] : [mint];
           const rays=colors.map((color,i)=>{
-            const a=dir+(i-(colors.length-1)/2)*.34,dx=Math.cos(a),dy=Math.sin(a);
-            const edgeX=Math.abs(dx)<1e-8 ? Infinity : ((dx<0?65:895)-x)/dx;
-            const edgeY=Math.abs(dy)<1e-8 ? Infinity : ((dy<0?161:544)-y)/dy;
-            return {x,y,color,dir:a,length:outdoor || street || space?.outside ? range : Math.min(range,edgeX,edgeY)};
+            const a=dir+(i-(colors.length-1)/2)*.34;
+            return {x,y,color,dir:a,length:outdoor || street || space?.outside ? range : Math.min(range,laneRange(player,a))};
           });
           mastery={id,x,y,rays,start:time,struck:new Set(),back:false};
           player.dir=dir;
@@ -19300,9 +19311,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
           const dir=player.dir=angle(player,nearest);
           const dx=Math.cos(dir),dy=Math.sin(dir);
           if (id==='soccer') {
-            const edgeX=dx ? ((dx<0?65:895)-x)/dx : Infinity;
-            const edgeY=dy ? ((dy<0?161:544)-y)/dy : Infinity;
-            const reach=outdoor?range:Math.min(range,edgeX,edgeY);
+            const reach=outdoor?range:Math.min(range,laneRange(player,dir));
             trail(id,{x:x+reach*dx,y:y+reach*dy});
           }
           else effects.push({type:'sweep',x,y:y-30,dir,id:'broom',age:0,life:.4,range});
@@ -19409,10 +19418,9 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
       }
     }
 
-    function enter() {
-      const style = practice ? 1 : ({soccer: 1, relay: 3})[kind] || 0;
-      boss = opponent(entrance?.x ?? 480, seating ? entrance.y : 197, 'teacher', style,
-        (practice ? 450 : 690) + 75 * year, 1);
+    function enter(x=entrance?.x ?? 480, y=seating ? entrance.y : 197) {
+      const style = practice || kind==='soccer' ? 1 : 0;
+      boss = opponent(x,y,'teacher',style,(practice ? 450 : 690) + 75 * year,1);
       if (entrance === doorEntry) openUntil = time + 1;
       openingAssist();
     }
@@ -19587,6 +19595,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
     // Store the telegraph in floor coordinates. Both renderers and the
     // damage test use this exact convex outline even if the target moves.
     function laneRange({x,y},dir){
+      if(office)return space.lane({x,y},dir);
       const c=Math.cos(dir),s=Math.sin(dir);
       // cos(π/2) is slightly positive. A shot along the wall should not
       // count as a collision at the instant it leaves a teacher's hand.
@@ -19739,7 +19748,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
           type=turn%2?'complaint':'notebook';text=turn%2?'カスハラ':'パワハラ';
           if(type==='notebook')radius=78;
         } else if (kind === 'relay') {
-          type = turn % 2 ? 'baton' : 'dash'; text = turn % 2 ? 'バトンは投げろ！' : '全員アンカー！';
+          type = turn % 2 ? 'baton' : 'dash'; text = turn % 2 ? 'バトンは投げろ！' : 'タックル！';
         } else if (kind === 'turf') {
           if(turn%3===1){type='shout';text='17＋6＝21！';radius=156;}
           else {type='dash';text='タックル！';}
@@ -19786,13 +19795,11 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         // diagonal charge slide along a wall and hit someone outside the lane.
         const cast = foe.cast;
         const dx = Math.cos(cast.dir), dy = Math.sin(cast.dir);
-        const edgeX = street||outdoor ? space.lane?.(cast,cast.dir)??Infinity :
-          dx ? ((dx < 0 ? 65 : 895) - cast.x) / dx : Infinity;
-        const edgeY = !street && !outdoor && dy ? ((dy < 0 ? 161 : 544) - cast.y) / dy : Infinity;
+        const edge = street||outdoor ? space.lane?.(cast,cast.dir)??Infinity : laneRange(cast,cast.dir);
         const slowed = club === 'soccer' ? clamp(15 - cast.end, 0, .51) : 0;
         // A shorter rugby tackle leaves a chance to counter the miscount at close range.
         const tackle = kind === 'turf'||foe.sport==='rugby' ? Math.max(200, distance(foe, player) + 80) : Infinity;
-        cast.length = Math.min(edgeX, edgeY, tackle, 620 * (.51 - .2 * slowed) * (gear('watch') ? .72 : 1));
+        cast.length = Math.min(edge, tackle, 620 * (.51 - .2 * slowed) * (gear('watch') ? .72 : 1));
         cast.target = {x: cast.x + dx * cast.length, y: cast.y + dy * cast.length};
       }
     }
@@ -19882,7 +19889,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         if(inOutline(cast.path,player))hit(type==='saber'?23:type==='arrow'?17:18,false,foe);
       } else if (type === 'dash') {
         foe.dash = {...cast, until: time + .51};
-        if(foe.sport==='rugby'||foe===boss&&role==='turf'){
+        if(foe.sport==='rugby'||foe===boss&&coach==='turf'){
           foe.counter={id:'tackle',dir,start:time,life:.51};
           foe.attack=foe.dash.until;
         }
@@ -19930,7 +19937,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         const {dir, x, y, target, length, until} = foe.dash;
         move(foe, target, stride * 620);
         const along = (player.x - x) * Math.cos(dir) + (player.y - y) * Math.sin(dir);
-        if (foe.moving && along >= 0 && along <= length && distance(foe, player) < 44) {
+        if (foe.moving && along >= 0 && along <= length+1e-8 && distance(foe, player) < 44) {
           const men=exam==='kendo'?18:26;
           hit(match==='kendo' ? (dressed ? men/2 : men) : foe.sport==='rugby'?5:14,false,foe);
         }
@@ -19998,6 +20005,13 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         return;
       }
       if (foe.attack>time && (foe===boss && role || foe.sport==='soccer')) return;
+      if(office){
+        // In the narrow aisle, approach head-on and wait until the shout can reach.
+        if(distance(foe,player)>96)move(foe,player,stride*100);
+        foe.dir=angle(foe,player);
+        if(foe.wait<=0&&distance(foe,player)<(foe.turn%3===2?240:156))prepare(foe);
+        return;
+      }
       if(foe.stepBack && foe.wait<=.32 && foe.wait>0 && distance(foe,player)<200){
         if(foe.stepBack===true)foe.stepBack=throwingLane(foe);
         move(foe,foe.stepBack,stride*600,true);
@@ -20021,10 +20035,15 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
       const ox=foe.x,oy=foe.y;
       const x = other.x + (d ? dx / d : 1) * rx;
       const y = other.y + (d ? dy / d : 0) * ry;
-      const free=street||space?.pursuit||outdoor;
+      const free=street||space?.pursuit||outdoor||office;
       foe.x = free ? x : x < 65 ? other.x + rx : x > 895 ? other.x - rx : x;
       foe.y = free ? y : y < 161 ? other.y + ry : y > 544 ? other.y - ry : y;
       space?.slide?.(foe,ox,oy);
+      if(office){
+        // A tackle can end flush against a desk. Recover on the open side.
+        if(foe.x!==x)foe.x=2*other.x-x;
+        if(foe.y!==y)foe.y=2*other.y-y;
+      }
     }
 
     function tick(dt, input) {
@@ -20186,6 +20205,7 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
         if(role==='english')call=(actor.turn+actor.strikes)%2?'イギリス最高！':'フランス最高！';
         if(role==='proof')call='はい、いいかなー';
         if(role==='soccer')call=actor.counter.id==='throw'?'責任者を出せ！':'体罰';
+        if(role==='relay'&&actor.counter.id==='tackle')call='全員アンカー！';
         if(actor.counter.id==='press')call='胸筋で圧迫！';
       }
       return {actor,appearance,chief,bracing,stroke,phase,call};
@@ -21002,6 +21022,8 @@ dialog.ledger::backdrop{background:#020807ac;backdrop-filter:blur(1px)}
       },
       get hint() {
         if (hints[role]) return hints[role];
+        if (office) return 'タックルを横へかわし、肉が数え直す隙に反撃';
+        if (role==='relay') return 'タックルとバトンは横へ。Q で離脱';
         if (street) return '赤い突進を横にかわす';
         if (outdoor) return 'グラウンドの外か Q で離脱';
         if (challenger) return '18ｍ走っても振り切れる';
@@ -27613,13 +27635,16 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         }
         // Give a runner room on either side. A combatant already at the
         // outer edge makes that lane move inward instead of pinning it.
-        let target=a.direction*a.lane;
+        // A walker who just turned at an endpoint must finish passing
+        // the pupil on the same side before crossing to the return lane.
+        const lane=gap<4.2&&a.side*a.direction<0?-a.direction:a.direction;
+        let target=lane*a.lane;
         if(combat&&gap<16)target=a.direction*(p.side*a.direction>3.04?2.08:3.78);
         else if(gap<4.2&&Math.abs(p.side-target)<1.42){
           // Pick the side already closer to this walker. Crossing the
           // runner's line to reach the outside can deadlock both of them.
-          const inside=p.side*a.direction>2.72||a.side*a.direction<p.side*a.direction;
-          target=a.direction*(inside?.65:3.94);
+          const inside=p.side*lane>2.72||a.side*lane<p.side*lane;
+          target=lane*(inside?.65:3.94);
         }
         const speed=(combat?3.1:2.24)*advance;
         let side=a.side+Math.max(-speed,Math.min(speed,target-a.side));
@@ -27775,6 +27800,20 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     return {street:true,actor,adult,spawns,slide,lane,toStreet,fromStreet,escaped};
   }
 
+  function office(visit){
+    const {floor}=JohokuOffice;
+    const actor={...visit.actor,...floor.fromOffice(visit.actor),moving:false};
+    return {office:true,actor,...floor};
+  }
+
+  function officeResult(fight){
+    // Preserve only the two figures, without a live battle or its last effects.
+    const {player,frame:{time,people}}=fight;
+    const still=people.map(({actor,appearance})=>({actor,appearance:{...appearance,
+      pose:actor===player?'idle':'down',moving:false,swing:0,recoil:0,melee:''}}));
+    return {player,frame:{time,people:still,effects:[],shots:[],loot:[]}};
+  }
+
   // Keep the original combat coordinates even if WebGL changes while a
   // shot is airborne. Re-anchor the projection at the player's actual feet.
   function field(pitch,pupil){
@@ -27903,7 +27942,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
     return group;
   }
-  globalThis.JohokuEncounters={road,field,corridor,pursuit,rivals,fallen};
+  globalThis.JohokuEncounters={road,field,office,officeResult,corridor,pursuit,rivals,fallen};
 })();
 </script>
 <script>
@@ -27917,12 +27956,12 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   function camera(w,h,target,span,turn=0){
     const c=Math.cos(angle+turn),s=Math.sin(angle+turn);
-    const overhead=target.overhead||0, tilt=pitch+.245*overhead;
+    const overhead=target.overhead||0, tilt=target.tilt??pitch+.245*overhead;
     const rise=Math.sin(tilt),flat=Math.cos(tilt);
     const scale=span?w/span:Math.max(Math.min(w/17,h/10.5),w/25,h/20);
     // The portrait dock is two rows tall, with the opening speech above it.
     // Apply the same framing to the 3D camera, overlays and floor picking.
-    const ox=w*.5,oy=h*(w<h*.8?(span?.44:.47):target.short?.49:.57);
+    const ox=w*.5,oy=target.screenY??h*(w<h*.8?(span?.44:.47):target.short?.49:.57);
     const cam=new T.OrthographicCamera(-ox/scale,(w-ox)/scale,oy/scale,-(h-oy)/scale,.1,180);
     function set({x,y,lift=0}){
       target={x,y,lift};
@@ -28076,12 +28115,13 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     const profiles={building:1,prop:2};
     let shadows,profile=0;
     // A door and its shared partitions change together. Bake their meshes
-    // once with the rest of the floor and only toggle them at a threshold.
+    // once with the rest of the floor. Moving furniture can shift its own
+    // meshes, including nameplates and shadows, when the layout changes.
     const filters=[null];
     let part=0;
     function when(show,fn){
       const outer=part,parent=filters[outer];
-      part=filters.push(parent?key=>parent(key)&&show(key):show)-1;
+      part=filters.push(parent?(key,mesh)=>parent(key,mesh)&&show(key,mesh):show)-1;
       try{fn();}finally{part=outer;}
     }
     function cutaway(mode,fn){
@@ -28303,7 +28343,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       function select(key=''){
         if(key===selected)return;
         selected=key;
-        for(const {mesh,show} of variants)mesh.visible=show(key);
+        for(const {mesh,show} of variants)mesh.visible=show(key,mesh);
       }
       select();
       // Intersect the line from the pupil's torso to the camera with the
@@ -28371,10 +28411,10 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       const width=Math.round(w*size),height=Math.round(h*size);
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
     }
-    function office(w,h,pixels,visit,p){
+    function office(w,h,pixels,visit,p,duel){
       resize(w,h,pixels);
       officeView??=JohokuOffice3D.create();
-      officeView.draw(renderer,visit,p,w,h);
+      officeView.draw(renderer,visit,p,w,h,duel);
     }
     function start(w,h,hero,turn,span,time,interior,dusk,pixels=1,subject=hero){
       if(officeView){officeView.dispose();officeView=null;lastShadow='';}
@@ -28443,7 +28483,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
     return {start,layer,person,render,office,dispose};
   }
-  globalThis.JohokuWorld3D={builder,camera,direction,display,hallTurn:-2*angle};
+  globalThis.JohokuWorld3D={builder,camera,direction,display,hallTurn:-2*angle,frontTurn:-angle};
 })();
 </script>
 <script>
@@ -33509,14 +33549,39 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     ['pe',-.92,-8.35],['turf',.92,-8.35]
   ].map(([coach,x,y])=>({coach,x,y,dir:y<-8?Math.PI/2:x<0?.36:Math.PI-.36}));
 
+  // The side desks slide back when the roll call starts. The two at the
+  // rear stay put. Renderers and hit testing share this exact floor.
+  const floor={
+    desk(a,rise=1){
+      return a.y>-8&&rise?{...a,x:a.x+(Math.sign(a.x)*2.84-a.x)*rise}:a;
+    },
+    teacher(a,rise){
+      if(a.coach!=='turf'||rise<=.2)return {...floor.desk(a,rise),pose:'perched'};
+      const k=(rise-.2)/.8;
+      return {...a,x:a.x+(.85-a.x)*k,y:a.y+(-6.84-a.y)*k,pose:'guard',moving:k<1,phase:2*Math.PI*k};
+    },
+    toOffice:a=>({x:(a.x-480)/100,y:(a.y-540)/50}),
+    fromOffice:a=>({x:480+a.x*100,y:540+a.y*50}),
+    slide(a){
+      a.x=Math.min(680,Math.max(280,a.x));
+      a.y=Math.min(540,Math.max(183,a.y));
+    },
+    lane(a,dir){
+      const dx=Math.cos(dir),dy=Math.sin(dir);
+      const x=dx>0?680-a.x:a.x-280,y=dy>0?540-a.y:a.y-183;
+      return Math.min(Math.abs(dx)>1e-8?x/Math.abs(dx):Infinity,Math.abs(dy)>1e-8?y/Math.abs(dy):Infinity);
+    }
+  };
+
   function create(){
     const actor={x:0,y:0,dir:-Math.PI/2,moving:false,phase:0};
     let inside=false,time=0,goal=0,heard=false,whistled=false,echoAt=0;
     let marked=false,answered=false,whispered=false,dripAt=1.18;
+    let lastCall=false,rise=0;
     const length=()=>inside?7:10;
     function stop(){goal=0;actor.moving=false;}
     function cross(entering){
-      inside=entering;time=0;echoAt=0;heard=!entering;whispered=false;dripAt=1.18;
+      inside=entering;rise=0;time=0;echoAt=0;heard=!entering;whispered=false;dripAt=1.18;
       stop();
       actor.x=0;actor.y=entering?0:-9.8;
       actor.dir=entering?-Math.PI/2:Math.PI/2;
@@ -33544,6 +33609,12 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         sound('drip');
         dripAt=time+3.7+.96*Math.sin(time*1.72);
       }
+      if(inside&&lastCall&&actor.y<-.6){
+        // Hold the furthest movement if the pupil hesitates or steps back.
+        if(!rise)sound('scrape');
+        const t=Math.min(1,(-actor.y-.6)/1.4);
+        rise=Math.max(rise,t*t*(3-2*t));
+      }
       if(!whispered&&actor.y<-(inside?5.72:3.3)){
         whispered=true;sound('breath');
       }
@@ -33564,8 +33635,15 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       }
       if(actor.y===-length()&&goal<0)stop();
     }
-    return {actor,step,stop,go(dir){goal=dir;},enter(){if(!inside&&this.near)cross(true);},
+    return {actor,step,stop,go(dir){goal=dir;},
+      enter(final=false){
+        if(inside||!this.near)return;
+        cross(true);lastCall=final;
+        if(lastCall)goal=-1;
+      },
+      get rise(){return rise;},
       closeBook(){if(inside&&this.near)marked=true;},
+      get atDesks(){return inside&&actor.y<=-2;},
       get marked(){return marked;},
       // The shadow swells in the middle of the corridor. At arm's length
       // the wired glass is empty, until your name has been entered.
@@ -33577,7 +33655,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       get inside(){return inside;},get time(){return time;},get seats(){return inside?desks:[];},
       get near(){return actor.y<=.62-length();},get length(){return length();},get goal(){return goal;}};
   }
-  globalThis.JohokuOffice={create};
+  globalThis.JohokuOffice={create,floor};
 })();
 </script>
 <script>
@@ -33669,18 +33747,37 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     g.restore();
   }
 
-  function draw(g,w,h,office,p){
+  const roof=2.95;
+  function camera(w,h,{actor,inside=true,hud}){
+    const back=inside?-10.4:-10.8;
+    let camZ,camX,eye,f,size,cy,stretch=1;
+    if(actor){
+      // Keep the shoulder camera inside the aisle, clear of open locker doors.
+      size=Math.min(h*.27,w*.44);f=Math.min(h*(inside?.91:1.04),w*(inside?.63:.82));
+      camZ=actor.y+f/size;camX=clamp(actor.x+Math.min(.56,w*.105/size),-1.25,inside?1.25:.82);
+      eye=1.96+(actor.moving?.018*Math.sin(2*actor.phase):0);
+      cy=h*.82-eye*size;
+    }else{
+      // The coach's bar starts a quarter of the way down this view. Leave
+      // space for his name below the speech, and for the dock at the door.
+      const door=h*(hud?.bottom??.75),label=h*(hud?.top??0)+30;
+      const top=clamp((label-door*.25)/.75,h*(w>h?.14:.166),door*.5);
+      size=Math.min((door-top)*.16,w*.148);
+      stretch=Math.min(2,w*.148/size);
+      camX=0;camZ=28;f=camZ*size;
+      eye=((door-top)*(camZ-back)/size-roof*camZ)/-back;
+      cy=door-eye*size;
+    }
+    const scale=z=>f/Math.max(.18,camZ-z);
+    const cx=w*.5+clamp(camX*scale(back),-w*.15,w*.15);
+    const at=(x,z,y=0)=>[cx+(x-camX)*stretch*scale(z),cy+(eye-y)*scale(z)];
+    return {at,scale,camX,camZ,cx,cy,eye,f,size,stretch,back,front:actor?camZ-.18:6};
+  }
+  function draw(g,w,h,office,p,duel){
     const {actor,inside,seats,time:t,marked=false}=office;
     const dread=clamp(office.dread??0,0,1);
-    const half=inside?3.75:1.6,back=inside?-10.4:-10.8,roof=2.95;
-    const size=Math.min(h*.27,w*.44),f=Math.min(h*(inside?.91:1.04),w*(inside?.63:.82));
-    // Keep the shoulder camera inside the aisle, clear of open locker doors.
-    const camZ=actor.y+f/size,camX=clamp(actor.x+Math.min(.56,w*.105/size),-1.25,inside?1.25:.82);
-    const eye=1.96+(actor.moving?.018*Math.sin(2*actor.phase):0);
-    const scale=z=>f/Math.max(.18,camZ-z);
-    const cx=w*.5+clamp(camX*scale(back),-w*.15,w*.15),cy=h*.82-eye*size;
-    const at=(x,z,y=0)=>[cx+(x-camX)*scale(z),cy+(eye-y)*scale(z)];
-    const front=camZ-.18;
+    const half=inside?3.75:1.6;
+    const {at,scale,camX,cx,cy,eye,f,size,stretch,back,front}=duel||camera(w,h,office);
     const glowLevel=.89+.055*Math.sin(t*3.7)+.025*Math.sin(t*7.2);
     function path(points){
       g.beginPath();
@@ -33715,7 +33812,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       poly(color,at(a,z1,y),at(b,z1,y),at(b,z2,y),at(a,z2,y));
     }
     function board(a,b,z,y1,y2,color){
-      const [x,y]=at(a,z,y2);rect(color,x,y,(b-a)*scale(z),(y2-y1)*scale(z));
+      const [x,y]=at(a,z,y2);rect(color,x,y,(b-a)*stretch*scale(z),(y2-y1)*scale(z));
     }
     function decal(paint,i,x,z,y,width,height,tilt=0,side=false){
       const s=scale(z),[u,v]=at(x,z,y);
@@ -33723,9 +33820,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       // Use the far edge of an angled print to measure its projected
       // width. A tangent at the centre blows up when it passes the lens.
       const far=side?scale(z-(width*Math.abs(Math.cos(tilt))+height*Math.abs(Math.sin(tilt)))/2):0;
-      if(side&&(cx+(x-camX)*far<0||cx+(x-camX)*far>w))return;
+      if(side&&(cx+(x-camX)*stretch*far<0||cx+(x-camX)*stretch*far>w))return;
       g.save();
-      if(side)g.transform(Math.abs(x-camX)*s*far/f,Math.sign(x)*(eye-y)*s*far/f,0,s,u,v);
+      if(side)g.transform(Math.abs(x-camX)*stretch*s*far/f,Math.sign(x)*(eye-y)*s*far/f,0,s,u,v);
       else{g.translate(u,v);g.scale(s,s);}
       g.rotate(tilt);
       if(paint===paper)g.scale(width/104,height/388);else g.scale(width/248,height/248);
@@ -33777,9 +33874,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       const k=scale(z);
       line('#030d0f8a',Math.max(.6,.007*k),at(-half,z),at(half,z));
       line('#b4ddc82e',1,at(-half,z+.012),at(half,z+.012));
-      line('#00080790',.006*k,at(-half,z,roof),at(half,z,roof));
+      if(!duel)line('#00080790',.006*k,at(-half,z,roof),at(half,z,roof));
     }
-    for(const x of [-1.1,-.58,.58,1.1])line('#02090978',1.4,at(x,back,roof),at(x,front,roof));
+    if(!duel)for(const x of [-1.1,-.58,.58,1.1])line('#02090978',1.4,at(x,back,roof),at(x,front,roof));
     for(let z=back+.9;z<front;z+=3.24){
       const k=scale(z);
       glow(at(0,z),1.68*k,.42*k,'#a8e3cc4d');
@@ -34017,7 +34114,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       watcher(-1.88+.04*Math.sin(t*.32),back,2.02,.31,.53+.24*dread);
       // No one casts this shadow. Its fingers creep toward the stopped clock.
       const a=.074*Math.sin(t*.62),wrist=1.17+.094*actor.y+a;
-      g.save();g.translate(...at(0,back));g.scale(k,-k);
+      g.save();g.translate(...at(0,back));g.scale(k*stretch,-k);
       g.globalAlpha=.84;g.fillStyle='#020809';
       g.beginPath();g.moveTo(1.33,0);
       g.bezierCurveTo(1.68,.91,1.21,1.71,1.55+a,1.94);
@@ -34054,7 +34151,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
 
     // Missing ceiling tiles reveal the support rails. The lamp hangs
     // unevenly below them on two short wires, with one dead tube.
-    for(let i=0,z=back+.9;z<front-.32;z+=3.24,i++){
+    if(!duel)for(let i=0,z=back+.9;z<front-.32;z+=3.24,i++){
       const s=scale(z),side=i%2?-1:1;
       const hole=(x,d,y=0)=>at(x*side,z+d,roof-y);
       const rim=[[-.37,-.68],[.69,-.68],[.74,-.51],[1.28,-.5],[1.28,.13],
@@ -34106,8 +34203,10 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
 
     // The desk top is .76 m up. A seated actor's hips, not his toes, sit
     // over the reference point, 13 cm behind the edge nearest the aisle.
-    function desk(a){
-      const {x,y,dir,coach}=a,s=scale(y),c=Math.cos(dir),d=Math.sin(dir);
+    const rise=duel?1:office.rise||0;
+    function desk(seat){
+      const {x,y,dir,coach}=JohokuOffice.floor.desk(seat,rise);
+      const s=scale(y),c=Math.cos(dir),d=Math.sin(dir);
       const q=(u,v,z)=>at(x+d*u+c*v,y-c*u+d*v,z);
       const slab=(u,v,r,l,z,color)=>poly(color,q(u,v,z),q(r,v,z),q(r,l,z),q(u,l,z));
       glow(q(0,-.19,0),s*1.24,s*.27,'#000407e6');
@@ -34145,9 +34244,13 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         text(p.name,0,.043*s,.128*s,.374*s,'#8e1f1a');
         g.restore();
       }
-      glow(q(0,-.1,.768),.43*s,.065*s,'#000408ce');
-      const [u,v]=q(0,0,0),dx=actor.x-x,dy=actor.y-y;
-      JohokuPeople.draw(g,u,v,{kind:'teacher',coach,dir,height:1.65*s,pose:'perched',t,
+      if(duel&&coach==='turf')return;
+      const {x:tx,y:ty,...look}=JohokuOffice.floor.teacher(seat,rise);
+      const perched=look.pose==='perched',k=scale(ty);
+      if(perched)glow(q(0,-.1,.768),.43*s,.065*s,'#000408ce');
+      else glow(at(tx,ty),.56*k,.12*k,'#000408ee');
+      const dx=actor.x-tx,dy=actor.y-ty;
+      JohokuPeople.draw(g,...at(tx,ty),{kind:'teacher',...look,height:(perched?1.65:1.65+.26*rise)*k,t,
         gaze:(dx*d-dy*c)/Math.max(.1,Math.hypot(dx,dy)),hasBag:false});
     }
     for(const a of [...seats].sort((a,b)=>a.y-b.y)){
@@ -34156,12 +34259,14 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       if(x<-1.22*scale(a.y)||x>w+1.22*scale(a.y))continue;
       desk(a);
     }
-    const [x,y]=at(actor.x,actor.y);
-    glow([x,y],size*.58,size*.13,'#000307ef');
-    glow([x,y-size*.92],size*.84,size*1.04,'#a5f2e246');
-    JohokuPeople.draw(g,x,y,{kind:'hero',dir:actor.dir,moving:actor.moving,phase:actor.phase,
-      year:p.year,height:1.65*size,face:p.face,makeover:p.makeover,
-      bald:p.bald,outfit:p.outfit,hasBag:!p.bag,untidy:p.tidy===false,t});
+    if(!duel){
+      const [x,y]=at(actor.x,actor.y);
+      glow([x,y],size*.58,size*.13,'#000307ef');
+      glow([x,y-size*.92],size*.84,size*1.04,'#a5f2e246');
+      JohokuPeople.draw(g,x,y,{kind:'hero',dir:actor.dir,moving:actor.moving,phase:actor.phase,
+        year:p.year,height:1.65*size,face:p.face,makeover:p.makeover,
+        bald:p.bald,outfit:p.outfit,hasBag:!p.bag,untidy:p.tidy===false,t});
+    }
     // Keep the path readable in the centre. Dust drifts, but the grain
     // and all high-frequency detail stay put when the game is paused.
     rect(fade([0,0],[0,h],'#00091172','#071a1e16','#07131552'),0,0,w,h);
@@ -34176,7 +34281,47 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     texture(g,w,h);
     g.restore();
   }
-  globalThis.JohokuOffice2D={draw};
+  const targets=new WeakMap();
+  function point(w,h,fight,x,y,hud){
+    const mark=targets.get(fight);
+    if(mark&&mark.w===w&&mark.h===h&&Math.abs(x-mark.x)<=mark.rx&&Math.abs(y-mark.y)<=mark.ry)return mark.target;
+    // Intersect this ray with the floor, even on the first tap after rotation.
+    const cam=camera(w,h,{hud}),s=(y-cam.cy)/cam.eye;
+    const floor=JohokuOffice.floor;
+    const a=floor.fromOffice({x:(x-cam.cx)/(s*cam.stretch),y:cam.camZ-cam.f/s});
+    floor.slide(a);
+    return a;
+  }
+  function battle(g,w,h,office,p,fight,now,waypoint){
+    const cam=camera(w,h,{hud:office.hud}),frame=fight.frame,to=JohokuOffice.floor.toOffice;
+    draw(g,w,h,{...office,actor:to(fight.player),time:office.time+frame.time,dread:1},p,cam);
+    function screen(a,z=0){
+      const [x,y]=cam.at(a.x,a.y,z);
+      return {x,y,s:cam.scale(a.y)};
+    }
+    const project=(a,z)=>screen(to(a),z);
+    function ring(q,color,r=.36){
+      g.beginPath();g.ellipse(q.x,q.y,r*q.s*cam.stretch,r*q.s*q.s*cam.eye/cam.f,0,0,tau);
+      g.strokeStyle='#091014cf';g.lineWidth=5;g.stroke();
+      g.strokeStyle=color;g.lineWidth=2;g.stroke();
+    }
+    function person(key,a,look,dir){
+      const q=screen(a),hero=key==='hero';
+      g.beginPath();g.ellipse(q.x,q.y,.46*q.s,.14*q.s,0,0,tau);
+      g.fillStyle='#000408af';g.fill();
+      if(hero&&!frame.makeover)ring(q,'#ffd17a',.38);
+      JohokuPeople.draw(g,q.x,q.y,{...look,height:(hero?1.65:1.91)*q.s,dir});
+    }
+    // Only 肉 is selectable. The seven seated teachers are scenery.
+    targets.delete(fight);
+    function hit(q,width,height,target){
+      targets.set(fight,{w,h,x:q.x,y:q.y,rx:width/2,ry:Math.max(height/2,1.1*q.s),target});
+    }
+    const people=[...frame.people].sort((a,b)=>a.actor.y-b.actor.y);
+    JohokuCombat3D.draw({g,w,h,area:{to},scale:cam.size,project,person,hit,ring,visible:()=>true},
+      {p,waypoint,fight:{player:fight.player,frame:{...frame,people}}});
+  }
+  globalThis.JohokuOffice2D={draw,battle,point};
 })();
 </script>
 <script>
@@ -34426,10 +34571,17 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
   }
 
-  function desk(w,seat,i,name){
+  function slide(w,dx,build){
+    if(!dx)return build();
+    w.when(({rise=0},mesh)=>{
+      mesh.position.x=dx*rise;
+      return true;
+    },build);
+  }
+  function desk(w,seat,i,name,dx){
     w.local(seat.x,seat.y,0,seat.dir-pi/2,()=>{
       // Every chair is conspicuously empty. The coaches sit on the desks.
-      w.local(0,-1,0,.15*Math.sin(i*2),()=>{
+      slide(w,Math.sign(dx)*.16,()=>w.local(0,-1,0,.15*Math.sin(i*2),()=>{
         w.shade(0,0,0,.76,.68,.62);
         w.box(0,0,.39,.448,.43,.061,0x253536);
         w.box(0,-.21,.606,.458,.06,.246,0x202e30);
@@ -34437,7 +34589,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
           w.box(s*.17,-.174,.01,.026,.028,.703,trim);
           w.box(s*.17,.174,.01,.026,.028,.391,trim);
         }
-      });
+      }));
       w.shade(0,-.19,0,2.05,1.6,.83);
       w.box(0,-.26,.702,1.37,.78,.058,0x96613c,0,'wood');
       w.box(0,-.243,.57,1.28,.718,.134,0x646861,0,'metal');
@@ -34529,7 +34681,55 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         }
       });
     }
-    seats.forEach((seat,i)=>desk(w,seat,i,name));
+    // The rear pair stay against the blackboard. Slide each side desk and
+    // its occupant together, tucking the chair under it to clear the wall.
+    seats.forEach((seat,i)=>{
+      const dx=JohokuOffice.floor.desk(seat).x-seat.x;
+      slide(w,dx,()=>desk(w,seat,i,name,dx));
+    });
+  }
+
+  // Looking down, the pipes above the adjacent bays run past the open
+  // walls. Keep them in deep shadow so movement reads only in the aisle.
+  function surround(w,rng){
+    w.box(0,-6,-1.44,32,34,.1,0x121b1c);
+    // The lintel behind the clock joins the cracked slab over each bay.
+    for(let i=0;i<8;i++)w.box(0,-11.2-1.19*i,.08,7.85,1.16,.24,0x252e2a,0,'concrete');
+    for(const side of [-1,1]){
+      const edge=3.93;
+      for(let i=0;i<9;i++)for(let j=-6;j<19;j++){
+        const x=side*(edge+.64+i*1.28),y=-12+j*1.19;
+        if(rng()<.14)continue;
+        const height=.07+.13*rng(),crack=rng()<.12;
+        const stone=[0x3c4340,0x433e36,0x303734,0x333835][i%4];
+        w.box(x,y,height,1.253,1.162,.17,stone,crack?.12*rng():0,'concrete');
+        for(const s of [-1,1])w.box(x+s*.5,y-.45,height+.17,.047,.047,.019,0x151713);
+      }
+      for(let i=0;i<4;i++){
+        const x=side*(edge+.54+i*.196),z=.63+.19*(i%2);
+        const rust=i===1?0x733f2c:0x464d45;
+        w.rod([x,-21,z],[x,10,z],.078,rust,8,'metal');
+        for(let j=-9;j<=4;j++){
+          const y=j*2.24;
+          w.rod([x,y,z],[x,y+.097,z],.109,0x292421,8,'metal');
+        }
+      }
+      for(let j=-5;j<3;j++){
+        const y=j*3.75+.94;
+        w.box(side*(edge+5),y,.41,10,.27,.12,0x272827,0,'metal');
+        const length=4+4*rng();
+        w.box(side*(edge+length),y,.53,.13,.19,1.36,0x30312d,0,'metal');
+        for(let i=0;i<3;i++){
+          let last=[side*edge,y,1.39];
+          const sag=rng();
+          for(let n=1;n<=15;n++){
+            const t=n/15,a=t*pi;
+            const next=[side*(edge+length*t),y+sag*Math.sin(a),1.39-.44*Math.sin(a)+t*.18*i];
+            w.rod(last,next,.022,i===1?0x592817:0x131815,4);last=next;
+          }
+        }
+      }
+    }
   }
 
   function ceiling(w,half,rng){
@@ -34723,7 +34923,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       w.shade(x,y,0,r*2.41,r*1.79,.69);
       w.box(x,y,.002,r*1.5,r*.76,r*.269,[0x746a51,0x554536,0x948871,0x1f1e17][i%4],i*.951,'stucco');
     }
-    ceiling(w,half,rng);
+    w.when(key=>!key.duel,()=>ceiling(w,half,rng));
     function panel(map,width,height,x,y,z,material){
       const mesh=new T.Mesh(new T.PlaneGeometry(width,height),material);
       material.map=map;
@@ -34784,17 +34984,19 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       light.addColorStop(.44,'#ffffff23');light.addColorStop(1,'#ffffff00');
       g.fillStyle=light;g.fillRect(0,0,128,128);
     });
-    function glow(x,y,z,color,size,alpha){
+    function glow(x,y,z,color,size,alpha,parent=group){
       const m=new T.SpriteMaterial({map:radiance,color,transparent:true,depthWrite:false,opacity:alpha,blending:T.AdditiveBlending});
       const sprite=new T.Sprite(m);
-      sprite.scale.set(size,size,1);sprite.position.set(x,z,y);group.add(sprite);
+      sprite.scale.set(size,size,1);sprite.position.set(x,z,y);parent.add(sprite);
       return m;
     }
     const bulbs=new T.MeshBasicMaterial({color:0xa0d5c1});
     const tube=new T.BoxGeometry(1.094,.026,.039);
     const banks=inside?[-1.71,1.71]:[0];
+    const fixtures=new T.Group();
+    group.add(fixtures);
     let broken;
-    for(const x of banks)for(const y of [1.02,-2.22,-5.54,-8.75]){
+    function fixture(x,y){
       if(y===-2.22&&x<=0){
         broken=new T.Group();broken.name='broken-fixture';
         broken.position.set(x,2.511,y);
@@ -34805,22 +35007,26 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
           const beam=new T.Mesh(tube,s<0?bulbs:new T.MeshLambertMaterial({color:0x7b7a68}));
           beam.position.set(0,-.071,.063*s);broken.add(beam);
         }
-        group.add(broken);glow(x,y,2.42,0x7eb4b8,1.25,.129);
-        continue;
+        fixtures.add(broken);glow(x,y,2.42,0x7eb4b8,1.25,.129,fixtures);
+        return;
       }
       w.box(x,y,2.805,1.208,.255,.09,0x504d44,0,'metal');
       w.box(x,y,2.791,1.161,.24,.02,0xbdbba5);
       for(const side of [-1,1]){
         const beam=new T.Mesh(tube,bulbs);
-        beam.position.set(x,2.77,y+.065*side);group.add(beam);
+        beam.position.set(x,2.77,y+.065*side);fixtures.add(beam);
       }
-      glow(x,y,2.74,0xb5fbec,1.86,.19);
+      glow(x,y,2.74,0xb5fbec,1.86,.19,fixtures);
     }
+    w.when(key=>!key.duel,()=>{
+      for(const x of banks)for(const y of [1.02,-2.22,-5.54,-8.75])fixture(x,y);
+    });
     const light=(x,y,z,tint,power,radius)=>{
       const lamp=new T.PointLight(tint,power,radius,1.7);
       lamp.position.set(x,z,y);group.add(lamp);return lamp;
     };
-    group.add(new T.HemisphereLight(0xb5d4d2,0x88705d,.46));
+    const ambient=new T.HemisphereLight(0xb5d4d2,0x88705d,.46);
+    group.add(ambient);
     const key=light(inside?-1.4:-.48,-2.46,2.51,0xa5e8da,7.6,6.08);
     const back=light(inside?1.28:-.23,-7.38,2.5,0xb7e6ca,7.5,6.2);
     const lamp=light(inside?-1.96:1.128,inside?-9.51:-9.98,inside?2.295:1.66,0xff311a,3.48,4.24);
@@ -34847,10 +35053,28 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       fragmentShader:'varying vec2 v;void main(){float d=dot(v,v);float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));gl_FragColor=vec4(.006,.012,.011,.55*smoothstep(.24,1.84,d)+.054*grain);}'
     }));
     vignette.frustumCulled=false;vignette.renderOrder=50;group.add(vignette);
+    if(inside){
+      w.when(key=>!!key.duel,()=>surround(w,rng));
+      const rust=new T.MeshLambertMaterial({transparent:true,depthWrite:false,opacity:.76,color:0x908779});
+      for(const side of [-1,1]){
+        const roof=panel(damp,29,11.5,side*9.68,-4.6,.391,rust);
+        roof.rotation.set(-pi/2,0,side*pi/2);
+      }
+    }
     const built=w.finish(group);
-    built.focus(0,0,0,{overhead:1}); // No overhead cutaways in a perspective scene.
+    built.focus(0,0,0,{overhead:1}); // The office has its own ceiling cutaway.
+    let layout={};
     return {inside,
-      update(t,actor,dread,marked){
+      update(t,actor,dread,marked,duel,rise){
+        if(layout.duel!==duel||layout.rise!==rise){
+          layout={duel,rise};
+          built.select(layout);
+        }
+        fixtures.visible=!duel;
+        // The combat lens sits 80 m away. Keep the haze in the room.
+        scene.fog.density=duel?.0025:.061;
+        ambient.intensity=duel?1.78:.46;
+        rim.intensity=duel?4.35:2.16;
         const pulse=.5+.5*Math.sin(14*t+.31)*Math.sin(19*t);
         key.intensity=7.15+.87*pulse;
         back.intensity=7.98-.5*pulse;
@@ -34892,11 +35116,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     scene.background=new T.Color(0x071418);
     scene.fog=new T.FogExp2(0x142626,.061);
     let room;
-    function draw(renderer,{actor,inside,time,seats,dread=0,marked=false},p,width,height){
-      if(!room||room.inside!==inside){
-        room?.dispose();room=stage(scene,inside,seats,p.name);
-      }
-      room.update(time,actor,dread,marked);
+    function follow(actor,time,inside,width,height){
       const {x,y,phase}=actor;
       const aspect=width/height,portrait=Math.min(1,Math.max(0,(1.52-aspect)/1.06));
       const entrance=inside?1-T.MathUtils.smoothstep(-y,0,2.75):0;
@@ -34906,16 +35126,32 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       camera.aspect=aspect;camera.fov=fov;camera.updateProjectionMatrix();
       camera.position.set(cx,1.886+bob+.16*portrait,y+depth);
       camera.rotation.set(-.113,Math.atan2(cx,Math.max(6,10.6+y+depth)),.011*Math.sin(time*.52),'YXZ');
+    }
+    function draw(renderer,visit,p,width,height,duel){
+      const {inside,marked=false}=visit;
+      if(!room||room.inside!==inside){
+        room?.dispose();room=stage(scene,inside,visit.seats,p.name);
+      }
+      const {actor,time}=duel||visit;
+      const rise=duel?1:visit.rise||0;
+      room.update(time,actor,Math.max(rise,visit.dread||0),marked,!!duel,rise);
       people.begin();
-      people.person({...actor,key:'hero',kind:'hero',year:p.year,face:p.face,bald:p.bald,makeover:p.makeover,
-        outfit:p.outfit,untidy:p.tidy===false,hasBag:true,t:time});
-      if(inside)for(const seat of seats){
-        const dx=x-seat.x,dy=y-seat.y;
+      if(duel){
+        duel.draw((key,q,look,dir)=>people.person({...look,...q,key,dir}));
+      }else{
+        follow(actor,time,inside,width,height);
+        people.person({...actor,key:'hero',kind:'hero',year:p.year,face:p.face,bald:p.bald,makeover:p.makeover,
+          outfit:p.outfit,untidy:p.tidy===false,hasBag:true,t:time});
+      }
+      if(inside)for(const place of visit.seats){
+        if(duel&&place.coach==='turf')continue;
+        const seat=JohokuOffice.floor.teacher(place,rise);
+        const dx=actor.x-seat.x,dy=actor.y-seat.y;
         const gaze=(dx*Math.sin(seat.dir)-dy*Math.cos(seat.dir))/Math.max(.1,Math.hypot(dx,dy));
-        people.person({...seat,key:seat.coach,kind:'teacher',pose:'perched',gaze,t:time});
+        people.person({...seat,key:seat.coach,kind:'teacher',gaze,t:time});
       }
       people.end();
-      renderer.render(scene,camera);
+      renderer.render(scene,duel?duel.camera:camera);
     }
     return {draw,dispose(){room?.dispose();people.dispose();}};
   }
@@ -34948,6 +35184,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         {to:L.ground,from:L.plan,turn:0,base};
     }
     if(view==='corridor')return {to:L.hall,from:L.onFloor,turn:0,base:L.hall(hall.actor)};
+    if(view==='office'&&fight&&encounter?.office){
+      return {to:encounter.toOffice,from:encounter.fromOffice,turn:W.frontTurn,base:encounter.toOffice(fight.player)};
+    }
     if(view==='study'){
       const door=inside.door||hall?.doors.find(d=>d.label===inside.label);
       const room=inside.service==='hall'?L.auditorium():L.classroom(door,inside.floor==='classroom');
@@ -34984,7 +35223,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       marks.push({x:q.x,y:q.y,w:w/2,h:h/2,value,priority});
     }
     function point(x,y){
-      if(state.flight||state.office)return {x,y};
+      if(state.flight||state.office&&!state.fight)return {x,y};
       let best,weight=-Infinity;
       for(const m of marks){
         const u=Math.abs(x-m.x)/m.w,v=Math.abs(y-m.y)/m.h;
@@ -35006,6 +35245,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         return state.trip.pick(a.x,a.y);
       }
       const a=area.from(p);
+      if(state.view==='office')state.encounter.slide(a);
       if(state.view==='corridor')a.door=state.hall.pick(a.x,a.y);
       return a;
     }
@@ -35153,7 +35393,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       for(const [i,a] of hall.pupils().entries())person('hall'+i,L.hall(a),a);
       if(occupied)return;
       const next=JohokuSchool.nextStage(p);
-      const wanted=itinerary?.label||next?.room;
+      const wanted=itinerary?.label||(next?.kind==='turf'?H.staffroom.label:next?.room);
       for(const d of hall.doors){
         const q=L.hall(d),front=d.dy>0||d.dx<0;
         const pin=front?metres({x:q.x+d.dx*.85,y:q.y+d.dy*.85}):metres(q,1.98);
@@ -35280,6 +35520,11 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       focus=target;
       return target;
     }
+    function overlay(drawPerson=person){
+      const {view,fight}=state;
+      if(fight)JohokuCombat3D.draw({g,w:width,h:height,area,person:drawPerson,project,hit,tag,ring,pointer,visible,scale:cam.scale},state);
+      if(view!=='north'&&view!=='sweets'&&!fight?.makeover)ring(metres(area.base),gold,.38);
+    }
     function draw(ctx,w,h,s){
       g=ctx;state=s;width=w;height=h;marks=[];
       const {view,p,flight,fight,trip,hall,hero,inside,now,fullScene,encounter}=s;
@@ -35287,7 +35532,18 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       g.clearRect(0,0,w,h);
       if(view==='office'){
         prior=motion=null;
-        display.office(w,h,g.canvas.width/w,s.office,p);
+        if(fight){
+          // Depth is 50 combat units per metre and width is 100. Looking
+          // down at 30 degrees makes both axes match the movement keys.
+          turn=area.turn;
+          // From the threshold to the leader's health bar is 5.4 projected
+          // metres. Reserve another 28 logical pixels for his name.
+          const {top=.14,bottom=.76}=s.office.hud||{};
+          const span=Math.max(6.95,5.4*w/Math.max(1,h*(bottom-top)-28));
+          const screenY=(h*(top+bottom)+28)/2;
+          cam=W.camera(w,h,{x:0,y:-5.4,screenY,tilt:pi/6},span,turn);
+        }
+        display.office(w,h,g.canvas.width/w,s.office,p,fight&&{actor:area.base,camera:cam.camera,time:now,draw:overlay});
         return;
       }
       const indoor=['corridor','study'].includes(view);
@@ -35320,8 +35576,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
           JohokuCombat3D.fighter(person,'fallen'+i,to,a,look);
         });
       }
-      if(fight)JohokuCombat3D.draw({g,w,h,area,person,project,hit,tag,ring,pointer,visible,scale:cam.scale},s);
-      if(view!=='north'&&view!=='sweets'&&!fight?.makeover)ring(metres(area.base),gold,.38);
+      overlay();
       display.render();
     }
     return {uses,draw,point,project,displayMode:()=>classic?'classic':'auto',
@@ -35714,13 +35969,13 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     }
   }
   function sceneMusic(){
-    if(view==='office'||view==='physics'&&sceneStep===1)return null;
+    if(view==='office'&&!fight||view==='physics'&&sceneStep===1)return null;
     return JohokuMusic.cue(view,fight,stage,memory);
   }
   function syncMusic(){
     if(!music)return;
     const preview=sheet.open&&sheet.classList.contains('mixer')&&byId('audition').value;
-    play?.hum(!!(office&&levels.effects&&!sheet.open&&!document.hidden&&!pageAway));
+    play?.hum(!!(office&&!fight&&levels.effects&&!sheet.open&&!document.hidden&&!pageAway));
     music.play(!levels.music||document.hidden||pageAway?null:preview||sceneMusic());
   }
   function pageAudio(away){
@@ -35923,6 +36178,16 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     document.addEventListener('visibilitychange',requestFit);
     if(window.ResizeObserver)new ResizeObserver(requestFit).observe(sheet);
   }
+  // Both office cameras use the same uncovered part of the canvas. Keep
+  // the framing steady when the opening speech goes away or the boss falls.
+  function sizeOffice(){
+    if(!office||!fight&&!office.result)return;
+    const box=field.getBoundingClientRect();
+    if(!box.height)return;
+    const top=(speech.hidden?speech.parentElement:speech).getBoundingClientRect().bottom-box.top;
+    const bottom=(dock.getBoundingClientRect().top-box.top)/box.height;
+    office.hud={top:clamp(top/box.height,.10,.36),bottom:clamp(bottom-.06,.56,.76)};
+  }
   function resize(){
     const lessonOpen=sheet.open&&sheet.classList.contains('lesson')&&!sheet.classList.contains('inspecting');
     if(lessonOpen)frame.style.setProperty('--talk',sheet.offsetHeight+'px');
@@ -35993,6 +36258,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       g.setTransform(scale*ratio,0,0,scale*ratio,left*ratio,top*ratio);
       JohokuRooms.surround(g,inside,hall,w/scale,h/scale);
     }else if(ambience.width)ambience.width=0;
+    sizeOffice();
   }
   function enter(name,persistent=false) {
     if(view!==name&&(view==='walk'||view==='corridor'))save();
@@ -36131,7 +36397,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       inside?.activity&&atVenue()?next.name:next.room&&next.room===inside?.label?
         (next.kind==='lab'?'角砂糖を取る':next.kind==='exam'?'先生と対決':next.name):destination+'へ','F','primary'):b('return','train',p.year===6?'卒業式へ':'下校する','F','primary');
     let html='';
-    if(office){
+    if(office?.result){
+      html=b('story','book','顛末を見る','E','primary');
+    }else if(office&&!fight){
       const advance=office.inside?'点呼簿を開く':'扉を開ける';
       html=b('road','door',office.inside?'扉まで戻る':'廊下へ戻る','Q')+
         b('use',office.near?'book':'walk',office.near?advance:office.goal<0?'立ち止まる':'奥へ進む','E','primary');
@@ -36219,6 +36487,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       html=b('recover','bag','カバンを取りに行く','E','primary');
     }else if(view==='ending')html=b('record','school','卒業記録','E','primary');
     dock.innerHTML=html;
+    if(office&&fight&&!office.hud)sizeOffice();
   }
   const hallArrow=(x,y)=>Math.abs(x)>Math.abs(y)?(x>0?'→':'←'):(y>0?'↓':'↑');
   function nearestStair(){
@@ -36258,7 +36527,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       tag=stage.label+'　／　'+S.clubs[p.membership].name;
       title=waiting?stage.name:fight.objective;
       line=weapons[weaponSlots()[p.weapon]].name+'　｜　チョーク '+shownChalk+'本';
-      hint='床をタップして移動　・　長押しで攻撃　・　'+fight.hint;
+      hint=office?fight.hint:'床をタップして移動　・　長押しで攻撃　・　'+fight.hint;
     }else if(view==='album'){
       [,title,line]=album[albumPage];
       if(!albumPage)line='上板橋のJ北学園。正門の先に'+spotName('car')+'、その奥に丸時計。';
@@ -36281,7 +36550,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       else if(p.m>R.length-35&&morning)hint=p.tidy&&p.phone!=='visible'?'第一ボタンよし。携帯よし。':'正門で肉が検査中。「身支度」で携帯をカバンへ！';
       else hint='道をタップ、矢印キー・WASD で走る　／　Shift で歩く';
     } else if(view==='walk'){
-      const target=H.room(next?.room);
+      const target=indoorGoal(next);
       title=trip.goal?.name?trip.goal.name+'へ移動中':trip.near?.name||'校内散策';
       line=!next?'帰りのチャイムが鳴った。':target?
         H.wingName(target.wing)+' '+target.floor+'階　'+target.label:'行き先　'+(spotName(next.spot)||venue[next.kind]);
@@ -36290,9 +36559,10 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     } else if(office){
       tag='共通棟　２階';
       title=office.inside?'体育科教員室':'階段脇の通路';
-      line=office.marked?(office.inside?'息を止めても、九人分の息がする。':'さっきは、俺の名前なんて……。'):
+      line=office.result?'もう、誰も数え直さない。':next?.kind==='turf'?
+        (office.inside?office.rise?'誰も触っていないのに、机が動く。':'肉がこちらを見ている。':'奥の扉の向こうから、肉の号令が聞こえる。'):office.marked?(office.inside?'息を止めても、九人分の息がする。':'さっきは、俺の名前なんて……。'):
         office.inside?'椅子は、どれも空いている。':'足音が、ひとつ多い。';
-      hint=office.marked?'手前をタップして引き返す':office.near?
+      hint=office.result?'顛末を読んで卒業式へ':office.marked?'手前をタップして引き返す':office.near?
         (office.inside?'机の上に、開いたままの点呼簿':'扉の向こうで笛が鳴った'):'奥をタップして進む　・　手前で引き返す';
     } else if(flight){
       const {wing,floor,label}=flight.door;
@@ -36658,7 +36928,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(active){
       if(!fight.friendly)opts.push(['戦闘をやり直す',retryFight]);
       if(view==='walk')opts.push(['グラウンドの勝負を離れる',withdraw]);
-      if(!fight.isSenior&&view==='study')opts.push([hall?'廊下へ戻る':'屋外へ戻る',withdraw]);
+      if(!fight.isSenior&&(view==='study'||view==='office'))opts.push([hall?'廊下へ戻る':'屋外へ戻る',withdraw]);
     }
     else opts.push(['名前・顔を変更',()=>admission('rename')],['タイトルへ',()=>{save();titleScreen();}]);
     opts.push(['戻る',leave,'primary']);
@@ -36698,8 +36968,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   }
   const chronicle=[
     '小川と帰宅部を結成。名簿の裏に最初の下校時刻を記した。','大塚先生の補習を終え、柔道部顧問に投げられ、ヒャックマンから一本。やっと下校だ。',
-    '教室ドッジを生き延びた。ヨウスケの検算と選抜クラスの連絡網が味方になった。','高入生のカノと当番表を作った。J北祭で録った49脚の音を、澪が置いていった。',
-    '「糖結」の角砂糖が大爆発。黒焦げのパジェロを残し、肉は徒歩で巡回中。','得点板から「全員参加」が消えた。次の放課後は、一人ずつが決められる。'
+    '教室ドッジを生き延びた。ヨウスケの検算と選抜クラスの連絡網が味方になった。','リレーの点呼が合わず、カノのひと言で決着は卒業の日に。J北祭で録った49脚の音を、澪が置いていった。',
+    '「糖結」の角砂糖が大爆発。黒焦げのパジェロを残し、肉は徒歩で巡回中。','点呼簿から「全員参加」が消えた。次の放課後は、一人ずつが決められる。'
   ];
   function journal(){
     const done=p.year-1+(S.nextStage(p)?0:1);
@@ -36744,7 +37014,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   function badge(id,text){return '<span class="badge">'+icon(id)+text+'</span>';}
   function evidenceText(){
     return '<p>'+Object.entries(S.proof).map(([id,name])=>(p.evidence.includes(id)?'☑ ':'□ ')+name).join('　')+
-      '</p><p class="note">掲示は校門、証言はプール、指示書はサッカー部で入手。３点そろうと選抜クラスのヨウスケが弁護士の親に連絡。体育教師の理不尽な命令を一度だけ撤回できる。肉は最初の計算ミス後、威勢が半分以下のとき。'+(p.lawUsed?'<strong>使用済み</strong>':'')+'</p>';
+      '</p><p class="note">掲示は校門、証言はプール、指示書はサッカー部で入手。３点そろうと選抜クラスのヨウスケが弁護士の親に連絡。体育教師の理不尽な命令を一度だけ撤回できる。高３の肉には、最初の計算ミス後、威勢が半分以下になったら使える。'+(p.lawUsed?'<strong>使用済み</strong>':'')+'</p>';
   }
   function styleOption(actions,backTo){
     if(p.year<5)return '';
@@ -37173,7 +37443,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   }
   function campus(){
     // Inspect the current walk without changing scene, save position or target.
-    const next=S.nextStage(p),destination=H.room(next?.room)||(next?.kind==='pool'?H.services.pool:null);
+    const next=S.nextStage(p),destination=indoorGoal(next);
     const objective=walkObjective();
     selected=hall?.near?.year||p.year;
     let wing=hall?.anchor.wing||'',floor=hall?.anchor.floor||1;
@@ -37216,22 +37486,26 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     enter('walk',true);
     hall=inside=null;
   }
+  function indoorGoal(next){
+    return next?.kind==='turf'?H.staffroom:next?.kind==='pool'?H.services.pool:H.room(next?.room);
+  }
   function walkObjective(){
     const next=S.nextStage(p);
     if(!next)return 'gate';
     if(next.spot)return next.spot;
-    return next.room?H.room(next.room).wing:
-      {pool:'common',festival:'passage',dojo:'budo',relay:'field',turf:'field',soccer:'field'}[next.kind];
+    return indoorGoal(next)?.wing||{festival:'passage',dojo:'budo',relay:'field',soccer:'field'}[next.kind];
   }
   const spot=id=>(trip?.spots||JohokuWalk.spots).find(s=>s.id===id);
   const spotName=id=>spot(id)?.name;
-  const onPitch=s=>s&&['relay','soccer','turf'].includes(s.kind);
-  const venue={pool:'温水プール',festival:'吹き抜け',dojo:'柔道場',relay:'グラウンド',turf:'グラウンド',soccer:'グラウンド'};
+  const onPitch=s=>s&&['relay','soccer'].includes(s.kind);
+  const venue={pool:'温水プール',festival:'吹き抜け',dojo:'柔道場',relay:'グラウンド',turf:H.staffroom.label,soccer:'グラウンド'};
   function fieldRivals(){
-    return fight||p.bag?[]:JohokuCombat.fieldRivals(S.nextStage(p)?.kind);
+    const next=S.nextStage(p);
+    return !fight&&!p.bag&&onPitch(next)?JohokuCombat.fieldRivals(next.kind):[];
   }
   function atVenue(){
     const next=S.nextStage(p);
+    if(next?.kind==='turf')return view==='office'&&office.atDesks;
     if(next?.kind==='dojo'||next?.spot==='budo')return view==='study'&&inside?.activity==='judo';
     if(next?.spot==='kendo'&&next.exam)return view==='study'&&inside?.activity==='kendo';
     if(next?.kind==='pool')return view==='corridor'&&hall?.near?.link==='pool';
@@ -37283,7 +37557,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       if(delta&&hall.near===door&&Math.hypot(hall.actor.x-door.x,hall.actor.y-door.y)<35){
         staircase(door,delta);return;
       }
-      hall.approach(door.label,!!door.link||!!target.service);hud();
+      // The guide stops before the turn. Only a deliberate step leads into the dark.
+      hall.approach(door.label,door.link!=='office'&&!!(door.link||target.service));hud();
       return;
     }
     if(view!=='walk')freeWalk();
@@ -37327,6 +37602,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       }else goToRoom(next.room);
       return;
     }
+    if(next.kind==='turf'){follow({...H.staffroom,name:H.staffroom.label});return;}
     if(next.kind==='pool'){visit('pool');return;}
     if(atVenue()&&inside?.activity){stageIntro();return;}
     const id=walkObjective();
@@ -37614,7 +37890,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       [faculty.mentor,S.teachers.mentor,'ハンドボール部','ゴールは','どこだ？'],
       [faculty.pool,'大塚先生','中２　ビート板','水に流して','やる！'],
       [faculty.pe,'近藤先生','中３　ドッジ','席に着いた','ままで！'],
-      [faculty.relay,S.teachers.relay,'ラグビー部','全員、','アンカー！'],
+      [faculty.relay,S.teachers.relay,'ラグビー部','名簿を','見直そう'],
       [faculty.soccer,S.teachers.soccer,'サッカー部','責任者を','出せ！'],
       [faculty.proof,S.teachers.proof,'高２　化学','はい、','いいかなー']
     ]:[
@@ -38055,12 +38331,17 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(p.bag){retrieve();return;}
     const outside=onPitch(lesson);
     const kind=lesson.exam?(lesson.exam==='kendo'?'kendoMatch':'classroom'):lesson.kind;
-    if(!outside&&!lesson.room&&!room&&inside?.floor!==kind&&!(lesson.kind==='dojo'&&inside?.activity==='judo')){
+    const final=lesson.kind==='turf';
+    if(final&&!atVenue())return;
+    if(!outside&&!final&&!lesson.room&&!room&&inside?.floor!==kind&&!(lesson.kind==='dojo'&&inside?.activity==='judo')){
       inside=H.study(lesson.label,kind,kind==='pool'?hall?.near:null);
       enter('study');
     }
     if(outside)trip.fallen=null;
-    else{
+    else if(final){
+      stopInput();
+      encounter=JohokuEncounters.office(office);
+    }else{
       if(!lesson.replay)inside.fallen=null;
       if((lesson.match||lesson.exam==='kendo')&&inside.activity)inside.setPartner(true);
     }
@@ -38079,7 +38360,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       if(rival){aim={x:rival.x,y:rival.y-32};fireTap=true;}
       else if(trip.goal)waypoint=pitch.locate(trip.goal);
       trip.stop();
-    }else inside.stop();
+    }else if(!final)inside.stop();
     fight=JohokuCombat.create({kind,exam:lesson.exam,year:p.year,label:lesson.label,profile:p,practice:!!room,roomTag,space,
       onMakeover:makeover,
       armed:!!inside?.armed,seniorYear:lesson.seniorYear,roomYear:H.room(room||lesson.room)?.year,
@@ -38098,9 +38379,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       who='rival';
       text='日直の'+H.duty(lesson.label)+'先輩「'+(roomTag==='高入生'?'高校から来たばっかりだ。先輩の練習に付き合え！':'上級生の教室だぞ。ノックしていいか、誰に聞いた？')+'」';
       stage.line=text;
-    }else if(lesson.kind==='turf')text='ラグビー部顧問の肉「17＋６は21だ！」　'+p.name+'「23人です。あの２人はどこへやったんですか」';
+    }else if(final)text='肉「高１のリレー、まだ点呼が終わってないぞ。17＋６は21だ！」　'+p.name+'「23人です。先生、また２人足りません」';
     else if(lesson.kind==='soccer')text='ハルオ「漢字を間違えたら十ページ！」　'+p.name+'「先生の命令書には『幹事』って書いてありますよ」';
-    else if(lesson.kind==='relay')text='高入生のカノ「自主練なのに出欠とるの？」　ラグビー部の根上先生「全員アンカー！」　４部の選手が一斉にスタート。タックルとシュートは横へかわせ！';
+    else if(lesson.kind==='relay')text='高入生のカノ「自主練なのに出欠とるの？」　ラグビー部顧問の肉「６人ずつ２組、計10名！　全員アンカー！」　ヨウスケ「２人どこ行った？」';
     else if(lesson.match)text=S.martial[lesson.match].hint;
     speak(text,who,brief,waiting?14:7,'作戦');
     if(lesson.exam){
@@ -38148,7 +38429,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   function challenge(){
     if(!fight.isTeacher){tell('心理戦は体育教師の号令にだけ使える。');return;}
     if(!fight.canObject){tell('次の号令を待とう。合図は口答えボタンの緑色。');return;}
-    const id=practice?'practice':stage.coach||stage.kind;
+    // The two matches with 肉 use different calls and answers.
+    const id=practice?'practice':stage.kind==='relay'?'relay':stage.coach||stage.kind;
     const i=fight.objected;
     const [order,right,wrong]=S.orders[id][i];
     const answer=correct=>{
@@ -38387,8 +38669,8 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       pool:'大塚先生「よし、今日の補習は水に流す！」　ビート板の裏に「補習は毎日」と油性ペンで書いてある。<br>水泳部員「その字だけ、いくら泳いでも消えないんです」　部員の証言を名簿に記した。',
       dojo:'柔道部顧問「いい受け身だ。明日から毎日来い！」　俺「じゃあ今日は帰っていいんですね？」<br>放送が入る。委員長「携帯の持ち主だけ残ってください。……俺以外、帰っていいです」',
       soccer:'ハルオの命令書は漢字を一字間違えていた。先生の机にそっと、真っ白なノートを十ページ開いておいた。',
-      relay:'カノが腕章の裏を読んだ。「当番は卒業まで自動更新」　初めて本気で走った。向かった先は職員室。秋の当番表を一緒に作り直す。',
-      turf:'ハンドボールコートから駆けてきたムチオ先生が、ラグビー部の主将に笛を渡す。ノーサイド。得点板に残った文字は「自主練」。残りたい生徒だけが、ボールを拾った。',
+      relay:'肉「点呼が合うまで解散しないぞ！」　カノ「じゃ、続きは卒業の日で」<br>肉は本当に点呼簿の端に「卒業の日」と書いた。カノ「……冗談、通じねえな」',
+      turf:'高１のリレーの点呼簿から、やっと「全員参加」の四文字が消えた。<br>扉の向こうでカノが言った。「俺の冗談、回収に２年かかったな」　廊下を戻る足音は、今度はちゃんと二人分だった。',
       classroom:y===1?'小川「俺も見学者だったんだけど」　名簿を裏返し、二人で最初の下校時刻を書いた。帰宅部、部員２名。顧問不在。<br>「礼」の「れ」で49脚が鳴った。小川「うち、陸上部より速くない？」':
         y===3?'近藤先生の球が壁から戻り、先生の腕に当たった。ヨウスケ「先生、外野へどうぞ」　号令の中の数字の間違いを探す「検算」を教わった。':
         '赤い「糖」の字だけが残った。チョウサ先生「次は高校棟５階、第1化学室。教卓の角砂糖は一人一個ね」'
@@ -38396,18 +38678,20 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     const pre=how==='mind'?'「全員、自由に整列！　やっぱり整列は自由だ！　自由に……ええい、解散！」　自分の号令を自分で取り消した。<br>':
       how==='law'?'ヨウスケの親が書類を開いた。先生「全員参加というのはですね、全員が参加を自由に選べるという意味でして……」　指導命令が撤回された。<br>':'';
     const geography=practice===JohokuCombat.geographyRoom;
+    const learnable=!isPractice&&k!=='turf'&&S.unspent(p);
     const line=pre+(geography?'ガンダム「では、ここから駅までの最短経路を示せ」<br><span data-pupil></span>「実際に帰ってみせます」':isPractice?label+'の日直、'+H.duty(label)+'と握手。「次は扉の上、見てから入るからな」':lines[k])+
       (reward?'<br><strong>獲得　'+reward+'</strong>':'')+
       (!isPractice&&p.stage===1?'<br>体力上限 ＋５　体力全回復　弁当 ＋１':'')+
-      (!isPractice?'<br>お小遣い ＋100円　成長 ＋１点'+(S.unspent(p)?'<br>カバンの「技の習得」で新しい技を覚えよう。':''):'');
+      (!isPractice?'<br>お小遣い ＋100円　成長 ＋１点'+(learnable?'<br>カバンの「技の習得」で新しい技を覚えよう。':''):'');
     if(inside)inside.armed=false;
+    if(encounter?.office)office.result={fight:JohokuEncounters.officeResult(fight),encounter};
     endAction();save();hud();
     const extra=!isPractice&&(k==='classroom'&&[1,3].includes(y)||k==='soccer'||k==='turf');
     const voice=geography?'cartographer':how==='law'?'yosuke':'hero';
     const report=()=>scene(banner,line,[[extra?'続きを見る':'戻る',extra?()=>afterBattle(k,y):leave,'primary']],voice,story);
     const news=geography?'ガンダム「帰宅部の実技、合格。……おい、本当に帰るのか」':isPractice?label+'の日直と握手した。':lines[k].split('<br>')[0];
-    speak(reply?p.name+'「'+reply+'」　'+banner:banner+'　'+news,voice,report,12,'顛末');
-    if(!isPractice&&S.unspent(p))tell('カバン → 技の習得　残り '+S.unspent(p)+' 点',4);
+    speak(reply?p.name+'「'+reply+'」　'+banner:banner+'　'+news,voice,report,office?Infinity:12,'顛末');
+    if(learnable)tell('カバン → 技の習得　残り '+learnable+' 点',4);
     else if(reward)tell('獲得　'+reward,3.5);
   }
   function nurse(cost=0) {
@@ -38429,7 +38713,10 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       (b.confiscated?'没収された武器は戻らない。教室の<strong>黒板</strong>でチョークを、<strong>忘れ物の机</strong>でほかの武器を無料で取り直せる。':'もう一度挑戦できる。'),()=>{
       S.recover(p);stage=null;
       const room=H.room(b.label||S.nextStage(p)?.room);
-      if(room){
+      if(b.kind==='turf'){
+        if(!trip)trip=walkFrom(p.outside);
+        foyer(H.staffroom.wing,'office');
+      }else if(room){
         if(!trip)trip=walkFrom(p.outside);
         openHall(room.label,hall?.near?.label===room.label?hall.position:undefined);
       }else{
@@ -38573,7 +38860,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       return;
     }
     if(cmd==='menu'){menu();return;}
-    if(cmd==='story'){
+    if(cmd==='story'||office?.result&&(cmd==='use'||cmd==='fast')){
       if(chapterNote)chapterNote();else quiet();
       return;
     }
@@ -38592,7 +38879,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       if(cmd==='road'&&fight.isSenior&&!encounter.outside){
         fight.act('cancel');waypoint=H.seating.door;waiting=0;quiet();return;
       }
-      if(cmd==='road'&&(view==='study'||view==='walk')&&!fight.isSenior){withdraw();return;}
+      if(cmd==='road'&&(view==='study'||view==='walk'||office)&&!fight.isSenior){withdraw();return;}
       if(fight.isSenior&&['board','law','object'].includes(cmd)){
         tell('上級生との対決だ。先輩に勝つまで黒板は使えない。');return;
       }
@@ -38619,12 +38906,14 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
     if(p.motherDue&&['road','north','sweets','walk','corridor','study'].includes(view)&&
       !['save','pause','title'].includes(cmd))return motherVisit(()=>act(cmd));
     if(office){
+      if(office.result)return;
       if(cmd==='road')office.go(1);
       else if(cmd==='use'||cmd==='fast'){
         if(!office.near){
           if(office.goal<0)office.stop();else office.go(-1);
         }else if(!office.inside){
-          office.enter();sound('door');quiet();paint();
+          office.enter(S.nextStage(p)?.kind==='turf');sound('door');quiet();
+          hud();paint();
         }else rollBook();
       }
     }else if(view==='road') {
@@ -38801,8 +39090,9 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   function fieldPoint(e){
     const r=field.getBoundingClientRect();
     const x=(e.clientX-r.left)*wide/r.width,y=(e.clientY-r.top)*high/r.height;
-    if(office)return {x,y};
+    if(office&&!fight)return {x,y};
     if(terrain.active)return terrain.point(x,y);
+    if(office)return JohokuOffice2D.point(wide,high,fight,x,y,office.hud);
     if(encounter?.street)return encounter.fromStreet(R.position(JohokuTown.goal(x,y)));
     if(encounter?.outside)return encounter.fromHall(JohokuHallArt.point(hall,wide,high,x,y));
     if(view==='walk'&&fight){
@@ -38996,6 +39286,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         if(waiting)return;
       }
       waiting=0;
+      if(office&&chapterNote===brief)quiet();
       if(waypoint&&Math.hypot(fight.player.x-waypoint.x,fight.player.y-waypoint.y)<3)waypoint=null;
       const chasing=encounter?.outside;
       fight.step(dt,{x,y,target:waypoint,run:running(),fire,secondary:right||secondaryFire&&aimed,aim:aimed?aim:null});
@@ -39024,6 +39315,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
       return;
     }
     if(office){
+      if(office.result)return;
       const near=office.near;
       const action=office.step(dt,x,y,sound);
       if(action==='exit'){
@@ -39031,6 +39323,7 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
         Object.assign(hall.actor,H.inset(corner),{dir:Math.PI/2});
         enter('corridor',true);
       }else if(action==='door'){sound('door');hud();}
+      else if(office.atDesks&&S.nextStage(p)?.kind==='turf')stageIntro();
       else if(near!==office.near)hud();
       return;
     }
@@ -39193,20 +39486,24 @@ globalThis.JohokuPlateau={"year":2025,"meshes":[53395514,53395504],"station":{"o
   }
   function paint(){
     ctx.save();
+    // Leave the finished duel on the same floor until the pupil reads the result.
+    const bout=office?.result?.fight||fight;
     if(terrain.active){
-      terrain.draw(ctx,wide,high,{view,p,office,run:running(),hero,hall,inside,flight,trip,crowd,now,encounter,fight,
+      terrain.draw(ctx,wide,high,{view,p,office,run:running(),hero,hall,inside,flight,trip,crowd,now,
+        encounter:office?.result?.encounter||encounter,fight:bout,
         itinerary,waypoint,fullScene:fullScene&&view==='study',objective:walkObjective(),rivals:fieldRivals()});
       if(view==='north'||view==='sweets'){
         const {x,y}=terrain.project({x:0,y:126/24});
         JohokuTown.plazaExit(ctx,x,y);
       }
-    }else if(office)JohokuOffice2D.draw(ctx,wide,high,office,p);
+    }else if(office&&bout)JohokuOffice2D.battle(ctx,wide,high,office,p,bout,now,waypoint);
+    else if(office)JohokuOffice2D.draw(ctx,wide,high,office,p);
     else if(view==='title')JohokuTitle.draw(ctx,wide,high,now);
     else if(['road','north','sweets'].includes(view))JohokuTown.draw(ctx,wide,high,p,view,{...hero,crowd,fight,encounter});
     else if(view==='walk')JohokuWalkArt.draw(ctx,wide,high,trip,p,now,walkObjective(),0,fight,fieldRivals(),waypoint);
     else if(flight)JohokuHallArt.stairs(ctx,wide,high,flight,p,now);
     else if(encounter?.outside)JohokuHallArt.chase(ctx,wide,high,hall,p,now,encounter,fight);
-    else if(view==='corridor')JohokuHallArt.draw(ctx,wide,high,hall,p,now,itinerary?.label||S.nextStage(p)?.room);
+    else if(view==='corridor')JohokuHallArt.draw(ctx,wide,high,hall,p,now,itinerary?.label||indoorGoal(S.nextStage(p))?.label);
     else if(view==='study'){
       const actor=inside.actor;
       const edge=clamp(actor.x-wide/2,0,960-wide);

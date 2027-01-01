@@ -1,4 +1,4 @@
-"""Fight the final coach with held attacks. His one-off reveal must keep this very bout."""
+"""The only route to the rematch is through the haunted hall. Keep one bout through the reveal."""
 from pathlib import Path
 import os
 import sys
@@ -24,8 +24,13 @@ def exercise(browser,engine,mode):
     # Observe actual draws and the shared clock. No actor edits or injected game actions.
     page.evaluate("""()=>{
       window.seen={announcements:0,changes:0};
-      const create=JohokuCombat.create,paint=JohokuPeople.draw;
-      JohokuCombat.create=opts=>seen.fight=create(opts);
+      const create=JohokuCombat.create,paint=JohokuPeople.draw,office=JohokuOffice.create;
+      JohokuOffice.create=()=>seen.visit=office();
+      JohokuCombat.create=opts=>{
+        seen.space=opts.space;
+        seen.reached=seen.visit?.atDesks&&seen.visit.rise===1&&seen.visit.seats.length===8;
+        return seen.fight=create(opts);
+      };
       new MutationObserver(()=>{
         if(words.textContent.includes('亭主改造計画'))seen.announcements++;
       }).observe(words,{childList:true});
@@ -44,7 +49,28 @@ def exercise(browser,engine,mode):
       };
     }""")
     page.locator("#start").click()
-    page.locator(f'#game[data-view=walk][data-combat][data-graphics="{mode}"]').wait_for()
+    page.locator(f'#game[data-view=walk][data-graphics="{mode}"]').wait_for()
+    page.wait_for_timeout(320)
+    assert not page.locator('[data-combat]').count(), "a legacy save on the pitch must not start the final"
+    assert "体育科教員室" in page.locator("#detail").inner_text()
+    page.keyboard.press('f')
+    def press(name):
+        b=page.get_by_role("button",name=name,exact=True)
+        b.click() if engine=="firefox" else b.tap()
+    press('体育科教員室に入る')
+    page.locator('#game[data-view=office]:not([data-combat])').wait_for()
+    assert page.evaluate("seen.visit.actor.y===0 && !seen.visit.inside && !seen.visit.goal")
+    page.keyboard.press('f')
+    page.wait_for_timeout(240)
+    assert "階段脇" in page.locator("#location").inner_text()
+    page.get_by_role("button",name="扉を開ける",exact=True).wait_for()
+    assert not page.evaluate("!!seen.fight"), "guidance and walking may not fight through a closed door"
+    press('扉を開ける')
+    page.locator(f'#game[data-view=office][data-combat][data-graphics="{mode}"]').wait_for()
+    assert page.locator("#health").is_visible()
+    assert page.evaluate("seen.reached && seen.space.office && seen.fight.frame.people.length===2")
+    assert "高１のリレー" in page.locator("#words").text_content()
+    assert "体育科教員室" in page.locator("#chapter").inner_text()
     page.keyboard.down("Space")
     try:
         page.wait_for_function("()=>seen.suit",timeout=75000)
@@ -67,9 +93,86 @@ def exercise(browser,engine,mode):
         page.keyboard.up("Space")
     assert page.evaluate("seen.fight.status==='won'&&seen.announcements===1&&seen.changes===1")
     assert page.evaluate("seen.tackle&&seen.press"),"both motions should be visible during a normal encounter"
+    assert page.evaluate("seen.visit.result.fight.frame.people.some(p=>p.appearance.pose==='down')")
+    assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).place==='graduation'")
+    assert page.locator('#game[data-view=office]').is_visible()
+    assert '技の習得' not in page.locator('#toast').inner_text(), "there is no equipment menu after the last duel"
+    press("顛末を見る")
+    ending=page.locator('dialog[open]').inner_text()
+    assert '回収に２年' in ending and '技の習得' not in ending
+    press("続きを見る")
+    page.locator('#game[data-view=graduation]').wait_for()
     assert not errors,errors
     page.close()
     print(engine,mode,"OK",flush=True)
+
+
+def retry(browser,engine):
+    # A real loss and a reload during the approach. Even a save at the
+    # nearest possible spot always puts the player outside the passage.
+    page=browser.new_page(viewport={"width":320,"height":480},has_touch=engine!="firefox",locale="ja-JP")
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    def press(name):
+        b=page.get_by_role("button",name=name,exact=True)
+        b.click() if engine=="firefox" else b.tap()
+    def bend():
+        page.locator("#game[data-view=corridor]:not([data-combat])").wait_for()
+        assert '体育科教員室' in page.locator("#location").inner_text()
+        assert page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).stage===2")
+    def enter():
+        press('体育科教員室に入る')
+        page.locator('#game[data-view=office]:not([data-combat])').wait_for()
+        press('奥へ進む')
+        press('扉を開ける')
+        page.locator('#game[data-view=office][data-combat]').wait_for()
+    page.goto(url)
+    page.evaluate("""()=>{
+      const p=Object.assign(JohokuSchool.fresh(),{name:'北野一二三四五六七八',year:6,stage:2,level:8,
+        place:'corridor',hall:JohokuHall.fromEntrance('common','office').position,
+        hp:1,maxHp:160,phone:'hidden',tidy:true});
+      localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+    }""")
+    page.reload()
+    press('続きから')
+    bend()
+    press('体育科教員室に入る')
+    press('奥へ進む')
+    press('立ち止まる')
+    page.reload()
+    press('続きから')
+    bend()
+    enter()
+    press('メニュー')
+    press('戦闘をやり直す')
+    press('入口へ')
+    bend()
+    enter()
+    press('メニュー')
+    press('軽量表示にする')
+    page.locator('#game[data-view=office][data-combat][data-graphics="2d"]').wait_for()
+    page.keyboard.press("q")
+    bend()
+    enter()
+    page.keyboard.press("2")
+    page.locator("#speech[hidden]").wait_for(state="attached")
+    assert page.locator("#hint").is_hidden(), "keep the threshold clear on short screens"
+    page.set_viewport_size({"width":844,"height":390})
+    page.locator("#game[data-view=nurse]").wait_for()
+    assert page.evaluate("""()=>{
+        const p=JSON.parse(localStorage.getItem(JohokuSaves.key));
+        return p.bag?.kind==='turf' && p.bag.confiscated && !p.weapons.length && p.stage===2;
+    }""")
+    press("カバンを取りに行く")
+    assert "体育科教員室" in page.locator("dialog[open]").inner_text()
+    press("受け取る")
+    bend()
+    press('体育科教員室に入る')
+    press('廊下へ戻る')
+    bend()
+    assert not errors,errors
+    page.close()
+    print(engine,"reload, restart, display switch, withdrawal, loss and bag all return to the bend",flush=True)
 
 
 with sync_playwright() as pw:
@@ -77,4 +180,5 @@ with sync_playwright() as pw:
         browser=pw.chromium.launch(channel="chrome") if engine=="chrome" else getattr(pw,engine).launch()
         for mode in ("2d","3d"):
             exercise(browser,engine,mode)
+        retry(browser,engine)
         browser.close()

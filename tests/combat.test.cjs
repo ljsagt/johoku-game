@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { runInNewContext } = require('node:vm');
 const { join } = require('node:path');
 
-require('../school.js');
+for(const file of ['route','school','campus','walk','hallway','locations-3d','office','encounters'])require('../'+file+'.js');
 const source = readFileSync(join(__dirname, '../combat.js'), 'utf8');
 function fight(kind = 'classroom', year = 1, items = {}, practice = false, roomTag = '', seniorYear, armed = false, space, roomYear) {
   // Capture only what the renderer and the main game receive.
@@ -660,7 +660,7 @@ test('field leaders and late arrivals wear their club kit while teachers keep th
     const {people}=f.game.frame;
     const lead=people.find(a=>a.chief).appearance;
     assert.equal(lead.kind,'teacher');
-    assert.equal(lead.coach,kind);
+    assert.equal(lead.coach,kind==='relay'?'turf':kind);
     assert.equal(lead.sport,'');
     const pupils=people.filter(a=>a.appearance.kind==='enemy').map(a=>a.appearance);
     if(kind!=='soccer')assert.equal(pupils.filter(a=>a.variant>=4).length,2);
@@ -678,7 +678,7 @@ test('the legal option only withdraws orders from a teacher in play', () => {
     ['classroom',1,'二宮先生',true], ['classroom',3,'近藤先生',true],
     ['classroom',5,'チョウサ先生',false], ['classroom',3,'近藤先生',true,true],
     ['pool',2,'大塚先生',true], ['dojo',2,'柔道部顧問',true], ['soccer',3,'ハルオ',true],
-    ['relay',4,'根上先生',true], ['turf',6,'肉',false]
+    ['relay',4,'肉',true], ['turf',6,'肉',false]
   ]) {
     const { game, run, view } = fight(kind, year, {}, practice);
     if(kind==='dojo'||kind==='pool')assert.equal(game.canLawyer,true,'the instructor is already present');
@@ -693,15 +693,32 @@ test('the legal option only withdraws orders from a teacher in play', () => {
   }
 });
 
-test('the rugby adviser appears under his one-character nickname without an invented title', () => {
-  const final=fight('turf',6);
-  assert.ok(final.view().labels.includes('肉'));
-  assert.ok(final.game.objective.startsWith('肉の'));
+test('both encounters name 肉, but the relay keeps its own team and has no final makeover', () => {
+  assert.equal(JohokuSchool.teachers.relay,'根上先生','the seated teacher keeps his own identity');
+  const relay=fight('relay',4,{hp:500,maxHp:500},false,'',undefined,false,
+    {outdoor:true,actor:{x:480,y:375,phase:0,dir:0}});
+  assert.deepEqual(Array.from(relay.game.frame.people.slice(1),p=>p.appearance.sport),
+    ['track','soccer','rugby','handball']);
+  for(const f of [relay,fight('turf',6)]){
+    assert.ok(f.view().labels.includes('肉'));
+    assert.ok(f.game.objective.startsWith('肉の'));
+    f.run(6.1);
+    const lead=f.game.frame.people.find(p=>p.chief).appearance;
+    assert.deepEqual([lead.coach,lead.variant],['turf',0]);
+  }
+  const {game}=relay;
+  const boss=game.frame.people.find(p=>p.chief).actor;
+  boss.resolve=boss.max/2+1;
+  game.step(1/30,{fire:true,aim:{x:boss.x,y:boss.y}});
+  assert.ok(boss.resolve<boss.max/2);
+  assert.equal(relay.makeovers,0);
+  assert.equal(game.frame.people.find(p=>p.chief).appearance.outfit,undefined);
+  assert.equal(game.canLawyer,true,'no final count required on the field');
 });
 
 test('the coach named in the encounter is also the on-floor actor in both views',()=>{
   for(const [kind,year,role,patrol] of [['classroom',1,'recruit'],['dojo',2,'dojo'],['turf',6,'turf'],
-    ['classroom',1,'pe',true],['classroom',3,'pe'],['classroom',5,'proof'],['pool',2,'pool'],['relay',4,'relay']]){
+    ['classroom',1,'pe',true],['classroom',3,'pe'],['classroom',5,'proof'],['pool',2,'pool'],['relay',4,'turf']]){
     const f=fight(kind,year,{},patrol);
     f.run(6.3);
     const actors=f.view().actors;
@@ -1092,6 +1109,120 @@ test('the makeover speeds up pursuit and the actual tackle by 1.5x, preserving w
     for(const key of ['stride','tackle'])assert.ok(Math.abs(suited[key]/plain[key]-1.5)<1e-6,key);
     assert.ok(Math.abs(plain.windup-suited.windup)<1e-6);
   }
+});
+
+function officeFight(items={}){
+  const space=JohokuEncounters.office({actor:{x:0,y:-2,phase:0,dir:-Math.PI/2}});
+  return fight('turf',6,{hp:500,maxHp:500,...items},false,'',undefined,false,space);
+}
+
+test('肉 gets up from the last desk alone, with all three moves and no late runners',()=>{
+  const {game}=officeFight();
+  const {people,leader}=game.frame;
+  assert.equal(leader,'肉');
+  assert.equal(people.length,2);
+  const {actor:boss,appearance,chief}=people[1];
+  assert.ok(chief&&game.teacherPresent&&game.canObject&&!game.canLawyer);
+  assert.deepEqual([appearance.coach,boss.x,boss.y,boss.resolve],['turf',565,198,1140]);
+  assert.deepEqual([game.player.x,game.player.y],[480,440]);
+  assert.ok(game.isEnemy(565,175));
+  assert.doesNotMatch(game.hint,/グラウンド/);
+  assert.match(game.hint,/タックル/);
+  game.step(.5);
+  assert.ok(boss.moving&&boss.y>198,'close the gap before the first move');
+  const moves=new Set();
+  for(let i=0;i<220;i++){
+    game.step(.1);
+    const {people,effects}=game.frame;
+    assert.equal(people.length,2,'the seated teachers stay out of the fight');
+    if(boss.cast)moves.add(boss.cast.text);
+    if(people[1].call)moves.add(people[1].call);
+    assert.ok(!effects.some(e=>e.text==='援軍！'));
+  }
+  assert.deepEqual([...moves].sort(),['17＋6＝21！','タックル！','胸筋で圧迫！'].sort());
+});
+
+test('the final tackle stops where its warning ends even at a desk or wall',()=>{
+  const edges=[[280,360],[680,360],[480,183],[480,540],[650,525],[280,183],[680,183],[280,540],[680,540]];
+  for(const [x,y] of edges)for(const dodge of [false,true]){
+    const {game,profile}=officeFight();
+    const boss=game.frame.people[1].actor;
+    Object.assign(boss,{x:480,y:360,turn:2,wait:0});
+    Object.assign(game.player,{x,y});
+    for(let t=0;t<60&&!boss.cast;t++)game.step(1/60);
+    const cast=boss.cast;
+    assert.equal(cast?.type,'dash');
+    assert.ok(cast.target.x>=280-1e-8&&cast.target.x<=680+1e-8&&
+      cast.target.y>=183-1e-8&&cast.target.y<=540+1e-8,'the forecast stays inside the aisle');
+    if(dodge)game.step(.6,x===480?{x:1}:{y:y>360?-1:1});
+    game.step(cast.end-game.frame.time+.49);
+    assert.ok(Math.hypot(boss.x-cast.target.x,boss.y-cast.target.y)<.01);
+    assert.equal(profile.hp===500,dodge,'the marked line alone deals damage');
+    game.step(.1);
+    assert.ok(boss.weak>game.frame.time,'the miscount follows even a short run');
+    assert.ok(Math.hypot((boss.x-game.player.x)/62,(boss.y-game.player.y)/90)>=.999,
+      'leave both bodies visible for the counterattack at '+x+','+y);
+  }
+});
+
+test('a tackle along a row of desks reaches the pupil waiting at the end',()=>{
+  const {game,profile}=officeFight();
+  const boss=game.frame.people[1].actor;
+  Object.assign(boss,{x:680,y:360,turn:2,wait:0});
+  Object.assign(game.player,{x:680,y:540});
+  game.step(.01);
+  assert.deepEqual([boss.cast.target.x,boss.cast.target.y],[680,540]);
+  game.step(1.5);
+  assert.equal(profile.hp,486);
+});
+
+test('held punches after confiscation can finish the office duel and still see every move',()=>{
+  const f=officeFight({weapon:0,weapons:[],chalk:0,hp:100,maxHp:100});
+  const moves=new Set();
+  for(let i=0;i<900&&f.game.status==='playing';i++){
+    f.game.step(1/30,{fire:true});
+    const {actor,appearance}=f.game.frame.people[1];
+    if(actor.cast)moves.add(actor.cast.type);
+    if(appearance.melee)moves.add(appearance.melee);
+  }
+  assert.equal(f.game.status,'won');
+  assert.equal(f.makeovers,1);
+  assert.deepEqual([...moves],['press','shout','dash','tackle']);
+});
+
+test('the office miscount and makeover unlock the lawyer together, after a real hit',()=>{
+  const f=officeFight();
+  const {game}=f;
+  const boss=game.frame.people[1].actor;
+  boss.resolve=boss.max/2+20;
+  assert.ok(game.act('fire'));
+  assert.equal(game.frame.people[1].appearance.outfit,'stylish');
+  assert.equal(f.makeovers,1);
+  assert.equal(game.act('lawyer'),false);
+  game.step(9);
+  assert.ok(game.act('lawyer'));
+  assert.equal(game.status,'won');
+});
+
+test('the office blackboard is reachable without crossing the last row of desks',()=>{
+  const {game,profile}=officeFight({chalk:0,weapons:[],weapon:0});
+  assert.ok(game.act('board'));
+  for(let t=0;t<120&&!profile.chalk;t++)game.step(1/60);
+  assert.ok(Math.hypot(game.player.x-480,game.player.y-183)<27);
+  assert.equal(profile.chalk,12);
+  assert.ok(profile.weapons.includes('chalk'));
+  assert.equal(game.act('door'),false);
+});
+
+test('the pupil’s return chalk turns around inside the office, in reach of the same coach',()=>{
+  const {game}=officeFight({learned:['scatter','return'],technique:'return'});
+  const boss=game.frame.people[1].actor;
+  Object.assign(boss,{x:640,y:440,silence:5});
+  assert.ok(game.act('technique'));
+  assert.equal(game.frame.mastery.rays[0].length,200);
+  game.step(.5);
+  assert.ok(!game.frame.mastery);
+  assert.equal(boss.max-boss.resolve,60,'one hit each way');
 });
 
 test('the final legal option needs both a witnessed mistake and at least half the resolve removed', () => {

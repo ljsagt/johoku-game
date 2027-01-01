@@ -28,13 +28,16 @@
         }
         // Give a runner room on either side. A combatant already at the
         // outer edge makes that lane move inward instead of pinning it.
-        let target=a.direction*a.lane;
+        // A walker who just turned at an endpoint must finish passing
+        // the pupil on the same side before crossing to the return lane.
+        const lane=gap<4.2&&a.side*a.direction<0?-a.direction:a.direction;
+        let target=lane*a.lane;
         if(combat&&gap<16)target=a.direction*(p.side*a.direction>3.04?2.08:3.78);
         else if(gap<4.2&&Math.abs(p.side-target)<1.42){
           // Pick the side already closer to this walker. Crossing the
           // runner's line to reach the outside can deadlock both of them.
-          const inside=p.side*a.direction>2.72||a.side*a.direction<p.side*a.direction;
-          target=a.direction*(inside?.65:3.94);
+          const inside=p.side*lane>2.72||a.side*lane<p.side*lane;
+          target=lane*(inside?.65:3.94);
         }
         const speed=(combat?3.1:2.24)*advance;
         let side=a.side+Math.max(-speed,Math.min(speed,target-a.side));

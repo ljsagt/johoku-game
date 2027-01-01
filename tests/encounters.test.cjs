@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-for(const file of ['route','school','campus','walk','hallway','locations-3d','combat','encounters']) require('../'+file+'.js');
+for(const file of ['route','school','campus','walk','hallway','locations-3d','office','combat','encounters']) require('../'+file+'.js');
 const H=JohokuHall, E=JohokuEncounters, R=JohokuRoute;
 function shake(adult=false,m=201,side=.25,direction=1){
   const p=Object.assign(JohokuSchool.fresh(),{m,direction,side,threat:m,rivalType:adult?'adult':'bullies'});
@@ -338,4 +338,50 @@ test('the hall keeps a defeated pursuer at his exact world position but not anyo
     assert.ok(Math.hypot(after.x-a.x,after.y-a.y)<1e-7);
     assert.ok(Math.abs(group[0].dir-Math.atan2(b.y-a.y,b.x-a.x))<1e-7);
   }
+});
+
+test('the last duel starts where the pupil stood, in the aisle between the occupied desks',()=>{
+  const visit={actor:{x:.47,y:-2,dir:-Math.PI/2,phase:3,moving:true}};
+  const room=E.office(visit);
+  assert.equal(room.office,true);
+  assert.deepEqual(room.fromOffice(visit.actor),{x:527,y:440});
+  assert.deepEqual(room.toOffice(room.actor),{x:.47,y:-2});
+  assert.equal(room.actor.moving,false);
+  for(const [x,y] of [[-2,-7.14],[2,0],[.85,-6.84],[0,-2.07]]){
+    const pt=room.toOffice(room.fromOffice({x,y}));
+    assert.ok(Math.hypot(pt.x-x,pt.y-y)<1e-6);
+  }
+  for(const d of [0,.7,Math.PI/2,Math.PI,-1.2,-Math.PI/2]){
+    const a={x:480,y:360},n=room.lane(a,d);
+    assert.ok(n>150&&n<300);
+    const at=l=>({x:a.x+Math.cos(d)*l,y:a.y+Math.sin(d)*l});
+    const tip=at(n),beyond=at(n+5);
+    room.slide(tip);
+    room.slide(beyond);
+    assert.deepEqual(tip,at(n),'the telegraph must remain reachable');
+    assert.notDeepEqual(beyond,at(n+5),'a charge stops before entering the rows of desks');
+  }
+  assert.equal(room.lane({x:680,y:360},Math.PI/2),180,'a charge along the wall stays in the aisle');
+  for(const [x,y] of [[280,183],[680,540]]){
+    Object.assign(room.actor,{x:2*x-480,y:2*y-360});
+    room.slide(room.actor);
+    assert.deepEqual([room.actor.x,room.actor.y],[x,y]);
+  }
+  assert.equal(visit.actor.y,-2,'combat coordinates never leak into the approach or saved hallway');
+});
+
+test('the office remains visible after victory, with no frozen damage, attack or pickup',()=>{
+  const player={x:376,y:268},foe={x:388,y:187,retired:18,resolve:0};
+  const fight={player,frame:{people:[
+    {actor:player,appearance:{kind:'hero',pose:'attack',swing:.3}},
+    {actor:foe,appearance:{kind:'teacher',coach:'turf',pose:'bow',outfit:'stylish'}}
+  ],time:18,mastery:{rays:[]},hurt:true,effects:[{}],shots:[],loot:[{}]}};
+  const last=E.officeResult(fight);
+  assert.equal(last.player,player);
+  assert.deepEqual(last.frame.people.map(a=>a.appearance.pose),['idle','down']);
+  assert.equal(last.frame.people[1].appearance.outfit,'stylish');
+  assert.equal(last.frame.people[1].actor,foe);
+  assert.equal(last.frame.people[0].appearance.swing,0);
+  assert.ok(!last.frame.hurt&&!last.frame.mastery);
+  for(const key of ['effects','loot','shots'])assert.equal(last.frame[key].length,0);
 });

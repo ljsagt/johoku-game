@@ -174,6 +174,27 @@ test('express trips in either direction keep shop, rival and arrival order witho
   }
 });
 
+test('a walker turning around at the gate or station lets a pupil finish the commute before changing sides',()=>{
+  require('../street.js');
+  for(const end of ['gate','station']){
+    const gate=end==='gate',direction=gate?1:-1;
+    const goal={m:gate?R.length:0,side:0};
+    const p=profile({m:goal.m-direction*(gate?.43:.30),side:0,direction});
+    const crowd=JohokuStreet.crowd(),turning=crowd.people[0];
+    Object.assign(turning,{m:goal.m-direction*.1,side:direction*.65,direction:-direction});
+    Object.assign(turning,R.position(turning));
+    assert.ok(distance(R.position(p),turning)>=.68);
+    let event;
+    for(let i=0;i<20&&!event;i++){
+      event=crowd.travel(.05,p,{goal},165*.05);
+      assert.ok(distance(R.position(p),turning)>=.68,'no walking through the passer-by');
+    }
+    assert.equal(event,end,'do not leave the pupil stuck a step away from '+end);
+    for(let i=0;i<140;i++)crowd.step(.05,p);
+    assert.ok(turning.side*direction<0,'the walker changes sides once the way is clear');
+  }
+});
+
 test('a sprint cannot tunnel through an oncoming walker, who steps aside and keeps walking',()=>{
   require('../street.js');
   const p=profile(),crowd=JohokuStreet.crowd();

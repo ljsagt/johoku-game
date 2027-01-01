@@ -36,6 +36,20 @@
     return {street:true,actor,adult,spawns,slide,lane,toStreet,fromStreet,escaped};
   }
 
+  function office(visit){
+    const {floor}=JohokuOffice;
+    const actor={...visit.actor,...floor.fromOffice(visit.actor),moving:false};
+    return {office:true,actor,...floor};
+  }
+
+  function officeResult(fight){
+    // Preserve only the two figures, without a live battle or its last effects.
+    const {player,frame:{time,people}}=fight;
+    const still=people.map(({actor,appearance})=>({actor,appearance:{...appearance,
+      pose:actor===player?'idle':'down',moving:false,swing:0,recoil:0,melee:''}}));
+    return {player,frame:{time,people:still,effects:[],shots:[],loot:[]}};
+  }
+
   // Keep the original combat coordinates even if WebGL changes while a
   // shot is airborne. Re-anchor the projection at the player's actual feet.
   function field(pitch,pupil){
@@ -164,5 +178,5 @@
     }
     return group;
   }
-  globalThis.JohokuEncounters={road,field,corridor,pursuit,rivals,fallen};
+  globalThis.JohokuEncounters={road,field,office,officeResult,corridor,pursuit,rivals,fallen};
 })();

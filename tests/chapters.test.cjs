@@ -29,7 +29,7 @@ test('a club gives a personal technique, independently of the ally sent to help'
 test('walk straight to each teacher, with a single battle instead of a collection loop in the same room',()=>{
   const roster=[
     ['二宮先生','ムチオ先生','サザエさん'],['大塚先生','柔道部顧問','ヒャックマン'],
-    ['近藤先生','ジャミ','ハルオ'],['根上先生','ザビエル',null],
+    ['近藤先生','ジャミ','ハルオ'],['肉','ザビエル',null],
     ['チョウサ先生',null,'ガンダム','倉本先生',null],['ハッタリ先生','ハッタリ先生','肉']
   ];
   const p=S.fresh();
@@ -326,9 +326,9 @@ test('the transfer student on the relay team is the same カノ who helps build 
   const relay=S.nextStage(p);
   assert.equal(relay.kind,'relay');
   assert.match(relay.line,/同級生のカノ/);
-  assert.match(relay.line,/ラグビー部の根上先生/);
+  assert.match(relay.line,/ラグビー部顧問の肉/);
   assert.match(relay.label,/ラグビー/);
-  assert.equal(S.teachers[relay.coach],'根上先生');
+  assert.equal(S.teachers[relay.coach],'肉');
   assert.notEqual(S.teachers[relay.coach],S.teachers.mentor);
   p.stage=2;
   assert.match(S.nextStage(p).line,/同級生のカノ「/);

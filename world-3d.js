@@ -7,12 +7,12 @@
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   function camera(w,h,target,span,turn=0){
     const c=Math.cos(angle+turn),s=Math.sin(angle+turn);
-    const overhead=target.overhead||0, tilt=pitch+.245*overhead;
+    const overhead=target.overhead||0, tilt=target.tilt??pitch+.245*overhead;
     const rise=Math.sin(tilt),flat=Math.cos(tilt);
     const scale=span?w/span:Math.max(Math.min(w/17,h/10.5),w/25,h/20);
     // The portrait dock is two rows tall, with the opening speech above it.
     // Apply the same framing to the 3D camera, overlays and floor picking.
-    const ox=w*.5,oy=h*(w<h*.8?(span?.44:.47):target.short?.49:.57);
+    const ox=w*.5,oy=target.screenY??h*(w<h*.8?(span?.44:.47):target.short?.49:.57);
     const cam=new T.OrthographicCamera(-ox/scale,(w-ox)/scale,oy/scale,-(h-oy)/scale,.1,180);
     function set({x,y,lift=0}){
       target={x,y,lift};
@@ -166,12 +166,13 @@
     const profiles={building:1,prop:2};
     let shadows,profile=0;
     // A door and its shared partitions change together. Bake their meshes
-    // once with the rest of the floor and only toggle them at a threshold.
+    // once with the rest of the floor. Moving furniture can shift its own
+    // meshes, including nameplates and shadows, when the layout changes.
     const filters=[null];
     let part=0;
     function when(show,fn){
       const outer=part,parent=filters[outer];
-      part=filters.push(parent?key=>parent(key)&&show(key):show)-1;
+      part=filters.push(parent?(key,mesh)=>parent(key,mesh)&&show(key,mesh):show)-1;
       try{fn();}finally{part=outer;}
     }
     function cutaway(mode,fn){
@@ -393,7 +394,7 @@
       function select(key=''){
         if(key===selected)return;
         selected=key;
-        for(const {mesh,show} of variants)mesh.visible=show(key);
+        for(const {mesh,show} of variants)mesh.visible=show(key,mesh);
       }
       select();
       // Intersect the line from the pupil's torso to the camera with the
@@ -461,10 +462,10 @@
       const width=Math.round(w*size),height=Math.round(h*size);
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
     }
-    function office(w,h,pixels,visit,p){
+    function office(w,h,pixels,visit,p,duel){
       resize(w,h,pixels);
       officeView??=JohokuOffice3D.create();
-      officeView.draw(renderer,visit,p,w,h);
+      officeView.draw(renderer,visit,p,w,h,duel);
     }
     function start(w,h,hero,turn,span,time,interior,dusk,pixels=1,subject=hero){
       if(officeView){officeView.dispose();officeView=null;lastShadow='';}
@@ -533,5 +534,5 @@
     }
     return {start,layer,person,render,office,dispose};
   }
-  globalThis.JohokuWorld3D={builder,camera,direction,display,hallTurn:-2*angle};
+  globalThis.JohokuWorld3D={builder,camera,direction,display,hallTurn:-2*angle,frontTurn:-angle};
 })();

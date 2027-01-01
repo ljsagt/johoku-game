@@ -37,7 +37,7 @@ def exercise(browser, engine, mode):
             if(fight){
               seen.battle=fight;
               seen.swung||=hero?.pose==='attack';
-              seen.coach||=fight.frame.people.some(a=>a.chief&&a.appearance.kind==='teacher'&&a.appearance.coach==='relay');
+              seen.coach||=fight.frame.people.some(a=>a.chief&&a.appearance.kind==='teacher'&&a.appearance.coach==='turf');
               seen.target=opponents.find(a=>a.pose!=='down')?.tap;
             }
           }
@@ -95,7 +95,7 @@ def exercise(browser, engine, mode):
     assert not page.evaluate('seen.covered'), 'the field sign covered an armband'
     tap(page.evaluate('seen.rival'))
     page.wait_for_function('()=>!!seen.fight && !!seen.swung')
-    assert page.evaluate('seen.walkOnly && seen.fight.frame.leader==="根上先生"')
+    assert page.evaluate('seen.walkOnly && seen.fight.frame.leader==="肉"')
     shot('fight')
     # Flee through the handball end of the pitch, going past the old boundary.
     page.keyboard.down('ArrowDown')
@@ -109,15 +109,25 @@ def exercise(browser, engine, mode):
 
     resume(296.5,151)
     page.wait_for_function('()=>seen.target')
+    assert "肉「６人ずつ２組" in page.locator('#words').inner_text()
+    assert '根上' not in page.locator('#words').inner_text()
     tap(page.evaluate('seen.target'))
     page.wait_for_function('()=>seen.swung')
     page.keyboard.down('Space')
+    checked_order=False
     try:
         for _ in range(140):
             state=page.evaluate("""()=>seen.fight?[seen.fight.areaWait,seen.fight.specialWait,
                                  +health.textContent.split(' ')[1]]:null""")
             if not state:
                 break
+            if not checked_order and page.locator('[data-do=object].emerald').count():
+                page.keyboard.press('v')
+                assert '全員アンカー' in page.locator('dialog[open]').inner_text()
+                page.get_by_role("button",name="最初の人は誰につなぎますか？").click()
+                page.keyboard.up('Space')
+                page.keyboard.down('Space')
+                checked_order=True
             if not state[0]:
                 page.keyboard.press('2')
             if not state[1]:
@@ -128,6 +138,7 @@ def exercise(browser, engine, mode):
     finally:
         page.keyboard.up('Space')
     assert not errors, errors
+    assert checked_order, 'the first encounter has its own relay call'
     assert page.evaluate('seen.walkOnly && seen.coach && seen.stage===1 && seen.battle.status==="won"')
     assert page.evaluate("""()=>seen.trip.fallen.length && seen.trip.fallen.every(p=>
         seen.battle.frame.people.some(({actor})=>actor.retired!=null &&

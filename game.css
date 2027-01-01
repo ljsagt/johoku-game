@@ -44,12 +44,15 @@ small{font-size:12px;font-weight:700}
 #game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=office],[data-view=title]) #frame{inset:calc(var(--header) + var(--top)) 0 calc(var(--footer) + var(--bottom))}
 #game:not([data-view=walk],[data-view=corridor],[data-view=road],[data-view=north],[data-view=sweets],[data-view=office],[data-view=title]) #field{box-shadow:0 0 0 2px #26190f,0 0 0 3px #bb9361,0 0 0 6px #110e0b,0 14px 40px #0a0705ba}
 #game[data-view=office]{background:#060807}
-#game[data-view=office] .profile,#game[data-view=office] #mission::before{display:none}
-#game[data-view=office] #mission{min-width:0;width:auto;margin:0 auto 0 0;padding:6px 10px;background:#080e0cbd;border:0;border-left:2px solid #9f4036;box-shadow:none;color:#e5e1ce}
-#game[data-view=office] #chapter{color:#bdb9a9}
-#game[data-view=office] #detail{color:#c7cfc4}
-#game[data-view=office] #dock button{background:#0f1714e6;color:#dedac8;border-color:#768073;box-shadow:0 2px 12px #000}
-#game[data-view=office] #dock button.primary{background:#421f1be8;border-color:#ba7e65}
+@media(max-width:625px),(max-height:580px){
+  #game[data-view=office][data-combat] #hint{display:none}
+}
+#game[data-view=office]:not([data-combat]) .profile,#game[data-view=office]:not([data-combat]) #mission::before{display:none}
+#game[data-view=office]:not([data-combat]) #mission{min-width:0;width:auto;margin:0 auto 0 0;padding:6px 10px;background:#080e0cbd;border:0;border-left:2px solid #9f4036;box-shadow:none;color:#e5e1ce}
+#game[data-view=office]:not([data-combat]) #chapter{color:#bdb9a9}
+#game[data-view=office]:not([data-combat]) #detail{color:#c7cfc4}
+#game[data-view=office]:not([data-combat]) #dock button{background:#0f1714e6;color:#dedac8;border-color:#768073;box-shadow:0 2px 12px #000}
+#game[data-view=office]:not([data-combat]) #dock button.primary{background:#421f1be8;border-color:#ba7e65}
 #game[data-view=title]{background:#121618}
 #game[data-view=title] :is(header,footer,#toast),#game:not([data-view=title]) #titleScreen,[hidden]{display:none!important}
 #game[data-view=title] #field{cursor:default}
