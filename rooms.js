@@ -174,13 +174,12 @@
     const center=lab&&side?537:480;
     writing(label,center,81,28,232,'#fff7dc',true);
     line('#ffb19d',2,center-86,100,center-8,99,center+83,97,center+55,100);
-    const typo = kind === 'classroom' && year === 5 && label === '高2C組';
     const note = {
-      classroom: lab ? '角砂糖の観察' : studio ? 'J北祭　夜空に金の月を' : typo ? 'パジェロ、糖結注意' : '着実　勤勉　自主',
+      classroom: lab ? '角砂糖の観察　糖結注意' : studio ? 'J北祭　夜空に金の月を' : label==='高2C組' ? '倫理　ないことの証明' : label==='中3F組' ? '化学　酸とアルカリ' : '着実　勤勉　自主',
       shorinjiMatch: '終わったら机を元の位置へ',
       festival: 'ご来場ありがとうございます', infirmary: '手洗い　うがい　早寝早起き'
     };
-    writing(note[kind],center,117,typo?15:13,224,typo?'#ff9884':'#f3d587');
+    writing(note[kind],center,117,lab?15:13,224,lab?'#ff9884':'#f3d587');
     if(lab){
       for(const [a,b] of [[621,76],[630,66]])line('#ffffffae',1.6,a,b,a+21,b,a+21,b+21,a,b+21,a,b);
       for(const x of [621,642])for(const y of [76,97])line('#ffffffae',1.6,x,y,x+9,y-10);
@@ -321,7 +320,7 @@
     box(751, 156, 114, 2, ink);
   }
 
-  function classroomDoor(armed, open, art) {
+  function classroomDoor(open, art) {
     if (art && open) {
       // Slide the left leaf in front of the other; the dark classroom opens onto a bright corridor.
       const w=art.naturalWidth, h=art.naturalHeight;
@@ -342,21 +341,6 @@
       g.drawImage(art,w*.804,h*.026,w*.089,h*.267,846,13,86,141);
       box(845,13,2,141,'#f1c484');
     } else if (!art) slidingDoor(open);
-    if (armed) eraser(808,23);
-  }
-
-  function eraser(x,y) {
-    g.save();
-    g.translate(x,y);
-    g.rotate(.16);
-    box(-20, -10, 40, 21, ink);
-    box(-18, -8, 36, 8, '#ffb746');
-    box(-18, -8, 36, 2, '#fff5b2');
-    box(-17, 1, 34, 7, '#397c9b');
-    box(-5, -9, 10, 10, '#754239');
-    line('#ffed94', 2.5, -26, -7, -32, -13);
-    line('#ffed94', 2.5, 26, -5, 33, -9);
-    g.restore();
   }
 
   function windowBay(x, w, room) {
@@ -2696,7 +2680,7 @@
     g.restore();
   }
 
-  function draw(ctx, kind, { time = 0, year = 1, label, armed = false, open = false, seating = false } = {}) {
+  function draw(ctx, kind, { time = 0, year = 1, label, open = false, seating = false } = {}) {
     if (kind === 'soccer' || kind === 'relay') {
       year = kind === 'soccer' ? 3 : 4;
       kind = 'turf';
@@ -2719,8 +2703,7 @@
     if (seating) {
       const {x,y}=JohokuHall.seating.door;
       if(open)poly(wash(y-88,y,'#ffeaa200','#ffda847d'),x-61,y-88,x+44,y-88,x+49,y,x-49,y);
-      if(armed)eraser(x,y-12);
-    } else if (kind==='classroom') classroomDoor(armed,open,art);
+    } else if (kind==='classroom') classroomDoor(open,art);
     glints(kind, time);
     g.restore();
   }

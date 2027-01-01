@@ -105,7 +105,8 @@ test('only beating the two bullies clears their memory, even after a safe leg, a
   S.streetResult(p,'won');
   p=checkpoint(p);
   assert.equal(p.targeted,false);
-  assert.ok(p.evidence.includes('witness'));
+  assert.ok(p.giveWay,'the victory carries over to the next trip');
+  assert.ok(!('evidence' in p),'a street victory no longer awards a witness');
   S.homeward(p);
   assert.equal(p.rivalType,'yield');
   p=checkpoint(p);
@@ -230,7 +231,7 @@ test('during a street fight passers-by keep clear without disappearing or becomi
 function roadFrame(loaded=false){
   const {runInNewContext}=require('node:vm');
   const {readFileSync}=require('node:fs');
-  const actors=[],text=[],fills=new Set(),cars=[],radial=[];
+  const actors=[],text=[],labels=[],fills=new Set(),cars=[],radial=[];
   const gradient=()=>({addColorStop(){}});
   function createElement(){
     const canvas={ownerDocument:{createElement,getElementById(id){if(loaded&&id==='streetsArt')return {naturalWidth:1536};}}},alpha=[];
@@ -238,7 +239,7 @@ function roadFrame(loaded=false){
       globalAlpha:1,save(){alpha.push(this.globalAlpha);},restore(){this.globalAlpha=alpha.pop();},
       canvas,createLinearGradient:gradient,createRadialGradient(...args){radial.push(args);return gradient();},
       getTransform:()=>({a:1}),createPattern:()=>({setTransform(){}}),createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
-      measureText:()=>({width:48}),fillText(msg){text.push(msg);},
+      measureText:()=>({width:48}),fillText(msg,x,y){text.push(msg);labels.push({msg,x,y});},
       fillRect(){fills.add(this.fillStyle);}
     },{get:(target,k)=>target[k]??(()=>{})});
     canvas.getContext=()=>ctx;
@@ -251,7 +252,7 @@ function roadFrame(loaded=false){
   };
   runInNewContext(readFileSync(require.resolve('../town.js'),'utf8'),world);
   const ctx=createElement().getContext('2d');
-  return {actors,text,fills,cars,radial,draw:(p,hero,mode='road')=>world.JohokuTown.draw(ctx,960,640,p,mode,hero)};
+  return {actors,text,labels,fills,cars,radial,town:world.JohokuTown,draw:(p,hero,mode='road')=>world.JohokuTown.draw(ctx,960,640,p,mode,hero)};
 }
 
 test('passing the same blocks twice reuses the painted shadows while retaining the full-screen light',()=>{
@@ -333,6 +334,34 @@ test('the 2D road keeps the same pedestrians, enemy positions and dash warning t
   paint();
   const occluder=actors.find(a=>a.kind==='passer');
   assert.ok(occluder.alpha>0&&occluder.alpha<1,'the hero stays visible behind a nearer fighter');
+});
+
+test('on the classic road Omura remains solid and tappable from head to feet after closing to punch range',()=>{
+  const {draw,actors,town,labels}=roadFrame();
+  const p=profile({m:R.shopTurn,direction:-1}),at=R.position(p);
+  const player={x:480,y:332},senior={x:542,y:334,resolve:91,max:180};
+  const fight={player,frame:{time:3,people:[
+    {actor:player,appearance:{kind:'hero',pose:'guard',dir:0,year:1}},
+    {actor:senior,appearance:{kind:'enemy',omura:true,pose:'attack',dir:Math.PI,year:6,variant:5}}
+  ],effects:[{x:player.x,y:player.y-32,text:'−14',age:0,life:.5}],shots:[]}};
+  const encounter={omura:true,actor:player,
+    toStreet:a=>({x:at.x+(a.x-player.x)/66,y:at.y+(a.y-player.y)/66}),
+    fromStreet:a=>({x:player.x+(a.x-at.x)*66,y:player.y+(a.y-at.y)*66})};
+  const walker={m:p.m,x:at.x+2.45,y:at.y+.6,kind:'passer',dir:.2,variant:19};
+  draw(p,{time:3,dir:0,crowd:{people:[walker]},fight,encounter});
+  const a=actors.find(a=>a.kind==='hero'),b=actors.find(a=>a.omura);
+  assert.equal(b.alpha,1,'the senior is the target, not a translucent pedestrian');
+  const passer=actors.find(u=>u.kind==='passer'&&u.variant===19);
+  assert.ok(passer.alpha>0&&passer.alpha<1,'a bystander in front of the senior should not hide his punch');
+  assert.ok(labels.find(l=>l.msg==='−14').y<a.y-84,'damage numbers float above both pupils and the resolve bar');
+  const dx=b.x-a.x+.39*(b.y-a.y),dy=b.y-a.y;
+  assert.ok(dx>=24&&dx<35,'keep two readable silhouettes without moving them out of reach');
+  const foot=640*.53+dy;
+  for(const y of [foot,foot-36,foot-65]){
+    const hit=town.streetPoint(480+dx,y,encounter,fight);
+    assert.deepEqual([hit.x,hit.y],[senior.x,senior.y]);
+  }
+  assert.ok(town.streetPoint(430,foot,encounter,fight).x<player.x,'paving remains walkable');
 });
 
 test('oncoming pedestrians choose a free shoulder even at the inside of a sharp corner',()=>{

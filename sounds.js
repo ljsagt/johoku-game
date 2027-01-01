@@ -6,7 +6,7 @@
   const levels = {
     chalk: .095, door: .145, crunch: .108, stamp: .126, foot: .073,
     whistle: .052, dust: .086, hit: .116, tap: .062, drive: .105, blast: .17,
-    rattle: .095, scrape: .083, echo: .046, distant: .032, ledger: .064, drip: .047, breath: .058, hum: .034
+    rattle: .095, scrape: .083, echo: .046, distant: .032, ledger: .064, drip: .047, breath: .058, scream: .094, hum: .034
   };
 
   // Each recording has its own noise source, independent of the game's random events.
@@ -73,7 +73,8 @@
     }
 
     function record(cue) {
-      const sound = context.createBuffer(1, samples(cue === 'blast' ? 1.5 : cue === 'hum' ? 3 : cue === 'breath' ? 1.32 : .42), rate);
+      const duration = cue === 'blast' ? 1.5 : cue === 'hum' ? 3 : cue === 'breath' || cue === 'scream' ? 1.32 : .42;
+      const sound = context.createBuffer(1, samples(duration), rate);
       const d = sound.getChannelData(0);
       const noise = texture(841 + cue.charCodeAt(0) * 97 + cue.length);
       switch (cue) {
@@ -90,6 +91,29 @@
           layer(d,.032,.368,(t,u)=>.35*Math.sin(Math.PI*u)**2*
             Math.sin(turn*(1570*t-68*t*t)+.74*Math.sin(turn*27*t)));
           break;
+        case 'scream': {
+          // A breath breaks into a ragged "waa". Only the lower vowel
+          // resonances carry through the door, followed by a short echo.
+          const throat=resonance(490,.002),open=resonance(870,.0018),mouth=resonance(1310,.0013);
+          let phase=0,jitter=1;
+          layer(d,.012,.68,(t,u)=>{
+            const widen=Math.min(1,t*9);
+            const pitch=164+236*widen+53*Math.sin(5*t)-190*u**4+9*Math.sin(34*t)+6*Math.sin(79*t);
+            phase+=pitch*jitter/rate;
+            let pulse=(noise()-.5)*.121;
+            if(phase>=1){
+              phase-=1;jitter=.963+.074*noise();
+              pulse+=.39+.87*noise();
+            }
+            const vowel=(1-.8*widen)*throat(pulse)+widen*open(pulse)+.46*mouth(pulse);
+            return Math.min(1,t*24,(1-u)*11)*vowel;
+          });
+          for(const [lag,gain] of [[.052,.37],[.083,.29],[.164,.16]]){
+            const delay=samples(lag);
+            for(let i=delay;i<d.length;i++)d[i]+=gain*d[i-delay];
+          }
+          break;
+        }
         case 'ledger':
           // The second cover shuts a fraction of a second after the first.
           for(const [at,level] of [[0,1],[.232,.58]]){

@@ -69,7 +69,7 @@ test('the first chemistry room has a labelled tray and separate lab benches in t
   calls.length=0;
   JohokuRooms.draw(g,'classroom',{label:'第1化学室',year:5,seating:true});
   const words=calls.filter(([op])=>op==='fillText').map(c=>c[1]);
-  assert.ok(words.includes('第1化学室')&&words.some(w=>w.includes('角砂糖')));
+  assert.ok(words.includes('第1化学室')&&words.some(w=>w.includes('角砂糖')&&w.includes('糖結注意')));
   assert.ok(!words.includes('日'));
   const seat={x:246,y:185,tile:3};
   JohokuHallArt.desk(g,{...seat,lab:true});
@@ -120,9 +120,10 @@ test('exploration and battle share a side board and near exit, while dialogue ke
   JohokuRooms.draw(g,'classroom',{label,seating:true,armed:true});
   assert.ok(calls.some(([op,img])=>op==='drawImage'&&img===bg));
   assert.ok(!calls.some(([op])=>op==='setTransform'),'same cached backdrop at combat start');
-  assert.ok(calls.some(([op,x,y])=>op==='translate'&&x===158&&y>530),'eraser at the near door');
+  assert.ok(!calls.some(([op,x,y])=>op==='translate'&&x===158&&y>530),'old armed flags cannot put an eraser above the near door');
   calls.length=0;
-  JohokuRooms.draw(g,'classroom',{label,open:true});
+  JohokuRooms.draw(g,'classroom',{label,open:true,armed:true});
+  assert.ok(!calls.some(([op,x,y])=>op==='translate'&&x===808&&y===23),'the dialogue door stays clear, too');
   assert.ok(calls.some(([op,s,x])=>op==='fillText'&&s===label&&x===480),'front-facing dialogue board');
   assert.ok(!calls.some(([op,s])=>op==='fillText'&&s==='廊下'));
 });

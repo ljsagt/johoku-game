@@ -14,20 +14,22 @@ with sync_playwright() as pw:
         page.on("pageerror",lambda e:errors.append(str(e)))
         observe(page)
         page.goto(url)
-        for mode in ("2d","3d"):
-            page.evaluate("""()=>{
-                // The senior's physics lesson has the longest teacher introduction.
-                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,level:10,stage:1,place:'corridor',
-                    hp:350,maxHp:350,hall:{label:'高3I組'}});
+        # Both teachers use the centre aisle. A longer line must not hide the second teacher's head.
+        for mode,stage in [("3d",2),("2d",2),("2d",1),("3d",1)]:
+            teacher,move=("ハッタリ先生","λ減衰波") if stage==1 else ("ヨーサン先生","アンケート")
+            page.evaluate("""stage=>{
+                const hp=stage===1?125:130;
+                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,level:8,stage,place:'corridor',
+                    hp,maxHp:hp,hall:{label:'高3I組'}});
                 localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
-            }""")
+            }""",stage)
             page.reload()
             page.get_by_role("button",name="2D 軽量" if mode=="2d" else "3D 立体").tap()
             page.get_by_role("button",name="続きから").tap()
             page.get_by_role("button",name="高3I組に入る").tap()
             caption = page.locator("#game[data-combat] #speech")
             caption.wait_for()
-            assert "ハッタリ先生" in caption.inner_text() and "作戦" in caption.inner_text()
+            assert teacher in caption.inner_text() and "作戦" in caption.inner_text()
             for w,h in [(390,844),(820,1180),(1280,800),(844,390),(480,320),(568,320),(320,568)]:
                 page.set_viewport_size({"width":w,"height":h})
                 page.wait_for_timeout(250)
@@ -52,7 +54,7 @@ with sync_playwright() as pw:
                         q.bottom<=r.bottom+1 && q.right<=r.right+1;
                     const ink=document.createRange();
                     const tactic=words.querySelector('strong');
-                    if(!tactic||!tactic.textContent.includes('予告線')||
+                    if(!tactic||!tactic.textContent.includes(words.textContent.includes('ヨーサン先生')?'アンケート':'予告線')||
                         getComputedStyle(tactic).color===getComputedStyle(words).color)return false;
                     ink.selectNodeContents(words.firstChild);
                     const bottom=ink.getBoundingClientRect().bottom;
@@ -65,7 +67,7 @@ with sync_playwright() as pw:
                             return [...ink.getClientRects()].every(within);
                         }));
                     // A pickup notification may arrive during the opening line.
-                    const message=document.createTextNode('弁当 ＋１');
+                    const message=document.createTextNode('弁当は満杯');
                     toast.append(message);
                     const clearNotice=clear(toast)&&rect(toast).bottom<rect(dock).top;
                     message.remove();
@@ -76,17 +78,33 @@ with sync_playwright() as pw:
                         [mission,document.querySelector('.profile'),menu,lens,dock].every(clear) &&
                         s.contains(document.elementFromPoint(x,y)) &&
                         (!player||head[1]>r.bottom && document.elementFromPoint(...f.screen(player))===field);
-                }"""), (engine,mode,w,h,"the portrait, words and 作戦 must fit above the player")
+                }"""), (engine,mode,teacher,w,h,"the portrait, words and 作戦 must fit above the player")
             box=page.locator("#more").bounding_box()
             page.touchscreen.tap(box["x"]+box["width"]/2,box["y"]+box["height"]/2)
-            assert "λ減衰波" in page.locator("dialog[open]").inner_text()
+            assert move in page.locator("dialog[open]").inner_text()
             page.get_by_role("button",name="戻る",exact=True).tap()
             page.set_viewport_size({"width":568,"height":320})
-            page.keyboard.press("4")
             page.keyboard.press("0")
             page.keyboard.down("Space")
             try:
-                page.locator("#game:not([data-combat]) #speech").wait_for(timeout=30000)
+                page.locator("#location").filter(has_text=teacher+"を倒せ").wait_for()
+                for _ in range(100):
+                    state=page.evaluate("""()=>game.hasAttribute('data-combat') ? [
+                        ...health.textContent.match(/[0-9]+/g).map(Number),
+                        !!dock.querySelector('[data-do=area]:enabled'),
+                        !!dock.querySelector('[data-do=special]:enabled')
+                    ] : null""")
+                    if not state:
+                        break
+                    hp,maximum,area,special=state
+                    if maximum-hp >= 40:
+                        page.keyboard.press("4")
+                    if area:
+                        page.keyboard.press("2")
+                    if special:
+                        page.keyboard.press("5")
+                    page.wait_for_timeout(300)
+                page.locator("#game:not([data-combat]) #speech").wait_for()
             finally:
                 page.keyboard.up("Space")
             assert page.locator("#more").inner_text()=="顛末"
@@ -106,6 +124,6 @@ with sync_playwright() as pw:
                         button.bottom<=innerHeight && s.scrollWidth<=s.clientWidth+1;
                 }"""),(mode,w,h,"the teacher’s verdict should also appear in the top half")
             assert not errors,errors
-            print("PASS",engine,mode,"upper-half battle and victory dialogue")
+            print("PASS",engine,mode,teacher,"upper-half battle and victory dialogue")
         page.close()
         browser.close()

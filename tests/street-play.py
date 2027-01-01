@@ -62,6 +62,7 @@ with sync_playwright() as pw:
             assert page.evaluate("seen.targets") == (["passer"] if adult else ["rival", "rival"])
             assert page.evaluate("seen.start") == threat
             assert saved()["m"] == saved()["threat"] == threat
+            assert not page.locator("#dock [data-do=object], #dock [data-do=law], #dock [data-do=door]").count()
 
         def finish(*keys):
             for key in keys:
@@ -124,7 +125,7 @@ with sync_playwright() as pw:
         resume()
         battle(212)
         p = finish("Space")
-        assert page.evaluate("seen.attack") and "witness" in p["evidence"]
+        assert page.evaluate("seen.attack")
         assert p["money"] == 501 and p["giveWay"] and not p["targeted"]
         assert p["encounters"] == 1
         page.wait_for_function("() => !frame3D.state.fight")
@@ -133,7 +134,7 @@ with sync_playwright() as pw:
         # An unrelated adult on the homeward trip must not reset the bullies' memory.
         approach((339, 323), rivalType="adult", targeted=True)
         p = finish("Space")
-        assert page.evaluate("seen.attack") and "witness" in p["evidence"]
+        assert page.evaluate("seen.attack")
         assert p["targeted"] and not p["giveWay"] and p["money"] == 501 and p["encounters"] == 0
         page.wait_for_function("() => !frame3D.state.fight")
         assert page.evaluate("frame3D.people.filter(a=>a.pose==='down').map(a=>a.kind)")==["passer"]
@@ -154,7 +155,7 @@ with sync_playwright() as pw:
         approach((225, 241))
         p = finish("ArrowUp")
         assert p["m"] <= 233 and p["targeted"] and p["money"] == 501
-        assert "witness" not in p["evidence"] and not p["giveWay"]
+        assert p["encounters"] == 1 and not p["giveWay"]
         page.close()
         browser.close()
         print("PASS", engine, "street combat, checkpoint, adult, persistent loss and escape", flush=True)

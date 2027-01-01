@@ -132,7 +132,7 @@ with sync_playwright() as pw:
         assert points and points[-1][1]-points[0][1]>100, "the camera must still turn smoothly"
         assert all(hit=="field" for _,_,hit in points),[p for p in points if p[2]!="field"]
         page.locator("#speech").tap()
-        page.locator("dialog[open] h2",has_text="近藤先生").wait_for()
+        page.locator("dialog[open] h2",has_text="チョウサ先生").wait_for()
         page.get_by_role("button",name="戻る",exact=True).tap()
         page.touchscreen.tap(*points[-1][:2])
         page.wait_for_function("""()=>{

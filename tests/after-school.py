@@ -84,7 +84,7 @@ with sync_playwright() as playwright:
     page.set_viewport_size({"width":820,"height":1180})
     page.evaluate("""() => {
         const pupil = JohokuSchool.fresh();
-        Object.assign(pupil, {name: '部員', place: 'campus', tidy: true, hp: 40, year: 5, money: 1200,
+        Object.assign(pupil, {name: '部員', place: 'campus', tidy: true, hp: 40, year: 5, money: 1200, bento: 2,
             memories:['chemistry','rugby','omura']});
         localStorage.setItem('johoku.rokunen.v1', JSON.stringify(pupil));
     }""")
@@ -110,9 +110,11 @@ with sync_playwright() as playwright:
     facility("canteen")
     tap("食券を買う")
     assert "J北弁当" in text() and "柔道着" not in text()
+    assert "弁当 2/3" in text()
+    assert page.get_by_role("button",name="母の二段弁当",exact=False).is_disabled()
     tap("J北弁当",False)
     at_door("食堂")
-    assert data()["bento"]==4
+    assert data()["bento"]==3
     for yard in ["中学棟の中庭","高校棟の中庭"]:
         detour(yard)
         facility("junior" if yard.startswith("中") else "senior")
@@ -234,8 +236,7 @@ with sync_playwright() as playwright:
         speech=page.locator("#game[data-view=study][data-combat] #speech")
         speech.wait_for()
         assert not page.locator("dialog[open]").count()
-        assert name in page.locator("#location").inner_text()
-        assert "弁護士" not in page.locator("#dock").inner_text()
+        assert name+"の先輩を倒せ" in page.locator("#location").inner_text()
         speech.tap()
         assert name in text() and "手合わせ" in text()
         tap("戻る")

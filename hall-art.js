@@ -479,7 +479,7 @@
       return;
     }
     const room=H.room(inside.label);
-    JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,armed:inside.armed,seating:!!inside.seating});
+    JohokuRooms.draw(g,inside.floor,{time,year:room?.year||p.year,label:inside.label,seating:!!inside.seating});
     for(const a of inside.fallen||[])JohokuPeople.draw(g,a.x,a.y,a);
     if(!room){
       if(inside.partner){

@@ -47,7 +47,7 @@ with sync_playwright() as playwright:
             if (text.includes('帰宅部の卒業アルバム')) window.albumCaption = text;
             if (this.canvas.id==='field') {
                 facultyNames.add(text);
-                if (['チョウサ先生','ハッタリ先生','柔道部顧問'].includes(text))
+                if (['チョウサ先生','マガラ先生','ハッタリ先生','柔道部顧問'].includes(text))
                     nameWidths[text]=Math.min(this.measureText(text).width,args[2]??Infinity);
             }
             if (String(text).includes('点Ｐ')) window.mathCaption = true;
@@ -67,10 +67,10 @@ with sync_playwright() as playwright:
     page.locator("#field").tap()
     tap("前へ")
     location("先生たちの得意技")
-    assert page.evaluate("""['大塚先生','近藤先生','ムチオ先生','チョウサ先生','根上先生','ハルオ'].every(n=>facultyNames.has(n))""")
-    assert page.evaluate("facultyPictures.has('instructorsArt') && facultyPictures.has('mentorArt') && facultyPictures.has('negamiArt') && facultyPictures.has('haruoArt')")
+    assert page.evaluate("""['大塚先生','マガラ先生','ムチオ先生','チョウサ先生','サザエ','ハルオ'].every(n=>facultyNames.has(n))""")
+    assert page.evaluate("facultyPictures.has('instructorsArt') && facultyPictures.has('sazaeArt') && facultyPictures.has('otsukaArt') && facultyPictures.has('magaraArt') && !facultyNames.has('近藤先生') && facultyPictures.has('mentorArt') && !facultyPictures.has('negamiArt') && !facultyNames.has('根上先生') && facultyPictures.has('haruoArt')")
     # Portrait frames end 67 px left of the name centre. Leave 5 px clearance.
-    assert page.evaluate("Object.keys(nameWidths).length===3 && Object.values(nameWidths).every(w=>w<=124)"),page.evaluate('nameWidths')
+    assert page.evaluate("Object.keys(nameWidths).length===4 && Object.values(nameWidths).every(w=>w<=124)"),page.evaluate('nameWidths')
     assert covered()
     tap("全景図")
     location("校内全景")

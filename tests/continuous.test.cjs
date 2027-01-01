@@ -21,7 +21,7 @@ test('the outdoor encounter preserves position, facing and gait on the campus ev
   for(const id of ['junior','senior','budo','gate','passage','common','car'])assert.equal(P.near(W.spots.find(s=>s.id===id)),false);
 });
 
-test('an armband student tapped from outside the field stays at that spot until the player approaches',()=>{
+test('a club member tapped from outside the field stays at that spot until the player approaches',()=>{
   const t=W.create({x:305,y:166}),w=1024,h=730;
   assert.ok(!P.near(t.actor));
   for(const kind of ['soccer','relay','turf']){
@@ -462,15 +462,16 @@ test('older pupils and their leader start in open aisles, never on a desk',()=>{
   assert.ok(side.some(x=>x<200)&&side.some(x=>x>760));
 });
 
-test('from the back aisle an interact order reaches the lower doorway and stops inside',()=>{
+test('from the back aisle use leads to the classroom board, never to a trap',()=>{
   const space=H.study('中2E組');
   Object.assign(space.actor,{x:870,y:235});
   const profile={...S.fresh(),year:2,hp:500,maxHp:500};
   const battle=C.create({profile,kind:'classroom',year:2,practice:true,label:space.label,space});
-  assert.ok(battle.act('door'));
-  for(let i=0;i<300&&!battle.armed;i++)battle.step(1/60);
-  assert.ok(battle.armed||battle.doorWait>0);
-  assert.ok(Math.hypot(battle.player.x-158,battle.player.y-511)<27);
+  profile.chalk=0;
+  assert.ok(!battle.act('door')&&battle.act('use'));
+  for(let i=0;i<300&&!profile.chalk;i++)battle.step(1/60);
+  assert.equal(profile.chalk,12);
+  assert.ok(Math.hypot(battle.player.x-space.seating.board.x,battle.player.y-space.seating.board.y)<27);
   assert.ok(space.walkable(battle.player.x,battle.player.y));
 });
 
@@ -493,7 +494,7 @@ test('a held unarmed attack follows the rotated aisles through story and practic
 });
 
 test('a full classroom fight creates room for the teacher’s signature shot even when the pupil holds attack',()=>{
-  for(const [year,level,type] of [[1,1,'roster'],[3,4,'dodge'],[5,7,'pen']]){
+  for(const [year,level,contact,type] of [[1,1,'wipe','odor'],[3,4,'fists','pen'],[5,7,'fists','logic']]){
     const lesson=S.stages[year-1][0],space=H.study(lesson.room);
     const profile={...S.fresh(),year,level};
     const game=C.create({kind:'classroom',year,label:lesson.room,space,profile});
@@ -504,15 +505,35 @@ test('a full classroom fight creates room for the teacher’s signature shot eve
       if(!teacher)continue;
       const {actor,appearance}=teacher;
       assert.ok(space.walkable(actor.x,actor.y),'teachers have to stay in a real aisle');
-      seen.add(appearance.melee);
+      if(['fists','kick','wipe'].includes(appearance.melee)){
+        assert.equal(appearance.melee,contact,'changing distance cannot add another close attack');
+        seen.add(appearance.melee);
+      }
       for(const shot of game.frame.shots)if(shot.source===actor)seen.add(shot.type);
-      if(['fists','kick',type].every(move=>seen.has(move)))break;
     }
-    for(const move of ['fists','kick',type])assert.ok(seen.has(move),lesson.name+' should show '+move);
+    assert.deepEqual(seen,new Set([contact,type]),lesson.name+' must use just its two moves');
   }
 });
 
-test('the 3D trap shows the true trigger radius and falls from the lower lintel toward the visitor',()=>{
+test('Omura’s 3D damage numbers rise above his name while the hit spark stays on the punch',()=>{
+  require('../encounters.js');
+  const p=Object.assign(S.fresh(),{m:JohokuRoute.shopTurn,direction:-1});
+  const encounter=JohokuEncounters.road(p,true),fight=C.create({profile:p,year:1,kind:'street',space:encounter});
+  const frame=fight.frame,senior=frame.people[1].actor;
+  const fx={type:'burst',x:senior.x,y:senior.y-34,age:0,life:.69,text:'−10',radius:40};
+  frame.effects=[fx];
+  const g=canvas(),labels={},sparks=[];
+  g.fillText=(text,x,y)=>labels[text]=y;
+  g.arc=(x,y)=>sparks.push(y);
+  const project=(p,z=0)=>({x:p.x,y:360-z*45});
+  JohokuCombat3D.draw({g,w:960,h:600,area:{to:p=>p},project,scale:55,
+    visible:()=>true,person(){},ring(){},hit(){}
+  },{fight:{player:fight.player,frame},encounter});
+  assert.ok(labels[fx.text]<=labels['大村先輩']-20,'damage must not cover either face or the senior’s name');
+  assert.ok(sparks.includes(project(fx,.87).y));
+});
+
+test('a stale trap option cannot draw a 3D trigger or drop an eraser on a student',()=>{
   require('../combat-3d.js');
   const space=H.study('中1A組'),g=canvas();
   const fight=C.create({profile:S.fresh(),kind:'classroom',year:1,label:space.label,space,armed:true});
@@ -524,19 +545,16 @@ test('the 3D trap shows the true trigger radius and falls from the lower lintel 
     person(){},ring(){},tag(){},hit(){}
   },{fight,inside:space});
   draw();
-  const {threshold,door}=space.seating;
+  const {threshold}=space.seating;
   const ring=line.filter(p=>Math.abs(Math.hypot(p.x-threshold.x,p.y-threshold.y)-85)<.001);
-  assert.ok(ring.length>=30,'the trigger zone is shown before an enemy steps inside');
+  assert.equal(ring.length,0);
   const visitor=fight.frame.people[1].actor;
   Object.assign(visitor,{x:128,y:461});
   fight.step(1/60);
   line.length=0;
   draw();
-  assert.ok(!fight.armed);
-  assert.ok(Math.hypot(drops[0].x-door.x,drops[0].y-door.y)<10,'drop animation begins at the door');
-  fight.step(.31);
-  draw();
-  assert.ok(Math.hypot(drops[1].x-visitor.x,drops[1].y-visitor.y)<20,'ends above the actual visitor');
+  assert.ok(!fight.frame.trap&&!fight.frame.effects.some(f=>f.type==='drop'));
+  assert.equal(visitor.resolve,visitor.max);
 });
 
 test('the 3D fight shares the existing walker, timings and punch pose without ticking twice',()=>{
@@ -544,7 +562,7 @@ test('the 3D fight shares the existing walker, timings and punch pose without ti
   const fight=C.create({profile:p,kind:'classroom',year:1,label:space.label,space});
   const initial=fight.frame;
   assert.equal(initial.people[0].actor,space.actor);
-  assert.equal(initial.people.length,3,'the protagonist and the two armband pupils');
+  assert.equal(initial.people.length,3,'the protagonist and the two challenging pupils');
   assert.equal(initial.people[0].appearance.year,p.year);
   for(let i=0;i<120&&!fight.frame.people[0].appearance.swing;i++)fight.step(1/60,{fire:true});
   const first=fight.frame;
@@ -579,7 +597,7 @@ test('club practice starts on the floor that the student entered and keeps both 
   }
 });
 
-test('a tap on a relay armband still targets the rendered opponent instead of a checkpoint',()=>{
+test('a tap on a relay opponent still targets the rendered opponent instead of a checkpoint',()=>{
   const trip=atField(),profile={...S.fresh(),year:4};
   const people=[],labels=[],g=pitchCanvas,w=1080,h=680;
   const prepare=observePitch({profile,lettering:labels});

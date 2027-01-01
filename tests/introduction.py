@@ -40,6 +40,7 @@ with sync_playwright() as pw:
                 page.set_viewport_size({"width":w, "height":h})
                 # Measure before a runner can automatically scroll a hidden button into view.
                 assert dialog.evaluate("""s => s.clientWidth === s.scrollWidth &&
+                    s.querySelector('.sheetText').scrollWidth<=s.querySelector('.sheetText').clientWidth &&
                     [...s.querySelectorAll('.choices button')].every(b => {
                         const r=b.getBoundingClientRect();
                         return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
@@ -83,21 +84,39 @@ with sync_playwright() as pw:
         chapter = page.locator("#chapter").inner_text()
         assert "中1A組" in chapter and "帰宅部" in chapter
         assert "二宮先生の見学者名簿" in page.locator("#location").inner_text()
-        for term in ("隣の席の小川", "ラグビー部", "二宮先生", "全員入部", "腕章", "名簿", "作戦"):
+        for term in ("隣の席の小川", "ラグビー部", "二宮先生", "全員入部", "名簿を取り返そう", "作戦"):
             assert term in speech.inner_text(), term
         speech.tap()
         story = dialog.inner_text()
         for term in ["入試","北野","部活","小川","ラグビー部","ニノキン","二宮先生の見学者名簿",
-                     "全員入部","腕章","移動","長押し","範囲技","所属技","口答え","黒板消し","誘い込","没収"]:
+                     "全員入部","移動","長押し","範囲技","所属技","予告なし","横にかわす","没収"]:
             assert term in story, (term,story)
+        assert "黒板消しアタック" in story and "脇の匂い" in story
         check_buttons()
         tap("戻る")
         page.keyboard.press("Escape")
         tap("遊び方")
-        for term in ["素手","チョーク","弁当","黒板消し","没収","威勢","口答え","範囲技","所属技"]:
-            assert term in dialog.inner_text(), term
-        assert "パチンコ" not in dialog.inner_text()
+        guide_text = dialog.inner_text()
+        for term in ["素手","チョーク","弁当は最大3個","黒板消しなどの近接武器","没収","相手を倒せば勝利","範囲技","所属技"]:
+            assert term in guide_text, term
+        for term in ("パチンコ","腕章","口答え","弁護士","黒板消しをセット","威勢を削れ"):
+            assert term not in story+guide_text, term
         check_buttons()
+        tap("先生の技一覧")
+        assert dialog.get_by_role("row").count()==16  # 15 opponents and one header
+        for instructor,near,far in [("マガラ先生","痛くも痒くもない格闘","論理破綻している理詰め"),("ヨーサン先生","プラスα","アンケート")]:
+            row=dialog.get_by_role("row").filter(has_text=instructor).inner_text()
+            assert near in row and far in row,row
+        assert "近距離" in dialog.inner_text() and "遠距離" in dialog.inner_text()
+        assert "予告なし" in dialog.inner_text() and "点呼タックル" in dialog.inner_text()
+        assert all(term in dialog.inner_text() for term in ("高３の変身後","三連パス","連帯責任"))
+        assert dialog.evaluate("""s=>[...s.querySelectorAll('tbody tr')].every((row,i)=>{
+            const [id,m]=Object.entries(JohokuCombat.teacherMoves)[i];
+            return row.cells[0].innerText===JohokuSchool.teachers[id] &&
+              row.cells[1].innerText===m.near && row.cells[2].innerText===m.far;
+        })""")
+        check_buttons()
+        tap("しおりへ戻る")
         tap("メニューへ")
         tap("廊下へ戻る")
         view("corridor")
@@ -135,6 +154,7 @@ with sync_playwright() as pw:
         # Ignore the optional instructions. Combat ends on the same classroom floor.
         page.keyboard.down("Space")
         try:
+            page.locator("#location").filter(has_text="二宮先生を倒せ").wait_for()
             page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=48000)
         finally:
             page.keyboard.up("Space")

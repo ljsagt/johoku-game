@@ -844,7 +844,7 @@
   }
   function point(trip,w,h,x,y,rivals=[]){
     const cam=camera(trip.actor,w,h);
-    // As in the 3D view, a visible armband takes priority over a sign.
+    // As in the 3D view, a visible opponent takes priority over a sign.
     let nearest,score=Infinity;
     for(const rival of rivals){
       const q=cam.project(rival,.8);

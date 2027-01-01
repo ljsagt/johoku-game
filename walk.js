@@ -101,6 +101,7 @@
     return Object.assign(step,next,{time,t,moving,run,dir,offset});
   }
   const onLanding=a=>a.x>=atrium.x&&a.x<=atrium.x+atrium.w&&a.y>=atrium.y&&a.y<=atrium.y+atrium.h;
+  const onStairs=a=>a.x>=steps.x-3&&a.x<=steps.x+steps.w+3&&a.y>=steps.y-3&&a.y<=steps.y+steps.h+3;
   function sideDoor(a){
     if(onLanding(a)){
       if(a.x<=upper.common.x+7)return upper.common;
@@ -297,7 +298,7 @@
     }
     const {x,y}=saved||byId.gate;
     const actor={x,y,moving:false,dir:-Math.PI/2,phase:0};
-    let path=[];
+    let path=[],untilChallenge=16;
     function stop(){path=[];actor.moving=false;}
     function pick(x,y){
       const side=sideDoor({x,y});
@@ -314,8 +315,10 @@
       path=route||[];
       return !!route;
     }
-    function step(dt,{x,y,run=false}){
+    function step(dt,{x,y,run=false,guided=false}){
       const speed=(run?94:58)*dt;
+      const goal=path.at(-1);
+      const protectedRoute=guided||goal?.guide||goal?.id||goal?.rival;
       actor.moving=false;
       let next,arrived;
       if(x||y){
@@ -359,14 +362,29 @@
       if(next){
         const d=distance(actor,next);
         actor.moving=d>.001;
+        if(protectedRoute||arrived||onField(next)||onStairs(next)||onLanding(next))untilChallenge=Math.max(16,untilChallenge);
+        else untilChallenge-=d*unit;
         if(actor.moving)actor.dir=Math.atan2(next.y-actor.y,next.x-actor.x);
         actor.phase+=d*.2;
         actor.x=next.x;actor.y=next.y;
       }
       return arrived;
     }
-    return {actor,spots:places,disengaged:!!saved&&start.disengaged===true,step,go,stop,pick,get path(){return path;},get goal(){return path.at(-1)||null;},
+    // A free walk between buildings may draw a classmate. Look for an
+    // unobstructed approach without putting him in a doorway or on the field.
+    function challenge(year,random=Math.random){
+      if(!actor.moving||untilChallenge>0||places.some(p=>distance(p,actor)<13))return;
+      untilChallenge=16;
+      if(random()>=.22)return;
+      for(const turn of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+        const dir=actor.dir+turn,pt={x:actor.x+9*Math.cos(dir),y:actor.y+9*Math.sin(dir)};
+        if(!walkable(pt.x,pt.y)||!clear(actor,pt)||onField(pt)||onStairs(pt)||onLanding(pt)||places.some(p=>distance(p,pt)<9))continue;
+        untilChallenge=32;
+        return {...pt,year,variant:year,phase:0};
+      }
+    }
+    return {actor,spots:places,disengaged:!!saved&&start.disengaged===true,step,go,stop,pick,challenge,get path(){return path;},get goal(){return path.at(-1)||null;},
       get near(){return sideDoor(actor)||places.find(s=>distance(actor,s)<13);}};
   }
-  globalThis.JohokuWalk={create,spots,walkable,car,upper,onLanding,onField,sidestep,unit,fixtures,fieldView,pitchToWorld,worldToPitch};
+  globalThis.JohokuWalk={create,spots,walkable,clear,plan,car,upper,onLanding,onStairs,onField,sidestep,unit,fixtures,fieldView,pitchToWorld,worldToPitch};
 })();

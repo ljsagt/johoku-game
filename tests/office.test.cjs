@@ -2,6 +2,29 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 for(const f of ['route','school','campus','walk','hallway'])require('../'+f+'.js');
 const H=JohokuHall;
+test('each old rule stays visible below its replacement, crossed out twice in red',()=>{
+  require('../office.js');
+  const words=new Map(),slashes=[];
+  let start,end;
+  const g=new Proxy({
+    createLinearGradient(){return {addColorStop(){}};},
+    fillText(s,x,y){words.set(s,{x,y});},
+    moveTo(x,y){start={x,y};},lineTo(x,y){end={x,y};},
+    stroke(){if(this.strokeStyle==='#c83628')slashes.push([start,end]);}
+  },{get:(o,k)=>o[k]??(()=>{})});
+  JohokuOffice.banner(g);
+  assert.ok(!words.has('体罰')&&words.has('体')&&words.has('ばつ'),'the first slogan has been corrected by hand');
+  assert.ok(words.get('体').x<words.get('ばつ').x&&words.get('ばつ').x<words.get('服従').x);
+  for(const [old,rule] of [['着実','体'],['自主','服従'],['勤勉','筋トレ']]){
+    assert.ok(words.has(old)&&words.has(rule),old+' → '+rule);
+    const {x,y}=words.get(old);
+    assert.ok(y>words.get(rule).y);
+    const hits=slashes.filter(([a,b])=>a.x<x&&b.x>x&&Math.abs((a.y+b.y)/2-y)<29);
+    assert.equal(hits.length,2,old);
+    assert.notEqual(hits[0][0].y,hits[1][0].y,'two distinct lines');
+  }
+});
+
 test('walk in from the atrium and turn right by the B stair, across from the infirmary',()=>{
   const h=H.fromEntrance('common','atrium');
   const side=h.doors.find(d=>d.link==='office');
@@ -45,7 +68,10 @@ test('the side passage is walked both ways, with the office door a separate deci
   trip.enter();
   assert.equal(trip.actor.y,0);
   assert.ok(trip.inside);
-  assert.equal(new Set(trip.seats.map(s=>s.coach)).size,8);
+  assert.deepEqual(trip.seats.map(s=>s.coach),['mentor','pool','soccer','dojo','kendo','turf']);
+  for(const seat of trip.seats.slice(0,4)){
+    assert.ok(trip.seats.some(s=>s.y===seat.y&&s.x===-seat.x),'the first two rows still face each other across the aisle');
+  }
   assert.ok(trip.seats.every(s=>JohokuSchool.teachers[s.coach]&&Math.abs(s.x)>.8));
   walk(0,-1);
   assert.equal(trip.actor.y,-7);
@@ -82,10 +108,10 @@ test('the unseen walker takes one more step after the pupil stops and a single w
   assert.equal(sounds.filter(s=>s==='distant').length,1);
 });
 
-test('the distant sounds stay quieter than the dry steps and have an audible decay',()=>{
+function officeSounds(...cues){
   const scope={window:{}};
   require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../sounds.js'),'utf8'),scope);
-  const rate=24000,heard=[];
+  const rate=24000,heard=[],bus={};
   const play=scope.window.JohokuSounds.create({
     currentTime:10,sampleRate:rate,
     createBuffer(n,size){
@@ -93,17 +119,30 @@ test('the distant sounds stay quieter than the dry steps and have an audible dec
       return {numberOfChannels:n,getChannelData:()=>data};
     },
     createBufferSource(){
-      return {playbackRate:{},connect(){},start(){heard.push(this.buffer.getChannelData(0));}};
+      return {playbackRate:{},connect(dest){assert.equal(dest,bus);},start(){heard.push(this.buffer.getChannelData(0));}};
     }
-  });
-  for(const sound of ['foot','echo','distant','ledger'])play(sound);
-  assert.equal(heard.length,4);
+  },bus);
+  for(const cue of cues)play(cue);
+  assert.equal(heard.length,cues.length);
   const peak=a=>a.reduce((max,v)=>Math.max(max,Math.abs(v)),0);
+  return {rate,heard,peak};
+}
+
+test('the distant sounds stay quieter than the dry steps and have an audible decay',()=>{
+  const {rate,heard,peak}=officeSounds('foot','echo','distant','ledger');
   for(const voice of heard.slice(1)){
     assert.ok(peak(voice)>.01&&peak(voice)<peak(heard[0]));
     assert.ok(peak(voice.slice(.16*rate))>.0001);
     assert.ok(peak(voice.slice(-120))<.002);
   }
+});
+
+test('the cry behind the door cuts through the footsteps, then dies away on the effects bus',()=>{
+  const {rate,heard:[cry,step,door],peak}=officeSounds('scream','foot','door');
+  assert.ok(peak(cry)>peak(step)&&peak(cry)<peak(door),'startling without a loud spike');
+  assert.ok(peak(cry.slice(0,.12*rate))>.025,'the pupil cries out as soon as the handle turns');
+  assert.ok(peak(cry.slice(.4*rate,.65*rate))>.01,'a sustained voice, distinct from the short whistle');
+  assert.ok(cry.length<1.5*rate&&peak(cry.slice(-.03*rate))<.001,'leave the corridor quiet again');
 });
 
 test('the curse follows the visitor back to the bend, never into the next visit',()=>{
@@ -197,6 +236,27 @@ test('the guide to 肉 ends on the normal side of the bend and cannot open the s
   assert.ok(trip.atDesks,'the teacher waits for the pupil to reach the first desks');
 });
 
+test('five witnesses work out to the fight clock, without coming down from the desks or joining the fight',()=>{
+  const trip=JohokuOffice.create(),{floor}=JohokuOffice;
+  trip.actor.y=-trip.length;trip.enter(true);
+  const exercises=new Set();
+  for(const seat of trip.seats){
+    assert.equal(floor.teacher(seat,1).workout,undefined,'even fully parted desks must wait for the duel');
+    const first=floor.teacher(seat,1,0);
+    if(seat.coach==='turf'){
+      assert.equal(first.workout,undefined,'肉 is fighting');
+      continue;
+    }
+    exercises.add(first.workout);
+    const reps=Array.from({length:81},(_,i)=>floor.teacher(seat,1,i/20));
+    assert.ok(reps.every(a=>a.pose==='perched'&&a.x===first.x&&a.y===first.y&&a.rep>=0&&a.rep<=1));
+    const lift=reps.map(a=>a.rep);
+    assert.ok(Math.max(...lift)-Math.min(...lift)>.95,'each witness must complete a full repetition');
+    assert.deepEqual(floor.teacher(seat,1,0),first,'rendering cannot advance the clock');
+  }
+  assert.deepEqual(exercises,new Set(['curl','press']));
+});
+
 test('only the last visit parts the desks and brings 肉 down to the aisle',()=>{
   require('../office.js');
   const {floor}=JohokuOffice;
@@ -220,7 +280,7 @@ test('only the last visit parts the desks and brings 肉 down to the aisle',()=>
     assert.equal(trip.rise,final?1:0);
     assert.equal(sounds.filter(s=>s==='scrape').length,final?1:0);
     const actors=trip.seats.map(s=>floor.teacher(s,trip.rise));
-    assert.equal(actors.filter(a=>a.pose==='perched').length,final?7:8);
+    assert.equal(actors.filter(a=>a.pose==='perched').length,final?5:6);
     if(final){
       const landing=actors.find(a=>a.coach==='turf');
       assert.deepEqual(floor.fromOffice(landing),{x:565,y:198});

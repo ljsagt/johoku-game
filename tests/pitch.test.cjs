@@ -14,7 +14,7 @@ const gap=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const opponents=f=>f.frame.people.filter(p=>p.actor.resolve).map(p=>p.actor);
 
 for(const [name,pitch] of views){
-  test(name+': a sidestep from the first armband, all three sports and the far goal stay in play',()=>{
+  test(name+': a sidestep from the first opponent, all three sports and the far goal stay in play',()=>{
     const {a,space,fight}=match(pitch);
     const stops=[[296,171],[228,124],[362,100],[405,78],[266,208],[192,202]];
     for(const [x,y] of stops){
@@ -46,6 +46,22 @@ for(const [name,pitch] of views){
       assert.ok(W.walkable(a.x,a.y));
     }
     assert.ok(a.y>218 && a.y<224);
+  });
+  test(name+': the rugby coach cannot pull a pupil into the obstacle beside the stairs',()=>{
+    const {space,fight,profile}=match(pitch);
+    for(const actor of opponents(fight))actor.silence=60;
+    fight.step(6.01);
+    const boss=fight.frame.people.find(p=>p.chief).actor;
+    Object.assign(boss,space.fromCampus({x:245,y:216}),{wait:0});
+    Object.assign(fight.player,space.fromCampus({x:243,y:221}));
+    const before=profile.hp;
+    fight.step(.01);
+    assert.ok(profile.hp<before&&boss.counter.id==='press','the hold actually landed');
+    for(let i=0;i<30;i++){
+      fight.step(1/60);
+      const {x,y}=space.toCampus(fight.player);
+      assert.ok(W.walkable(x,y)&&space.sync(),'the grip and release must leave both maps walkable');
+    }
   });
   test(name+': a repositioned player is pursued and can be hit well beyond the old classroom rectangle',()=>{
     for(const kind of ['soccer','relay','turf']){
@@ -104,7 +120,7 @@ test('losing WebGL near the far goal must preserve the same player, position and
   }
 });
 
-test('both views meet the same armbands on the same patch of dirt, including ticket gates and retired opponents',()=>{
+test('both views meet the same rivals on the same patch of dirt, including ticket gates and retired opponents',()=>{
   const classic=JohokuWalkArt.pitch;
   for(const a of [{x:310,y:196},{x:296.5,y:151},{x:276,y:151},{x:296,y:164},{x:331,y:109}]){
     assert.equal(classic.near(a),L.pitch.near(a),'no early engagement at '+JSON.stringify(a));

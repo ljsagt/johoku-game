@@ -35,6 +35,33 @@ with sync_playwright() as pw:
         def saved():
             return page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1'))")
 
+        def finish_class(teacher):
+            page.keyboard.down("Space")
+            try:
+                page.locator("#location").filter(has_text=teacher+"を倒せ").wait_for()
+                if teacher=="マガラ先生":
+                    page.wait_for_function("()=>frame3D.state.fight?.frame.people.some(a=>a.chief&&a.appearance.coach==='magara')")
+                for _ in range(100):
+                    state=page.evaluate("""()=>game.hasAttribute('data-combat') ? [
+                        ...health.textContent.match(/[0-9]+/g).map(Number),
+                        !!dock.querySelector('[data-do=area]:enabled'),
+                        !!dock.querySelector('[data-do=special]:enabled')
+                    ] : null""")
+                    if not state:
+                        break
+                    hp,maximum,area,special=state
+                    if maximum-hp >= 40:
+                        page.keyboard.press("4")
+                    if area:
+                        page.keyboard.press("2")
+                    if special:
+                        page.keyboard.press("5")
+                    page.wait_for_timeout(300)
+            finally:
+                page.keyboard.up("Space")
+            page.locator("#game[data-view=study]:not([data-combat])").wait_for()
+            assert not dialog.count(), (teacher,errors)
+
         # Read the painted panels, not just the dialogue or the flag in storage.
         def panel(x, y):
             return field.evaluate("""(c,[x,y]) => {
@@ -80,7 +107,7 @@ with sync_playwright() as pw:
 
         page.evaluate("""() => {
             const p=Object.assign(JohokuSchool.fresh(),{name:'五年目',year:5,stage:0,place:'corridor',
-                level:7,hp:125,maxHp:125,ability:[3,0,0],
+                level:7,hp:120,maxHp:120,ability:[3,0,0],
                 hall:{label:'高2C組'},phone:'hidden',tidy:true});
             localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
         }""")
@@ -88,26 +115,30 @@ with sync_playwright() as pw:
         tap("続きから")
         tap("高2C組に入る")
         page.locator("#game[data-view=study][data-combat]").wait_for()
-        assert page.evaluate("frame3D.state.fight.frame.leader")=="チョウサ先生"
-        assert not page.locator('#dock [data-do=object]').count(), "the chemistry teacher is not a PE coach"
+        assert page.evaluate("frame3D.state.fight.frame.leader")=="マガラ先生"
+        words=page.locator("#words").inner_text()
+        assert all(t in words for t in ("倫理","携帯","体育","取られ","舐められ")),words
+        assert "小川" in words, "when we hid our phone, the missing phone belongs to a classmate"
+        assert not page.evaluate("frame3D.state.fight.isTeacher"), "the ethics teacher is not a PE coach"
         # The lab visit starts after the fight. Neither the chalkboard here
         # nor the lab itself may affect the car at the school gate.
-        page.keyboard.down("Space")
-        try:
-            page.wait_for_function("()=>frame3D.state.fight?.frame.people.some(a=>a.chief&&a.appearance.coach==='proof')")
-            page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=30000)
-        finally:
-            page.keyboard.up("Space")
-        assert saved()['stage']==1 and not saved().get('charred')
-        # Follow both stairs, walk into the science room and approach the lectern.
+        finish_class("マガラ先生")
+        assert saved()['stage']==1 and not saved().get('charred') and saved()['phone']=='hidden'
+        # Follow both stairs, walk into the science room and get the sugar from Chosa immediately, without a second hunt.
         page.locator("#dock [data-do=guide]").filter(has_text="第1化学室").tap()
         tap("第1化学室に入る")
         view("study")
-        assert saved()["stage"]==1 and not saved()["charred"]
-        tap("角砂糖を取る")
+        words=dialog.inner_text()
+        assert all(t in words for t in ("チョウサ先生","角砂糖","糖結注意")),words
+        assert dialog.locator("#actor").is_visible()
+        assert not page.locator("#game[data-combat]").count()
         tap("カバンにしまう")
         assert saved()["stage"]==2 and not saved()["charred"]
-        assert page.evaluate("frame3D.state.inside.actor.x > 800")
+        assert not dialog.count()
+        tap("廊下へ")
+        tap("第1化学室に入る")
+        view("study")
+        assert saved()["stage"]==2 and not dialog.count(),"no repeat gift or extra progress on re-entry"
         page.reload()
         page.evaluate("""() => {
             const audio=JohokuSounds.create;
@@ -132,11 +163,7 @@ with sync_playwright() as pw:
         assert "RX-78-2" in page.locator("#words").text_content()
         # The geography practical must finish before the sugar becomes usable.
         assert "黒板の「糖」" not in page.locator("#dock").inner_text()
-        page.keyboard.down("Space")
-        try:
-            page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=30000)
-        finally:
-            page.keyboard.up("Space")
+        finish_class("ガンダム")
         page.locator("#dock [data-do=guide]").filter(has_text="高2I組").tap()
         tap("高2I組に入る")
         page.locator("#game[data-view=study][data-combat]").wait_for()

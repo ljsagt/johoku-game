@@ -272,7 +272,7 @@
     w.box(1.23,.213,1.048,.24,.094,.031,'#bb8754');
     const studio=label.endsWith('美術室'),lab=label==='第1化学室';
     w.sign(-.44,.19,1.97,3.44,.44,label+(lab?'　実験ノート':studio?'　J北祭の看板':'　学級日誌'),'transparent','#ebe7cb');
-    w.sign(-.44,.19,1.4,3.9,.31,lab?'角砂糖の観察':studio?'夜空に金の月を':'着 実　　　勤 勉　　　自 主','transparent','#e8d9a6');
+    w.sign(-.44,.19,1.4,3.9,.31,lab?'角砂糖の観察　糖結注意':studio?'夜空に金の月を':label==='高2C組'?'倫理　ないことの証明':label==='中3F組'?'化学　酸とアルカリ':'着 実　　　勤 勉　　　自 主','transparent','#e8d9a6');
     if(!studio&&!lab)w.sign(1.85,.19,1.34,.96,.22,'日直 '+H.duty(label),'transparent','#eeeeea');
     // Chalk left from class. Younger forms have a number line, and
     // older classes have a straight line on a coordinate plane.

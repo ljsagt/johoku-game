@@ -300,9 +300,7 @@
           const mark={x:944,y:seats.board.y+51*i};
           hit(project(mark,1.42),.77*cam.scale,1.16*cam.scale,{...mark,board:true},1);
         }
-        const trap={...exit,door:true};
-        hit(project(exit,.18),1.46*cam.scale,.53*cam.scale,trap);
-        if(fight?.armed||!fight&&inside.armed)tag(project(exit,1.85),'黒板消し',gold,trap);
+        hit(project(exit,.18),1.46*cam.scale,.53*cam.scale,{...exit,door:true});
       }
       if(inside.goal)ring(project(inside.goal),gold,.26);
     }
@@ -377,11 +375,13 @@
           // From the threshold to the leader's health bar is 5.4 projected
           // metres. Reserve another 28 logical pixels for his name.
           const {top=.14,bottom=.76}=s.office.hud||{};
-          const span=Math.max(6.95,5.4*w/Math.max(1,h*(bottom-top)-28));
           const screenY=(h*(top+bottom)+28)/2;
+          // The flagpole at (-9.84, 2.945) projects 4.77 m above the
+          // centre. Keep its upper edge in even a short landscape view.
+          const span=Math.max(6.95,5.4*w/Math.max(1,h*(bottom-top)-28),4.78*w/Math.max(1,screenY-6));
           cam=W.camera(w,h,{x:0,y:-5.4,screenY,tilt:pi/6},span,turn);
         }
-        display.office(w,h,g.canvas.width/w,s.office,p,fight&&{actor:area.base,camera:cam.camera,time:now,draw:overlay});
+        display.office(w,h,g.canvas.width/w,s.office,p,fight&&{actor:area.base,camera:cam.camera,time:s.office.time+fight.frame.time,draw:overlay});
         return;
       }
       const indoor=['corridor','study'].includes(view);

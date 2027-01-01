@@ -7,9 +7,9 @@ for(const file of ['school','combat','combat-3d'])require('../'+file+'.js');
 const lessons={
   recruit:['classroom',1],mentor:['classroom',1,'mentor'],english:['classroom',1,'english'],
   pool:['pool',2],dojo:['dojo',2],kendo:['kendoMatch',2,'kendo'],
-  pe:['classroom',3],math:['classroom',3,'math'],soccer:['soccer',3],
-  relay:['relay',4],artist:['classroom',4,'artist'],proof:['classroom',5],
-  physics:['classroom',6,'physics'],turf:['turf',6]
+  proof:['classroom',3],math:['classroom',3,'math'],soccer:['soccer',3],
+  relay:['relay',4],artist:['classroom',4,'artist'],magara:['classroom',5],
+  geography:['classroom',5,'geography'],physics:['classroom',6,'physics'],yosan:['classroom',6,'yosan'],turf:['turf',6]
 };
 function duel(id,space){
   const [kind,year,exam]=lessons[id];
@@ -21,7 +21,7 @@ function duel(id,space){
   }
   const {actor:boss,appearance}=game.frame.people.find(p=>p.chief);
   const coach=id==='relay'?'turf':id;
-  assert.equal(appearance.coach,coach);
+  assert.equal(appearance.coach,id==='geography'?'':coach);
   assert.equal(game.frame.leader,JohokuSchool.teachers[coach]);
   function place(range){
     Object.assign(boss,{x:380,y:353,wait:0});
@@ -31,42 +31,99 @@ function duel(id,space){
   return {profile,game,boss,place};
 }
 
-test('ordinary human instructors mix contact punches and kicks without a ranged wind-up',()=>{
-  for(const id of Object.keys(lessons)){
-    if(id==='turf')continue; // The final coach uses his chest at close quarters.
-    const {game,boss,profile,place}=duel(id);
-    const moves=[],sides=[];
-    for(let i=0;i<(['kendo','dojo','pool'].includes(id)?3:2);i++){
-      const before=profile.hp;
-      place(78);
-      const {appearance}=game.frame.people.find(p=>p.chief);
-      assert.ok(!boss.cast && !game.frame.shots.length && profile.hp<before,id+' should land a contact hit');
-      moves.push(appearance.melee);
-      if(['fists','kick'].includes(appearance.melee))sides.push(appearance.punchSide);
-      assert.equal(appearance.pose,appearance.melee==='kick'?'kick':'attack');
-      game.step(.82); // Recover from the hit, before the next decision.
-    }
-    assert.ok(moves.includes('fists')&&moves.includes('kick'),id+' '+moves);
-    assert.equal(sides[0],-sides[1],id+' follows the lead strike with the opposite side');
-    if(id==='dojo')assert.equal(moves[0],'throw');
-    if(id==='pool')assert.equal(moves[0],'twist');
-    if(id==='kendo')assert.equal(moves[0],'men');
-    if(id==='math')assert.equal(moves[0],'kick');
+const contacts={
+  recruit:'wipe', mentor:'fists', english:'slap', pool:'twist', dojo:'throw', kendo:'men',
+  proof:'fists', math:'kick', soccer:'kick', relay:'press', artist:'ruler', magara:'fists',
+  geography:'saber', physics:'kick', yosan:'fists', turf:'press'
+};
+const attacks={
+  recruit:'odor', mentor:'handball', english:'word', pool:'kickboard', dojo:'belt', kendo:'dash',
+  proof:'pen', math:'desk', soccer:'notebook', relay:'dash', artist:'halo', magara:'logic',
+  geography:'rifle', physics:'lambda', yosan:'survey', turf:'dash'
+};
+
+test('the new signatures keep the opposite moves and pair one shout with one instant kick',()=>{
+  for(const [id,near,far] of [
+    ['recruit','黒板消しアタック','脇の匂い'],
+    ['magara','痛くも痒くもない格闘','論理破綻している理詰め'],
+    ['yosan','プラスα','アンケート'],
+    ['math','恫喝暴行','机投げ'],
+    ['english','イギリス式ハリテ','だからダメなんだよ']
+  ]){
+    const {game,place,profile}=duel(id);
+    assert.deepEqual([game.moves.near,game.moves.far],[near,far]);
+    const before=profile.hp;
+    place(78);
+    const contact=game.frame.people.find(p=>p.chief);
+    if(id==='math')assert.match(contact.call,/うるさい/);
+    assert.ok(before>profile.hp);
+    const after=profile.hp;
+    game.step(.72);
+    assert.equal(profile.hp,after,'one contact, no separate shout damage');
   }
 });
 
-const attacks={
-  recruit:'roster', mentor:'handball', english:'word', pool:'kickboard', dojo:'belt', kendo:'dash',
-  pe:'dodge', math:'desk', soccer:'notebook', relay:'dash', artist:'halo', proof:'pen', physics:'lambda', turf:'shout'
-};
+test('the handbook covers each hostile teacher once, including both school years of the rugby coach',()=>{
+  const teachers=new Set(JohokuSchool.stages.flat().filter(s=>s.coach&&s.exam!=='literature').map(s=>s.coach));
+  assert.deepEqual(new Set(Object.keys(JohokuCombat.teacherMoves)),teachers);
+  for(const id of Object.keys(lessons)){
+    const {game}=duel(id);
+    assert.equal(game.moves,JohokuCombat.teacherMoves[id==='relay'?'turf':id]);
+    assert.ok(game.moves.near&&game.moves.far&&game.moves.near!==game.moves.far);
+  }
+});
+
+test('every close attack lands on the first frame without a warning and repeats the same move',()=>{
+  for(const [id,expected] of Object.entries(contacts)){
+    const {game,boss,profile,place}=duel(id);
+    for(let i=0;i<4;i++){
+      const before=profile.hp;
+      place(78);
+      const {appearance}=game.frame.people.find(p=>p.chief);
+      assert.ok(!boss.cast&&!game.frame.shots.length&&profile.hp<before,id+' contact '+i+' must be instant');
+      assert.equal(appearance.melee,expected,id+' close attack '+i);
+      assert.equal(appearance.pose,expected==='kick'?'kick':'attack');
+      for(const world of [false,true]){
+        const {labels,warnings}=render(game,world);
+        assert.equal(warnings,0,id+' floor forecast, 3D='+world);
+        assert.ok(!labels.includes(game.moves.far),id);
+      }
+      game.step(.82); // Wait out invincibility but not the next AI decision.
+    }
+  }
+});
+
+test('repeated ranged turns keep the same named pattern even after a contact hit',()=>{
+  for(const [id,expected] of Object.entries(attacks)){
+    const {game,boss,place}=duel(id);
+    const signature=[];
+    for(let turn=0;turn<3;turn++){
+      place(78);
+      game.step(.82);
+      place(id==='artist'?158:211);
+      const shot=boss.cast;
+      assert.equal(shot?.type,expected,id+' ranged turn '+turn);
+      assert.equal(shot.text,game.moves.far,id+' must announce the move listed in the handbook');
+      signature.push([shot.text,shot.radius,shot.glyph,shot.rays?.length]);
+      game.player.y+=145;
+      game.step(shot.end-game.frame.time+.87);
+      if(boss.weak>game.frame.time)game.step(boss.weak-game.frame.time+.01);
+    }
+    assert.deepEqual(signature,[signature[0],signature[0],signature[0]],id);
+  }
+});
+
 test('instructors lock their own long-range moves onto the floor, leaving a way to dodge',()=>{
   for(const [id,type] of Object.entries(attacks))for(const evade of [true,false]){
     const {game,boss,profile,place}=duel(id);
     place(id==='artist'?158:id==='turf'?139:211);
     const move=boss.cast;
     assert.equal(move?.type,type,id);
-    assert.ok(move.end-move.start>.6);
-    assert.ok(!move.rays||move.rays.length<=3,'no radial projectile curtain');
+    const oldDelay={kickboard:.8,handball:1.16,belt:.76,logic:1.15,pen:1.18}[type]|| (id==='kendo'?.68:1.04);
+    assert.ok(Math.abs(move.end-move.start-oldDelay*.7)<1e-6,id+' releases after 70% of the previous warning');
+    for(const world of [false,true])
+      assert.ok(render(game,world).warnings>0,id+' ranged move needs a visible warning, 3D='+world);
+    assert.ok(!move.rays||move.rays.length<=(id==='english'?5:3),'no radial projectile curtain');
     if(evade){
       if(type==='pen')game.player.y+=42;
       else if(type==='halo')game.player.x=boss.x+71;
@@ -77,9 +134,32 @@ test('instructors lock their own long-range moves onto the floor, leaving a way 
   }
 });
 
-test('Kondo’s dodgeball follows a single bank shot and the rebound hits only its own lane',()=>{
+test('Ninomiya swings a real eraser and leaves a single puff of chalk at contact',()=>{
+  const {game,place}=duel('recruit');
+  place(78);
+  const puff=game.frame.effects.filter(f=>f.type==='powder');
+  assert.equal(puff.length,1);
+  const {appearance}=game.frame.people.find(p=>p.chief);
+  assert.equal(appearance.melee,'wipe');
+  assert.ok(Math.abs(appearance.swing-.32)<.06,'the arm is already out at contact');
+  game.step(.12);
+  for(const world of [false,true]){
+    const {labels,powder}=render(game,world);
+    assert.ok(labels.includes('黒板消しアタック'));
+    assert.ok(powder>4,'visible chalk flecks in both views');
+  }
+  game.step(.7);
+  assert.ok(!game.frame.effects.some(f=>f.type==='powder'),'the cloud clears, it is not a trap');
+});
+
+test('Magara barely hurts anyone in person but changes his mind at the wall and hits on the return',()=>{
+  const close=duel('magara');
+  close.place(78);
+  assert.equal(close.profile.hp,499);
+  assert.ok(!close.boss.cast);
+  assert.match(close.game.hint,/壁/);
   for(const hit of [true,false]){
-    const {game,boss,profile}=duel('pe');
+    const {game,boss,profile}=duel('magara');
     Object.assign(boss,{x:620,y:274,wait:0});
     Object.assign(game.player,{x:799,y:342});
     game.step(.01);
@@ -89,16 +169,60 @@ test('Kondo’s dodgeball follows a single bank shot and the rebound hits only i
     const {x,y,dir}=ray.bounce;
     const d=150;
     Object.assign(game.player,{x:x+d*Math.cos(dir),y:y+d*Math.sin(dir)+(hit?0:-70)});
-    game.step(boss.cast.end-game.frame.time+1.5);
+    game.step(boss.cast.end-game.frame.time+.15);
+    for(const world of [false,true])assert.ok(render(game,world).labels.includes('ある'));
+    const [claim]=game.frame.shots;
+    game.step((claim.range+40)/Math.hypot(claim.vx,claim.vy));
+    for(const world of [false,true])assert.ok(render(game,world).labels.includes('ない'));
+    game.step(.55);
     assert.equal(profile.hp<500,hit);
-    assert.ok(game.frame.shots.every(s=>!s.bounce),'a rebounding ball never gets a second bounce');
+    assert.ok(game.frame.shots.every(s=>!s.bounce),'the claim reverses exactly once');
+  }
+});
+
+test('Yosan adds the displayed α to the same punch without a second contact or red forecast',()=>{
+  const {game,profile,place}=duel('yosan');
+  assert.ok(!game.isTeacher);
+  assert.equal(game.frame.people.length,2,'a single homeroom teacher, no classroom squad');
+  for(const alpha of [1,2,3,1]){
+    const hp=profile.hp;
+    place(78);
+    for(const world of [false,true]){
+      const {labels,warnings}=render(game,world);
+      assert.ok(labels.includes('プラスα　α＝'+alpha));
+      assert.equal(warnings,0);
+    }
+    assert.equal(hp-profile.hp,Math.round((9+alpha)*1.3));
+    game.step(.82);
+    assert.equal(hp-profile.hp,Math.round((9+alpha)*1.3));
+  }
+});
+
+test('the questionnaire flies down the marked aisle and switches its checked answer each time',()=>{
+  const {game,profile,boss,place}=duel('yosan');
+  for(const yes of [true,false]){
+    place(211);
+    const {rays,text,end}=boss.cast;
+    assert.equal(text,'アンケート');
+    assert.equal(rays.length,1);
+    game.player.y+=84;
+    game.step(end-game.frame.time+.28);
+    const [form]=game.frame.shots;
+    assert.equal(form.yes,yes);
+    assert.ok(form.x>rays[0].x&&Math.abs(form.y-rays[0].y)<1,'a sidestep must not be tracked');
+    for(const world of [false,true]){
+      const {labels}=render(game,world);
+      assert.ok(labels.includes('はい')&&labels.includes('いいえ'));
+    }
+    game.step(1.28);
+    assert.equal(profile.hp,500,'both choices are avoidable');
   }
 });
 
 test('Chousa throws three litmus strips down the marked parallel lanes',()=>{
   const {boss,game,place}=duel('proof');
   place(226);
-  assert.equal(boss.cast.text,'リトマス紙３枚！');
+  assert.equal(boss.cast.text,'リトマス紙３枚');
   assert.match(game.hint,/リトマス紙/);
   const {rays,end}=boss.cast;
   assert.equal(rays.length,3);
@@ -133,7 +257,7 @@ test('three strips fit even at the classroom wall and one still follows the orig
   }
 });
 
-test('肉 uses chest pressure at point blank, then counts and tackles even if the pupil stays close',()=>{
+test('肉 pulls the pupil in at contact, but only a tackle from outside reach paints a lane',()=>{
   const {game,boss,profile,place}=duel('turf');
   place(78);
   const pose=()=>game.frame.people.find(p=>p.chief).appearance;
@@ -147,29 +271,49 @@ test('肉 uses chest pressure at point blank, then counts and tackles even if th
   for(const world of [false,true])assert.ok(render(game,world).labels.includes('胸筋で圧迫！'));
   game.step(.6);
   assert.ok(game.act('fire'),'the grip releases before the next command');
-  place(78);
-  assert.equal(boss.cast?.type,'shout');
-  for(const world of [false,true])assert.ok(render(game,world).labels.includes('17＋6＝21！'));
-  game.step(boss.cast.end-game.frame.time+.04);
-  assert.equal(game.frame.shots.length,0);
-  game.step(.42);
-  place(78);
+  place(211);
   assert.equal(boss.cast?.type,'dash');
-  assert.equal(boss.cast.text,'タックル！');
+  assert.match(boss.cast.text,/点呼タックル/);
   game.step(boss.cast.end-game.frame.time+.06);
   assert.equal(pose().melee,'tackle');
+  for(const world of [false,true])assert.ok(render(game,world).labels.includes('17＋6＝21！'));
   game.step(.6);
   assert.ok(boss.weak>game.frame.time,'the coach is still vulnerable at the end of his tackle');
 });
 
-test('constant point-blank pressure does not suppress the rugby miscount or legal route forever',()=>{
+test('point-blank pressure can still force a rugby miscount and a counterattack opening',()=>{
   const {game,boss}=duel('turf');
   boss.resolve=boss.max/2;
-  for(let i=0;i<1200&&!game.canLawyer;i++){
+  for(let i=0;i<1200&&!boss.weak;i++){
     Object.assign(game.player,{x:boss.x+(boss.x<480?70:-70),y:boss.y});
     game.step(1/60);
   }
-  assert.equal(game.canLawyer,true);
+  assert.ok(boss.weak>game.frame.time);
+});
+
+test('the new rugby warnings match their hit zones and can be dodged on both maps',()=>{
+  for(const [turn,name] of [[1,'三連パス'],[2,'連帯責任']])for(const evade of [false,true]){
+    const {game,profile,boss,place}=duel('turf');
+    Object.assign(boss,{stylish:true,turn});
+    place(205);
+    const cast=boss.cast;
+    assert.equal(cast.text,name);
+    for(const world of [false,true]){
+      const {labels,warnings}=render(game,world);
+      assert.ok(labels.includes(name)&&warnings>0,name+' must remain visible, 3D='+world);
+    }
+    if(evade)game.step(.68,{y:-1});
+    game.step(cast.end-game.frame.time+.05);
+    if(turn===1){
+      assert.equal(game.frame.shots.length,3);
+      for(const world of [false,true]){
+        const {ovals}=render(game,world);
+        assert.equal(ovals.filter(([w,h])=>w===20&&h===12).length,3,'three separate rugby balls');
+      }
+      game.step(.8);
+    }
+    assert.equal(profile.hp<500,!evade,name+' only hurts pupils still in the marked area');
+  }
 });
 
 test('the makeover frame presents the jacket without frozen damage numbers, then continues the same attack',()=>{
@@ -290,25 +434,6 @@ test('the late substitutes use the same sport for their uniform and attack',()=>
   }
 });
 
-test('the field coaches change move on their second ranged turn',()=>{
-  for(const [id,second] of [['relay','baton'],['soccer','complaint']]){
-    const {game,boss,profile,place}=duel(id);
-    place(211);
-    assert.equal(boss.cast.type,attacks[id]);
-    game.step(boss.cast.end-game.frame.time+.8);
-    const hp=profile.hp;
-    place(211);
-    assert.equal(boss.cast.type,second);
-    assert.equal(boss.cast.rays.length,id==='relay'?1:3);
-    game.step(boss.cast.end-game.frame.time+.05);
-    assert.equal(game.frame.shots[0].type,second);
-    assert.equal(game.frame.people.find(p=>p.chief).appearance.melee,'throw');
-    assert.equal(profile.hp,hp,'no hit before the shot reaches the player');
-    game.step(.64);
-    assert.ok(profile.hp<hp);
-  }
-});
-
 test('肉 tackles in the relay but only the final tackle leaves him counting',()=>{
   const {game,boss,place}=duel('relay',{outdoor:true,lane:()=>223});
   place(211);
@@ -321,80 +446,61 @@ test('肉 tackles in the relay but only the final tackle leaves him counting',()
   game.step(.6);
   assert.ok(!boss.weak&&!game.frame.effects.some(f=>f.text==='２人足りない！'));
   place(211);
-  assert.equal(boss.cast.type,'baton');
+  assert.equal(boss.cast.type,'dash');
 });
 
-test('Haruo names instant contact hits without spending either ranged turn',()=>{
+test('Haruo repeats the kick and the marked notebook drop, with the complaint only a spoken line',()=>{
   const {game,boss,profile,place}=duel('soccer');
-  for(const move of ['kick','fists']){
+  for(let turn=0;turn<3;turn++){
     const hp=profile.hp;
     place(78);
     assert.ok(!boss.cast&&profile.hp<hp,'contact damage lands before any warning');
-    assert.equal(game.frame.people.find(p=>p.chief).appearance.melee,move);
-    for(const world of [false,true])assert.ok(render(game,world).labels.includes('体罰'));
+    assert.equal(game.frame.people.find(p=>p.chief).appearance.melee,'kick');
+    for(const world of [false,true])assert.ok(render(game,world).labels.some(s=>s.includes('体罰')));
     game.step(.82);
     place(211);
-    const {text,end}=boss.cast;
-    assert.equal(text,move==='kick'?'パワハラ':'カスハラ');
+    const {type,text,end}=boss.cast;
+    assert.equal(type,'notebook');
+    assert.match(text,/パワハラ/);
     for(const world of [false,true]){
       const {labels}=render(game,world);
-      assert.ok(labels.includes(text)&&!labels.includes('体罰'));
+      assert.ok(labels.includes(text)&&!labels.some(s=>s.includes('体罰')));
     }
     game.player.y+=150;
-    game.step(end-game.frame.time+1.2);
+    game.step(end-game.frame.time+.1);
+    assert.deepEqual(game.frame.shots,[],'no second volley');
+    for(const world of [false,true])assert.ok(render(game,world).labels.includes('責任者を出せ！'));
+    game.step(.8);
   }
 });
 
-test('Haruo’s complaint stops at the field boundaries shown by the three warning lines',()=>{
-  const {game,boss,profile,place}=duel('soccer',{outdoor:true,lane:(_,a)=>a<-.2?80:a>.2?140:110});
-  boss.turn=1;
-  place(211);
-  assert.deepEqual(boss.cast.rays.map(r=>r.range),[80,110,140]);
-  game.step(boss.cast.end-game.frame.time+.3);
-  assert.deepEqual(game.frame.shots.map(s=>s.glyph),['任','者']);
-  game.step(.4);
-  assert.equal(profile.hp,500);
-  assert.equal(game.frame.shots.length,0);
-});
-
-test('Haruo follows the falling notebook with three distinct, dodgeable complaint letters',()=>{
-  for(const target of ['center','side','gap']){
-    const {game,boss,profile,place}=duel('soccer');
-    place(211);
-    assert.equal(boss.cast.type,'notebook');
-    assert.equal(boss.cast.text,'パワハラ');
-    game.player.y+=150;
-    game.step(boss.cast.end-game.frame.time+.8);
-    place(211);
-    const {rays,dir,end}=boss.cast;
-    assert.deepEqual(rays.map(r=>r.glyph),['責','任','者']);
-    assert.ok(rays[0].dir<dir&&rays[1].dir===dir&&rays[2].dir>dir);
-    const aim=target==='side'?rays[2].dir:target==='gap'?(dir+rays[2].dir)/2:dir;
-    Object.assign(game.player,{x:boss.x+211*Math.cos(aim),y:boss.y+211*Math.sin(aim)});
-    game.step(end-game.frame.time+.36);
-    assert.equal(profile.hp,500);
-    assert.deepEqual(game.frame.shots.map(s=>s.glyph),['責','任','者']);
-    for(const world of [false,true]){
-      const {labels}=render(game,world);
-      for(const text of ['責任者を出せ！','責','任','者'])assert.ok(labels.includes(text),text);
-      assert.ok(!labels.includes('体罰'));
-    }
-    game.step(.55);
-    assert.equal(profile.hp<500,target!=='gap',target);
-    place(211);
-    assert.equal(boss.cast.type,'notebook');
+test('the handball shove pushes the pupil away, while the physics kick also sends its teacher backwards',()=>{
+  for(const id of ['mentor','physics'])for(const shield of [false,true]){
+    const {game,profile,place,boss}=duel(id);
+    if(shield){profile.owned.push('shield');profile.equipped='shield';}
+    place(78);
+    game.step(.18);
+    assert.equal(game.player.x>470,!shield,id+' moves the pupil only when the hit lands');
+    assert.equal(boss.x<370,id==='physics'&&!shield,'equal and opposite recoil belongs to physics');
   }
 });
 
 function render(game,world){
   globalThis.JohokuRooms={draw(){}};
   globalThis.JohokuPeople={draw(){}};
-  const labels=[],marks=[],lines=[],ovals=[],strips=[];
+  const labels=[],onFloor=[],marks=[],lines=[],ovals=[],strips=[];
+  const positions=new Map();
+  let warnings=0,powder=0;
   const g=new Proxy({
     measureText:s=>({width:s.length*12}),
     createLinearGradient:()=>({addColorStop(){}}),
     createRadialGradient:()=>({addColorStop(){}}),
-    fillText:s=>labels.push(s),
+    fillText(s,x,y){labels.push(s);positions.set(s,{x,y});if(y>150)onFloor.push(s);},
+    // The art teacher paints a gold band, stroked on the 2D map and filled in 3D.
+    fill(){
+      if(this.fillStyle==='#fffdf4')powder++;
+      if(['#e22c1c45','#cb22192f','#ee331c25','#ec3b1c45','#de2d1c35','#ffa6274a'].includes(this.fillStyle))warnings++;},
+    stroke(){if(['#9b1c1aa8','#b32014','#ec3b1c','#ffa6274a'].includes(this.strokeStyle))warnings++;},
     fillRect(x,y,w,h){if(w===34&&h===9)strips.push(this.fillStyle);},
     lineTo:(x,y)=>lines.push([x,y]),
     ellipse:(x,y,a,b)=>ovals.push([a,b])
@@ -404,8 +510,34 @@ function render(game,world){
     person(){},ring(){},tag(p,label,color,action){labels.push(label);marks.push(action);},hit(){}
   },{fight:game});
   else game.draw(g);
-  return {labels,marks,lines,ovals,strips};
+  return {labels,onFloor,positions,marks,lines,ovals,strips,warnings,powder};
 }
+
+test('a classroom warning names the ranged move above the teacher while dialogue covers the top panel',()=>{
+  const seating={board:{x:888,y:350},door:{x:808,y:155},threshold:{x:808,y:190}};
+  for(const id of ['recruit','proof','magara','yosan']){
+    const {game,place}=duel(id,{seating});
+    place(211);
+    for(const world of [false,true]){
+      const {onFloor}=render(game,world);
+      assert.ok(onFloor.includes(game.moves.far),id+' needs a visible name below the opening conversation');
+    }
+  }
+});
+
+test('the eraser announcement leaves the pupil’s face and chalk puff visible even next to a wall',()=>{
+  const seating={board:{x:888,y:350},door:{x:808,y:155},threshold:{x:808,y:190}};
+  const {game,boss}=duel('recruit',{seating});
+  Object.assign(game.player,{x:66,y:350});
+  Object.assign(boss,{x:66,y:442,wait:0});
+  game.step(1/60);
+  for(const world of [false,true]){
+    const {positions}=render(game,world);
+    const {x,y}=positions.get(game.moves.near);
+    assert.ok(x>=game.moves.near.length*(world?8.5:9.5),'keep every glyph within the viewport');
+    if(!world)assert.ok(y<game.player.y-100,'the eraser name must sit above both heads');
+  }
+});
 
 test('the teacher’s name and resolve bar clear the pupil when they exchange blows down the camera axis',()=>{
   const {game,boss}=duel('pool');
@@ -434,7 +566,7 @@ test('Sazae and Chousa speak on each strike without hiding the warning or borrow
     for(const [i,range] of [211,211,78,78].entries()){
       place(range);
       if(boss.cast){
-        if(id==='english')assert.equal(boss.cast.glyph,i?'We':'I');
+        if(id==='english')assert.equal(boss.cast.rays.map(r=>r.glyph).join(''),'だからダメなんだよ');
         for(const world of [false,true])assert.ok(!render(game,world).labels.some(t=>calls.includes(t)));
         game.step(boss.cast.end-game.frame.time+.02);
       }
@@ -461,7 +593,13 @@ test('both views draw the teacher’s equipment instead of a generic projectile 
         assert.ok(ovals.some(([x,y])=>x===y&&x>=12&&x<=16),'round handball');
         assert.ok(!ovals.some(([x,y])=>x===22&&y===11),'no laced rugby ball');
       }
-      if(id==='recruit')assert.equal(labels.filter(s=>s==='入').length,2,'two stamped forms');
+      if(id==='recruit'){
+        assert.equal(cast.text,'脇の匂い');
+        assert.equal(game.frame.shots.length,1,'one travelling cloud');
+        assert.ok(ovals.filter(([x,y])=>x>=10&&x<=25&&y>=9&&y<=20).length>=3,'a billowing cloud');
+        assert.ok(!labels.includes('入'));
+        assert.equal(game.frame.people.find(p=>p.chief).appearance.melee,'waft');
+      }
       if(id==='soccer'){
         assert.equal(labels.filter(s=>s==='字').length,1,'one kanji book');
         assert.ok(labels.includes('十頁'));
@@ -517,8 +655,8 @@ test('optional chalk on the pool deck never takes the place of a fight objective
 });
 
 
-test('a vertical dodgeball riding the right wall still reaches and banks off the end wall',()=>{
-  const {game,boss}=duel('pe');
+test('a vertical claim riding the right wall still reaches and banks off the end wall',()=>{
+  const {game,boss}=duel('magara');
   Object.assign(boss,{x:895,y:200,wait:0});
   Object.assign(game.player,{x:895,y:419});
   game.step(1/60);
@@ -539,12 +677,17 @@ test('the coach releases a lob with his arms at launch, not when it lands',()=>{
   }
 });
 
-test('the last coach’s shout leaves fading sound waves and no bullets',()=>{
-  const {game,boss,place}=duel('turf');
+test('the shouted count is part of the tackle, with no separate area damage',()=>{
+  const {game,boss,place,profile}=duel('turf');
   place(139);
   const {radius,end}=boss.cast;
+  assert.equal(radius,0);
+  game.player.y+=96; // Sidestep but stay within the old 156-radius shout.
+  game.player.x=boss.x+78;
   game.step(end-game.frame.time+.08);
   assert.equal(game.frame.shots.length,0);
-  assert.ok(game.frame.effects.some(fx=>fx.type==='shout'&&fx.radius===radius));
+  assert.ok(game.frame.effects.some(fx=>fx.type==='shout'));
   for(const world of [false,true])render(game,world);
+  game.step(.62);
+  assert.equal(profile.hp,500,'a sidestep avoids the entire attack');
 });

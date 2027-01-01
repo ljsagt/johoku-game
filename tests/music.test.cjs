@@ -20,8 +20,8 @@ test('the encounter, not the map, decides when the battle score plays',()=>{
   }
   assert.equal(cue('walk',{},{kind:'relay',coach:'turf'}),'battle');
   assert.equal(cue('office',{},{kind:'turf'}),'final');
-  assert.equal(cue('memory',null,null,{battle:true}),'battle');
-  assert.equal(cue('memory',null,null,{battle:false}),'explore');
+  assert.equal(cue('memory'),'explore');
+  assert.equal(cue('road',{},{kind:'street'}),'battle');
   assert.equal(cue('study',null,{kind:'exam',exam:'physics'}),'explore','no MD puzzle interrupts exploration');
   assert.equal(cue('preparation'),'festival');
   assert.equal(cue('festival'),'festival');

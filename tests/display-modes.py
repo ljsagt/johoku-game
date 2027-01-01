@@ -44,6 +44,11 @@ with sync_playwright() as pw:
             assert page.locator("#displayChoice [aria-pressed=true]").count()==1
 
         assert page.locator("#displayChoice").count(),"2D and 3D must be visible before a new game"
+        notice=page.locator("#titleScreen .fiction")
+        assert notice.is_visible() and notice.text_content()==(
+            "このゲームはフィクションです。登場する人物・店舗・場所はすべて架空であり、"
+            "実在の人物・団体・店舗・場所とは関係ありません。"
+        ),"the fiction notice must be visible before starting, without opening a menu"
         assert not raw()
         choose("2D 軽量")
         assert not raw(),"switching views should not create a game"
@@ -75,6 +80,11 @@ with sync_playwright() as pw:
                      !b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
             }).map(b=>b.textContent)""")
             assert not blocked,(engine,w,h,blocked)
+            assert notice.evaluate("""e=>{
+                const r=e.getBoundingClientRect();
+                return r.height>0&&r.bottom<=innerHeight+.1&&r.left>=0&&r.right<=innerWidth+.1&&
+                    r.top>=document.querySelector('#titleScreen .start').getBoundingClientRect().bottom;
+            }"""),(engine,w,h,"the full notice must fit below the save and start controls")
         choose("3D 立体")
         assert raw()==before
         press("続きから")

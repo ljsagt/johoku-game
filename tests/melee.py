@@ -41,10 +41,12 @@ with sync_playwright() as playwright:
         combat.wait_for()
         assert not dialog.count(), "entry must leave the pupil in control"
         assert not page.locator("#dock [data-do=w2]").count(), "no slingshot slot"
+        assert not page.locator("#dock [data-do=door], #dock [data-do=object], #dock [data-do=law]").count()
 
     tap("続きから")
     tap("カバン")
     assert all(label in dialog.inner_text() for label in ("ワル度", "母親呼び出し", "停学"))
+    assert "弁当 3/3" in dialog.inner_text(), "cap old saves before the first fight"
     tap("戻る")
     tap("中1A組へ")
     enter_fight()
@@ -61,7 +63,7 @@ with sync_playwright() as playwright:
     assert active.get_attribute("aria-label") == "素手"
     page.keyboard.press("3")
     assert active.get_attribute("aria-label") == "掃除ほうき"
-    assert page.locator("[data-do=door]").is_enabled(), "the eraser trap is independent of the selected weapon"
+    assert page.locator("[data-do=board]").is_enabled(), "the blackboard remains available with a melee weapon"
     assert page.locator("[data-do=special]").get_attribute("aria-label") == "帰宅本能"
     page.keyboard.press("5")
     assert page.locator("[data-do=special]").is_disabled()
@@ -86,16 +88,16 @@ with sync_playwright() as playwright:
     assert "チョーク 0本" in page.locator("#detail").text_content()
 
     # The coach enters after six seconds. Let the actual opponents win.
-    page.locator("[data-do=object].emerald").wait_for()
+    page.locator("#location").filter(has_text="二宮先生を倒せ").wait_for()
     page.locator("#game[data-view=nurse]").wait_for(timeout=45000)
     assert "没収" in dialog.inner_text()
     tap("カバンを取りに行く")
     tap("受け取る")
     pupil = state()
     assert pupil["weapons"] == [] and pupil["weapon"] == pupil["chalk"] == 0
-    assert pupil["bento"] == 12 and pupil["money"] == 0, "food returns separately from the confiscated weapons"
+    assert pupil["bento"] == 3 and pupil["money"] == 0, "food returns separately from the confiscated weapons"
     enter_fight()
-    for key in ("w1", "w3", "door"):
+    for key in ("w1", "w3"):
         assert page.locator(f"[data-do={key}]").is_disabled()
     assert area.is_enabled() and page.locator("[data-do=special]").is_enabled()
     page.keyboard.press("3")
@@ -125,8 +127,8 @@ with sync_playwright() as playwright:
     enter_fight()
     assert active.get_attribute("aria-label") == "通学カバン"
     # Count the middle shortcuts independently from the two stacked attack/selector pairs.
-    # A long weapon name, two-digit item counts and both PE commands must all fit.
-    for width, height, rows in ((320, 568, 3), (568, 320, 2), (755, 440, 2), (881, 620, 1), (1180, 820, 1)):
+    # A long weapon name and the bento counter must fit even on the narrowest phone.
+    for width, height, rows in ((320, 568, 2), (568, 320, 2), (755, 440, 2), (881, 620, 1), (1180, 820, 1)):
         page.set_viewport_size({"width": width, "height": height})
         layout = page.evaluate("""async () => {
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

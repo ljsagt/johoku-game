@@ -276,10 +276,6 @@
       for(const y of [-.53,.041])w.box(-.57,y,.04,.06,.066,.563,trim,0,'metal');
       w.box(-.57,-.24,.018,.07,.68,.041,iron);
       const chief=seat.coach==='turf';
-      w.local(seat.x>0&&!chief?.484:-.484,chief?.058:-.076,.76,pi/2-seat.dir,()=>{
-        w.box(0,0,0,.37,.049,.12,iron);
-        w.sign(0,.026,.06,.343,.098,JohokuSchool.teachers[seat.coach],'#242825','#d3caaa');
-      });
       // A blotter, uneven class registers, a tea mug and red pencils.
       w.box(0,-.29,.76,.74,.52,.004,0x29473f);
       for(let j=0;!chief&&j<2+i%4;j++){
@@ -300,7 +296,7 @@
         w.box(.451,-.073,.761,.383,.21,.026,0x411517);
         w.box(.451,-.088,.784,.367,.042,.28,0x6e2222);
         w.box(.455,-.053,.798,.325,.039,.251,0xb3a78c);
-        w.sign(.455,-.023,.988,.272,.078,'点 呼 簿','#c9be9f','#342619');
+        w.sign(.455,-.023,.988,.272,.078,'記 録 簿','#c9be9f','#342619');
         w.sign(.455,-.023,.879,.291,.105,name||'未記入','#e3d6b6','#85251e');
       }else{
         w.rod([.462,-.32,.76],[.462,-.32,.897],.054,i%2?0x627771:0xe6dabb,12);
@@ -317,23 +313,23 @@
     w.box(0,-10.302,1.05,3.68,.12,1.31,oak,0,'wood');
     w.box(0,-10.22,1.12,3.58,.053,1.176,0x36534d,0,'paint');
     w.box(0,-10.171,1.049,3.72,.175,.055,0x847962);
-    w.sign(-.94,-10.18,1.97,1.31,.216,'17 ＋ 6 ＝ 21','transparent','#c8c3a0');
-    w.sign(-.98,-10.18,1.63,.919,.14,'あと一本','transparent','#ba9682');
-    w.sign(1.08,-10.18,2.03,1.14,.17,'自主　勤勉　着実','transparent','#aaae98');
+    w.sign(-.51,-10.18,1.218,1.84,.253,'17 ＋ 6 ＝ 21','transparent','#e8dfb4');
     for(let j=0;j<6;j++){
-      const a=.458+j*.196,dy=j%2?.159:0;
-      w.rod([a,-10.178,1.39+dy],[a+.115,-10.178,1.494+dy],.009,0xded7c8,4);
-      w.rod([a,-10.178,1.494+dy],[a+.115,-10.178,1.39+dy],.009,0xded7c8,4);
+      const a=.458+j*.196,dy=j%2?.075:0;
+      w.rod([a,-10.178,1.18+dy],[a+.115,-10.178,1.284+dy],.009,0xded7c8,4);
+      w.rod([a,-10.178,1.284+dy],[a+.115,-10.178,1.18+dy],.009,0xded7c8,4);
       w.rod([a,-10.104,1.109],[a+.073,-10.102,1.111],.011,j%2?0xaaa587:0xbd6a59,5);
     }
-    w.rod([0,-10.39,2.632],[0,-10.233,2.632],.219,iron,24);
-    w.rod([0,-10.236,2.632],[0,-10.221,2.632],.192,0xc0bda1,24);
-    for(let j=0;j<12;j++){
-      const x=Math.cos(j*pi/6),z=Math.sin(j*pi/6);
-      w.rod([x*.149,-10.213,2.632+z*.149],[x*.176,-10.213,2.632+z*.176],.008,iron,4);
-    }
-    for(const [x,z] of [[.049,-.091],[.123,-.085]])
-      w.rod([0,-10.208,2.632],[x,-10.208,2.632+z],.013,0x281912,5);
+    w.local(-3.23,0,0,0,()=>{
+      w.rod([0,-10.39,2.632],[0,-10.233,2.632],.219,iron,24);
+      w.rod([0,-10.236,2.632],[0,-10.221,2.632],.192,0xc0bda1,24);
+      for(let j=0;j<12;j++){
+        const x=Math.cos(j*pi/6),z=Math.sin(j*pi/6);
+        w.rod([x*.149,-10.213,2.632+z*.149],[x*.176,-10.213,2.632+z*.176],.008,iron,4);
+      }
+      for(const [x,z] of [[.049,-.091],[.123,-.085]])
+        w.rod([0,-10.208,2.632],[x,-10.208,2.632+z],.013,0x281912,5);
+    });
     for(const s of [-1,1]){
       notice(w,s*2.734,-10.35,1.496);
       // Metal cabinets with clothbound registers, and the teams' old balls.
@@ -353,7 +349,7 @@
         }
       });
     }
-    // The rear pair stay against the blackboard. Slide each side desk and
+    // The last desk stays by the blackboard. Slide each side desk and
     // its occupant together, tucking the chair under it to clear the wall.
     seats.forEach((seat,i)=>{
       const dx=JohokuOffice.floor.desk(seat).x-seat.x;
@@ -424,12 +420,13 @@
         }
         const color=[0x747263,0x514e3e,0x797769,0x827b69][Math.floor(4*rng())];
         w.box(x,y,2.946,tile-.009,.703,.068,color,0,'stucco');
-        if((j+3*i)%7===0)w.quad([x-.35,y-.335,2.91],[x+.32,y-.32,2.91],
+        if((j+3*i)%7===0&&(half<2||y>-4||Math.abs(x)>2))w.quad([x-.35,y-.335,2.91],[x+.32,y-.32,2.91],
           [x+.3,y+.325,2.65],[x-.26,y+.307,2.54],0x594f3e,'stucco');
       }
     }
     for(let j=0;j<20;j++)w.box(0,3-j*.72,2.909,2*half,.044,.047,0x48413a);
-    for(const [x,y,count] of [[.12,.45,4],[-.65,-3.19,7],[.815,-6.02,3],[-1.46,-8.91,5]]){
+    for(const [start,y,count] of [[.12,.45,4],[-.65,-3.19,7],[.815,-6.02,3],[-1.46,-8.91,5]]){
+      const x=half>2&&y<0?(start>0?2.43:-3.04):start;
       for(let n=0;n<count;n++){
         const depth=.5+rng()*.41,sag=n===5||n===1;
         let prev=[x+.21*rng(),y,3.21];
@@ -612,7 +609,11 @@
       panel(damp,14,2.917,side*(half-.037),-3.5,1.455,stains).rotation.y=-side*pi/2;
     }
     panel(damp,half*2,2.947,0,inside?-10.355:-10.787,1.47,stains);
-    if(inside)panel(damp,3.572,1.16,0,-10.19,1.707,stains);
+    if(inside){
+      panel(damp,3.572,1.16,0,-10.19,1.707,stains);
+      const flag=texture(1440,360,(g,w,h)=>{g.translate(w/2,h/2);JohokuOffice.banner(g);});
+      panel(flag,6,1.44,0,-9.84,2.225,new T.MeshBasicMaterial({alphaTest:.3})).name='office-banner';
+    }
     // The glass is lit from behind. The opaque door mullions stay in front.
     if(!inside){
       const glass=texture(512,256,(g,w,h)=>{
@@ -817,7 +818,7 @@
       }
       if(inside)for(const place of visit.seats){
         if(duel&&place.coach==='turf')continue;
-        const seat=JohokuOffice.floor.teacher(place,rise);
+        const seat=JohokuOffice.floor.teacher(place,rise,duel&&!visit.result?time:undefined);
         const dx=actor.x-seat.x,dy=actor.y-seat.y;
         const gaze=(dx*Math.sin(seat.dir)-dy*Math.cos(seat.dir))/Math.max(.1,Math.hypot(dx,dy));
         people.person({...seat,key:seat.coach,kind:'teacher',gaze,t:time});

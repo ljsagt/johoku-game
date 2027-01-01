@@ -695,13 +695,13 @@
     // Keep every cast shadow on the paving. A passer in front of another
     // walker should cover the far person's shoes, not cast a shadow on them.
     for (const u of group) groundShadow(u);
-    const fighter=group.find(u=>u.kind==='hero'&&u.pose);
+    const focus=group.filter(u=>u.omura||u.kind==='hero'&&u.pose);
     for (const u of group.sort((a,b)=>a.y-b.y)) {
       const {x,y}=u;
       stand(y);
       if(u.kind==='hero') marker(x,y);
-      if(fighter&&u!==fighter&&y>=fighter.y&&y-fighter.y<54&&
-          Math.abs(x-fighter.x+lean*(y-fighter.y))<19)c.globalAlpha=.46;
+      if(u.kind!=='hero'&&focus.some(f=>u!==f&&y>=f.y&&y-f.y<54&&
+          Math.abs(x-f.x+lean*(y-f.y))<19))c.globalAlpha=.46;
       globalThis.JohokuPeople.draw(c,x,y,u);
       if(u.snack) {
         const scale=globalThis.JohokuPeople.apparentHeight(u)/72;
@@ -990,12 +990,33 @@
   }
   // Keep combat in the walking camera. Project the actual locked charge
   // line, including its clipped end at the kerb, onto the same paving.
+  function streetFeet(encounter,a) {
+    const pt=encounter.toStreet(a);
+    let x=pt.x*X;
+    if(encounter.omura&&a.resolve){
+      // On this shallow projection two pupils at punching distance can
+      // share a silhouette. Ease them apart only for the close-up stance.
+      const me=encounter.toStreet(encounter.actor);
+      const dy=(pt.y-me.y)*Y,dx=x-me.x*X+lean*dy;
+      x+=clamp(dx,-12,12)*clamp((49-Math.hypot(dx,dy))/28,0,1);
+    }
+    return [x,pt.y*Y];
+  }
+  function streetPoint(x,y,encounter,fight) {
+    // R.goal projects the paving. A tap higher up on a standing sprite
+    // would otherwise select a patch of road several metres behind it.
+    for(const {actor} of fight.frame.people){
+      if(!actor.resolve)continue;
+      const [u,v]=streetFeet(encounter,actor);
+      const foot=v-cameraY;
+      if(Math.abs(x-(u-cameraX+lean*foot))<=16 && y>=foot-78 && y<=foot+7)
+        return {x:actor.x,y:actor.y};
+    }
+    return encounter.fromStreet(R.position(goal(x,y)));
+  }
   function streetFight(group,hero) {
     const {frame}=hero.fight;
-    function feet(actor) {
-      const pt=hero.encounter.toStreet(actor);
-      return [pt.x*X,pt.y*Y];
-    }
+    const feet=a=>streetFeet(hero.encounter,a);
     for(const {actor,appearance} of frame.people){
       const [x,y]=feet(actor),cast=actor.cast;
       person(group,x,y,appearance);
@@ -1031,7 +1052,7 @@
       }
       if(effect.text){
         stand(y);
-        const top=y-54-30*effect.age;
+        const top=y-88-30*effect.age;
         label(effect.text,x+1,top+1,14,ink);label(effect.text,x,top,14,effect.color||cream);
         c.restore();
       }
@@ -1225,5 +1246,5 @@
     c.restore();
   }
   function goal(x,y){return R.goal((x-lean*y+cameraX)/X,(y+cameraY)/Y);}
-  globalThis.JohokuTown={draw,goal,plazaPoint,plazaExit};
+  globalThis.JohokuTown={draw,goal,streetPoint,plazaPoint,plazaExit};
 })();

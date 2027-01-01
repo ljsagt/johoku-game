@@ -83,8 +83,10 @@ with sync_playwright() as playwright:
     load(place="campus")
     canteen()
     assert "停学" in dialog.inner_text()
+    assert "弁当は満杯" in dialog.inner_text() and "弁当＋１" not in dialog.inner_text()
     tap("見本を食べる")
-    assert saved()["bad"] == 20 and saved()["bento"] == 4 and saved()["suspensions"] == 0
+    assert "弁当は満杯" in dialog.inner_text() and "弁当＋１" not in dialog.inner_text()
+    assert saved()["bad"] == 20 and saved()["bento"] == 3 and saved()["suspensions"] == 0
     tap("食堂を出る")
     resume()
     # The walk to lunch persists. Reload at the cafeteria door on the common wing's first floor.
@@ -92,12 +94,16 @@ with sync_playwright() as playwright:
     tap("食堂に入る")
     page.locator("#game[data-view=canteen]").wait_for()
     assert page.get_by_role("button", name="見本を食べる").is_disabled()
-    assert saved()["bento"] == 4
+    assert saved()["bento"] == 3
+    tap("食券を買う")
+    for name in ("J北弁当", "母の二段弁当"):
+        assert page.get_by_role("button", name=name).is_disabled()
 
-    load(place="campus", year=3, stage=1, bad=80, hp=45)
+    load(place="campus", year=3, stage=1, bad=80, hp=45, bento=2)
     canteen()
     tap("見本を食べる")
     assert "停学３日" in dialog.inner_text()
+    assert "弁当＋１" in dialog.inner_text() and saved()["bento"] == 3
     p = saved()
     assert (p["bad"], p["hp"], p["day"], p["suspensions"]) == (100, 75, 4, 1)
     assert p["motherDue"] and p["summons"] == 1

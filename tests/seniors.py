@@ -60,9 +60,10 @@ with sync_playwright() as pw:
             duty = page.evaluate("label => JohokuHall.duty(label)", label)
             assert not dialog.count(), "a senior should engage as soon as the pupil enters"
             assert duty+"先輩" in speech.inner_text() and label in page.locator("#chapter").inner_text()
-            for cmd in ("board", "object", "law"):
+            assert label+"の先輩を倒せ" in page.locator("#location").inner_text()
+            for cmd in ("board", "object", "law", "door"):
                 assert not page.locator(f"#dock [data-do={cmd}]").count(), cmd
-            for cmd in ("door", "road", "area", "special", "fire"):
+            for cmd in ("road", "area", "special", "fire"):
                 assert page.locator(f"#dock [data-do={cmd}]").is_enabled(), cmd
             assert page.locator("#dock [data-do=fire]").evaluate("""b => {
                 const r=b.getBoundingClientRect();
@@ -104,9 +105,9 @@ with sync_playwright() as pw:
         speech.tap()
         assert "先輩に勝ってから黒板" in dialog.inner_text() and "角か階段" in dialog.inner_text()
         tap("戻る")
-        for key in ("r", "t", "e"):
+        for key in ("r", "e"):
             page.keyboard.press(key)
-        assert combat.count() and page.locator("#dock [data-do=door]").is_disabled()
+        assert combat.count() and not dialog.count()
         assert "チョーク 3本" in page.locator("#detail").text_content()
         assert "85 / 100" in page.locator("#health").text_content()
         page.keyboard.press("Escape")
@@ -132,7 +133,7 @@ with sync_playwright() as pw:
         assert not dialog.count() and "中2E組" in page.locator("#location").inner_text()
         assert "通ってよし" in page.locator("#toast").inner_text()
         won = saved()
-        for key in ("year", "stage", "won", "practiced", "level", "points", "money", "owned", "evidence"):
+        for key in ("year", "stage", "won", "practiced", "level", "points", "money", "owned"):
             assert won[key] == first[key], key
         assert won["chalk"] == 3, "entry and victory must not replenish supplies"
         tap("黒板を調べる")
@@ -188,7 +189,7 @@ with sync_playwright() as pw:
             assert page.evaluate("""()=>{
               const [x,y,dir]=retreat[0];
               return retreat.some(a=>a[4]===2&&!a[3]&&a[0]===x&&a[1]===y&&Math.abs(a[2]-dir)>.1);
-            }"""), "the armband must turn around in view before walking back"
+            }"""), "the pursuing senior must turn around in view before walking back"
 
         # A new-entrant senior can cause a real loss, but cannot confiscate weapons.
         outside("高1G組", 3, 1)

@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         def restore(year,grade_stage,spot,lost=False):
             page.evaluate("""([year,stage,outside,lost]) => {
                 const p = Object.assign(JohokuSchool.fresh(),{name:'直人',place:outside?'walk':'corridor',year,stage,outside,
-                    hall:{label:'中1A組'},tidy:true,phone:'hidden',hp:150,maxHp:150});
+                    hall:{label:'中1A組'},tidy:true,phone:'hidden'});
                 if(lost)JohokuSchool.lose(p,'turf','',true);
                 localStorage.setItem('johoku.rokunen.v1',JSON.stringify(p));
             }""",[year,grade_stage,spot,lost])
@@ -78,7 +78,7 @@ with sync_playwright() as pw:
 
         # Recovering the bag after a defeat is a chance to restock, not
         # permission to start the very same fight with empty hands.
-        restore(6,2,{"x":291,"y":154},lost=True)
+        restore(6,3,{"x":291,"y":154},lost=True)
         tap("カバンを取りに行く")
         tap("受け取る")
         page.locator("#game[data-view=corridor]").wait_for()
@@ -126,7 +126,7 @@ with sync_playwright() as pw:
             assert page.evaluate("!seen.rooms.length")
         # A tap on a visible student should follow the target all the way
         # from free walking to a real first swing, without a second tap.
-        # Start just outside the compact pitch, within view of the armband.
+        # Start just outside the compact pitch, within view of the runner.
         restore(4,0,{"x":305,"y":166})
         page.locator('#field[data-rival]').wait_for()
         rival=page.evaluate("seen.rival")
@@ -164,15 +164,23 @@ with sync_playwright() as pw:
             assert visible()==[],(w,h,visible())
         # Wait without pressing a key. The opponents approach of their
         # own accord, even if the player merely reads the opening line.
-        page.locator("[data-do=object].emerald").wait_for(timeout=22000)
+        page.locator("#location").filter(has_text="二宮先生を倒せ").wait_for(timeout=22000)
         # A long press can last through the winning hit. Its release must
         # never be treated as a second tap on a door, board or floor.
         page.locator("#field[data-coach=recruit]").wait_for()
         page.mouse.move(*page.evaluate("seen.coach"))
         page.mouse.down()
-        page.locator("#field[data-hit]").wait_for(timeout=7500)
-        page.locator('#game[data-view=study]:not([data-combat])').wait_for(timeout=48000)
-        page.mouse.up()
+        try:
+            page.locator("#field[data-hit]").wait_for(timeout=7500)
+            for _ in range(120):
+                if not page.locator("#game[data-combat]").count():
+                    break
+                if int(page.locator("#health").inner_text().split()[1]) <= 60:
+                    page.keyboard.press("4")
+                page.wait_for_timeout(400)
+            page.locator('#game[data-view=study]:not([data-combat])').wait_for()
+        finally:
+            page.mouse.up()
         assert page.evaluate("seen.walkOrders")==0, "releasing attack issued a movement order"
         floor = page.locator("#field").bounding_box()
         page.mouse.click(floor["x"]+floor["width"]*.5,floor["y"]+floor["height"]*.55)

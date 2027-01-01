@@ -42,7 +42,7 @@
     g.save();
     g.lineJoin=g.lineCap='round';
     const frame=fight.frame;
-    const {people,leader,time,focus,mastery,technique,entrance,trap}=frame;
+    const {people,leader,time,focus,mastery,technique,entrance}=frame;
     // Both field views use this pass. The damage numbers and warning lines
     // return on the first live frame instead of obscuring the jacket.
     if(frame.makeover){
@@ -102,7 +102,6 @@
         for(let r=progress*58;r<length-16;r+=58)shape([b(r,-23),b(r+16,0),b(r,23)],edge,null,2.4);
       }
     }
-    if(trap)shape(arc(trap,trap.radius),gold,'#ffcf5f27');
     for(const {actor:a} of people)if(a.cast)forecast(a.cast);
     if(entrance&&!people.some(x=>x.chief)){
       ring(project(entrance),red,.71);
@@ -110,12 +109,14 @@
     }
     for(const item of frame.loot){
       const q=project(item,.27);
-      ring(project(item),item.color);words(q,item.title,item.color,15);hit(q,71,42,item,1);
+      ring(project(item),item.color);
+      words(q,item.notice||item.title,item.color,15);
+      hit(q,71,42,item,1);
     }
     const pupilHead=project(hero,2.04),pupilFeet=project(hero);
     for(const {actor:a,appearance,chief,call} of people){
       const hero=a===fight.player,q=project(a);
-      const kind=s.encounter?.street&&!hero&&!s.encounter.adult?'rival':appearance.kind;
+      const kind=s.encounter?.street&&!hero&&!s.encounter.adult&&!s.encounter.omura?'rival':appearance.kind;
       fighter(person,hero?'hero':'opponent'+a.slot,area.to,a,{...appearance,kind});
       if(hero||!a.resolve)continue;
       if(fight.friendly){
@@ -132,7 +133,10 @@
       const top=overlaps?{x:head.x,y:pupilHead.y}:head;
       ring(q,a===focus?'#fff0b8':color,chief?.54:.42);
       bar(top,a.resolve/a.max,chief?102:46,a.weak>time?'#d9a84b':'#e53d26');
-      if(a.cast||chief)words({x:top.x,y:top.y-16},a.cast?.text||call||leader,a.cast||call?gold:'#fff3d1');
+      if(a.cast||chief){
+        const label=a.cast?.text||call||leader,margin=label.length*8.5+4;
+        words({x:Math.max(margin,Math.min(w-margin,top.x)),y:top.y-16},label,a.cast||call?gold:'#fff3d1');
+      }
       hit(project(a,.82),Math.max(43,scale*.97),Math.max(58,scale*1.68),{x:a.x,y:a.y-23},7);
     }
     const size=Math.min(1.45,Math.max(.72,scale/77));
@@ -153,6 +157,7 @@
     for(const fx of frame.effects){
       const t=fx.age/fx.life,color=fx.color||mint;
       g.save();g.globalAlpha=1-t*t;
+      if(fx.type==='powder')JohokuCombat.drawPowder(g,fx,project,size);
       if(fx.type==='shout'){
         for(const n of [0,.16,.32])if(t>n)
           shape(arc(fx,fx.radius*Math.sqrt(t-n)),n?gold:'#fff1d0',null,4-2*t,1.44*(1-t));
@@ -179,19 +184,16 @@
         shape([a,b],color,null,2.5,.89);
         dot(project({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t},.89),4,'#fffce4');
       }
-      if(fx.type==='drop'){
-        const {target}=fx,from=fx.from||target;
-        const q=project({x:from.x+(target.x-from.x)*t,y:from.y+(target.y-from.y)*t},2.9-1.45*t);
-        g.translate(q.x,q.y);g.rotate(t*2);g.fillStyle='#274674';g.fillRect(-12,-5,24,10);
-        g.fillStyle='#b98244';g.fillRect(-12,-6,24,3);
-      }
       if(fx.type==='burst'){
         const q=project(fx,.87+t*.88);
         if(fx.radius)for(let i=0;i<10;i++){
           const r=Math.min(60,fx.radius*.53)*Math.sqrt(t),a=i*tau/10+fx.x;
           dot({x:q.x+Math.cos(a)*r,y:q.y+Math.sin(a)*r*.76},2.5*(1-t),color);
         }
-        if(fx.text)words(q,fx.text,color,18);
+        if(fx.text){
+          const label=s.encounter?.omura?{x:q.x,y:project(fx,2.11).y-38-30*t}:q;
+          words(label,fx.text,color,18);
+        }
       }
       g.restore();
     }

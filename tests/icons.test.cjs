@@ -29,5 +29,5 @@ test('melee choices have their own artwork separate from the martial arts ally a
 test('each personal move and the common sweep are distinct from one another, fists, chalk and the eraser', () => {
   const buttons = [...skills, ...melee, 'chalk', 'wipe', 'door'];
   assert.equal(new Set(buttons.map(icon)).size, buttons.length);
-  assert.equal(icon('sling'), '', 'the retired weapon has no button art');
+  for(const id of ['sling','eraser','lawyer'])assert.equal(icon(id),'',id+' has no button art');
 });

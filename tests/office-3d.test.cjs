@@ -59,8 +59,30 @@ function duel(t){
     const models=scene.children.filter(m=>m.isSkinnedMesh&&m.visible);
     return {scene,camera,models};
   }
-  return {screen,frame,signs,player,boss,encounter,events,office};
+  return {screen,frame,signs,player,boss,encounter,events,office,fight};
 }
+
+test('the altered school rules fill the front wall and both rows train only during the office battle',t=>{
+  const getSeat=t.mock.method(JohokuOffice.floor,'teacher');
+  const {frame,signs,office,fight}=duel(t);
+  const read=battle=>{
+    getSeat.mock.resetCalls();
+    const {scene}=frame(battle);
+    const flag=scene.getObjectByName('office-banner');
+    assert.ok(flag?.material.map&&flag.geometry.parameters.width>5,'a wide fabric banner belongs to the room');
+    assert.ok(flag.position.z<-9&&flag.position.y>2);
+    return getSeat.mock.calls.map(c=>c.result).filter(a=>a.workout).map(a=>a.rep);
+  };
+  assert.deepEqual(read(false),[]);
+  assert.deepEqual(signs.filter(s=>['体','ばつ','服従','筋トレ'].includes(s)),['体','ばつ','服従','筋トレ']);
+  assert.deepEqual(signs.filter(s=>['着実','自主','勤勉'].includes(s)),['着実','自主','勤勉']);
+  const first=read(true);
+  assert.equal(first.length,5);
+  fight.frame.time+=.48;
+  assert.notDeepEqual(first,read(true),'sample the duel clock even if the wall clock stays still');
+  office.result={};
+  assert.deepEqual(read(true),[]);
+});
 
 test('during the final approach the desks move with their seated teachers and 肉 steps out before the cut',t=>{
   const {frame}=setup(t);
@@ -74,7 +96,7 @@ test('during the final approach the desks move with their seated teachers and �
   const table=top(desk.x);
   for(const rise of [.3,.66,1,0]){
     const {models,camera}=row(rise),x=desk.x-.59*rise;
-    assert.ok(camera.isPerspectiveCamera&&models.length===9);
+    assert.ok(camera.isPerspectiveCamera&&models.length===7);
     assert.ok(Math.abs(mentor.position.x-x)<.001&&top(x)===table,'the same desk follows the model');
     assert.ok(Math.abs(table.position.x+.59*rise)<.001);
     if(rise===1)assert.ok(models.some(m=>Math.hypot(m.position.x-.85,m.position.z+6.84)<.001));
@@ -90,6 +112,23 @@ test('opening speech and the longest attack dock leave both ends of the duel tap
   }
 });
 
+test('a short landscape view keeps the entire banner in frame along with the closest playable point',t=>{
+  const {frame,office,screen}=duel(t);
+  const w=1060,h=525;
+  office.hud={top:.1,bottom:.68};
+  const {scene,camera}=frame(true,w,h);
+  const banner=scene.getObjectByName('office-banner');
+  const seals=scene.getObjectByName('paper-seals').geometry.getAttribute('position');
+  for(let i=0;i<seals.count;i++){
+    if(Math.abs(seals.getX(i))<2.8&&seals.getY(i)>1.55&&seals.getZ(i)<-9.5)
+      assert.ok(seals.getZ(i)<banner.position.z,'loose seals must hang behind the crossed-out rules');
+  }
+  const upper=banner.position.clone();
+  upper.y+=banner.geometry.parameters.height/2;
+  assert.ok((1-upper.project(camera).y)*h/2>=5,'leave a margin above the gold rail');
+  assert.ok(screen.project({x:480,y:540}).y<=office.hud.bottom*h+.01,'the player stays clear of the dock');
+});
+
 test('the final objective highlights the office door without an automatic itinerary',t=>{
   const {g,p}=setup(t),world=JohokuWorld3D,display=world.display;
   t.after(()=>{world.display=display;});
@@ -99,11 +138,11 @@ test('the final objective highlights the office door without an automatic itiner
   g.canvas={width:1000};g.measureText=()=>({width:100});
   g.fillText=text=>{if(text===JohokuHall.staffroom.label)labels.push(g.fillStyle);};
   view.uses('corridor');
-  for(const stage of [1,2])view.draw(g,1000,650,{p:{...JohokuSchool.fresh(),...p,stage},view:'corridor',hall,now:1});
-  assert.deepEqual(labels,['#91e3ba','#ffdc8c']);
+  for(const stage of [1,2,3])view.draw(g,1000,650,{p:{...JohokuSchool.fresh(),...p,stage},view:'corridor',hall,now:1});
+  assert.deepEqual(labels,['#91e3ba','#91e3ba','#ffdc8c']);
 });
 
-test('when 肉 leaves his desk the same room opens overhead, with a clear aisle between seven seated witnesses',t=>{
+test('when 肉 leaves his desk the same room opens overhead, with a clear aisle between five seated witnesses',t=>{
   const {screen,frame,signs,player,boss,encounter}=duel(t);
   const before=frame(false),shadow=before.scene.getObjectByName('watcher');
   assert.ok(before.camera.isPerspectiveCamera);
@@ -111,7 +150,7 @@ test('when 肉 leaves his desk the same room opens overhead, with a clear aisle 
   const {scene,models,camera}=frame(true);
   assert.ok(camera.isOrthographicCamera&&camera.position.y>10);
   assert.equal(scene.getObjectByName('watcher'),shadow,'the walk and fight share the stained blackboard');
-  assert.equal(models.length,9,'the coach and pupil each appear once');
+  assert.equal(models.length,7,'the coach and pupil each appear once');
   const at=({x,y})=>models.find(m=>Math.hypot(m.position.x-x,m.position.z-y)<.01);
   assert.ok(at(encounter.toOffice(player))&&at(encounter.toOffice(boss)));
   const desks=[];
@@ -124,7 +163,7 @@ test('when 肉 leaves his desk the same room opens overhead, with a clear aisle 
     const ray=new THREE.Raycaster(new THREE.Vector3(x,.8,y),new THREE.Vector3(0,-1,0));
     assert.ok(Math.abs(ray.intersectObjects(desks,false)[0]?.point.y-.76)<.001,seat.coach);
   }
-  assert.ok(signs.includes('17 ＋ 6 ＝ 21')&&signs.includes('点 呼 簿'));
+  assert.ok(signs.includes('17 ＋ 6 ＝ 21')&&signs.includes('記 録 簿'));
   for(const x of [-2,0,2])for(const z of [-7.14,-5.5,-4.25,-2,0]){
     const sight=new THREE.Raycaster(new THREE.Vector3(x,.1,z),camera.getWorldDirection(new THREE.Vector3()).negate(),0,12);
     assert.equal(sight.intersectObjects(desks,false).length,0,'no desk, light or ceiling obscures '+x+', '+z);
@@ -155,7 +194,7 @@ test('the office duel uses live combat targets and reversible floor taps after r
     assert.ok(Math.abs(u.y-v.y)<.001&&u.x<v.x,'holding right walks horizontally');
     const down=screen.project({x:280,y:283});
     assert.ok(Math.abs((v.x-u.x)/4-(down.y-u.y))<.001,'a sidestep and a retreat cover equal screen distances');
-    const chalk=new THREE.Vector3(-.94,1.97,-10.18).project(camera);
+    const chalk=new THREE.Vector3(-.51,1.36,-10.18).project(camera);
     assert.ok(chalk.y<1,'leave the 17 ＋ 6 ＝ 21 clue on screen');
     assert.ok(screen.project({x:480,y:540}).y<h*.8,'the exit end of the aisle stays above the controls');
     events.webglcontextlost({preventDefault(){}});
@@ -172,7 +211,7 @@ test('the perspective stays behind the pupil and keeps the door and the final de
       const {camera,project,models}=frame(inside,y,x,1,w,h);
       assert.ok(camera.isPerspectiveCamera&&camera.position.z>y&&camera.position.y<2.6);
       assert.equal(camera.aspect,w/h);
-      assert.equal(models.length,inside?9:1,'the teachers stay on the far side of the door');
+      assert.equal(models.length,inside?7:1,'the teachers stay on the far side of the door');
       const pupil=project(x,1.54,y),goal=inside?project(0,1.45,-8.35):project(0,2.38,-10.7);
       for(const point of [pupil,goal])assert.ok(Math.abs(point.x)<.93&&Math.abs(point.y)<.97&&point.z<1,
         JSON.stringify({w,h,inside,x,y,point}));
@@ -199,7 +238,7 @@ test('each seated teacher has a desk directly under him and the shader, light an
     assert.ok(Math.abs(top-.76)<.001,'desk top at '+x+', '+y);
   }
   for(const {coach,x,y,dir} of seats){
-    assert.ok(signs.includes(JohokuSchool.teachers[coach]));
+    assert.ok(!signs.includes(JohokuSchool.teachers[coach]),'the desks have no nameplates');
     const behind=new THREE.Vector3(x-Math.cos(dir),.61,y-Math.sin(dir));
     const ray=new THREE.Raycaster(behind,new THREE.Vector3(0,-1,0));
     const seat=ray.intersectObjects(desks,false)[0]?.point.y;

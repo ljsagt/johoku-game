@@ -58,28 +58,29 @@ with sync_playwright() as pw:
             assert "イギリス最高" in opening
         assert page.evaluate("frame3D.state.fight.frame.leader") == teacher
         assert page.evaluate("frame3D.state.fight.frame.people.length") == 2
-        assert not page.locator("#dock [data-do=object], #dock [data-do=law]").count()
-        assert bool(page.locator("#dock [data-do=door]").count()) == (year != 2)
+        assert not page.locator("#dock [data-do=object], #dock [data-do=law], #dock [data-do=door]").count()
         page.locator("#speech").click()
-        assert hint in page.locator("dialog[open]").inner_text()
+        notes=page.locator("dialog[open]").inner_text()
+        assert hint in notes
+        assert "授業の手合わせ" in notes
+        if teacher=="ヨーサン先生":
+            assert "あなたはクラスの害虫です" in opening
+            assert "プラスα" in notes and "アンケート" in notes
         button("戻る").click()
-        if year==1:
-            page.keyboard.press("l")
-            assert "授業の手合わせ" in page.locator("dialog[open]").inner_text()
-            button("戦闘に戻る").click()
 
     for year,stage,room,teacher,hint in [
         (1,1,"中1B組","ムチオ先生","ループシュート"),
-        (1,2,"中1D組","サザエさん","We"),
+        (1,2,"中1D組","サザエ","だからダメなんだよ"),
         (2,2,"剣道場","ヒャックマン","踏み込み面"),
-        (3,1,"中3A組","ジャミ","机"),
+        (3,1,"中3A組","ジャミ","恫喝暴行"),
         (4,1,"美術室","ザビエル","金色の縁"),
         (5,2,"高2C組","ガンダム","ビームサーベル"),
-        (6,1,"高3I組","ハッタリ先生","λ減衰波")
+        (6,1,"高3I組","ハッタリ先生","λ減衰波"),
+        (6,2,"高3I組","ヨーサン先生","アンケート")
     ]:
         page.evaluate("""([year,stage,room,key])=>{
           const p=Object.assign(JohokuSchool.fresh(),{name:'小林',year,stage,tidy:true,phone:'hidden',
-            memories:['english','art'],hp:year===4?1:100,place:'corridor',hall:{label:room}});
+            memories:['english','art'],hp:year===4?1:100,bento:year===1?2:3,place:'corridor',hall:{label:room}});
           if(year===2)Object.assign(p,{place:'walk',outside:{x:75,y:96}});
           localStorage.setItem(key,JSON.stringify(p));
         }""",[year,stage,room,key])
@@ -100,26 +101,45 @@ with sync_playwright() as pw:
         resume()
         enter()
         before=stored()
-        page.keyboard.press("4")
         if year==4:
-            # The deliberate one-HP loss above left us at one HP again.
-            # Eat a second bento before closing to punch/kick range.
+            # The deliberate loss restored one HP. Eat before closing in.
+            page.keyboard.press("4")
             page.keyboard.press("4")
         page.keyboard.press("0")
         page.keyboard.down("Space")
         try:
-            page.locator("#game:not([data-combat])").wait_for(timeout=30000)
+            page.locator("#location").filter(has_text=teacher+"を倒せ").wait_for()
+            for _ in range(100):
+                state=page.evaluate("""()=>game.hasAttribute('data-combat') ? [
+                    +health.textContent.split(' ')[1],
+                    !!dock.querySelector('[data-do=area]:enabled'),
+                    !!dock.querySelector('[data-do=special]:enabled')
+                ] : null""")
+                if not state:
+                    break
+                hp,area,special=state
+                if hp <= 60:
+                    page.keyboard.press("4")
+                if area:
+                    page.keyboard.press("2")
+                if special:
+                    page.keyboard.press("5")
+                page.wait_for_timeout(300)
+            else:
+                raise AssertionError((teacher,state,errors))
         finally:
             page.keyboard.up("Space")
         assert not page.locator("dialog[open]").count(), teacher
-        assert stored()["stage"] == stage+1 and stored()["bento"] == before["bento"]+1
+        assert stored()["stage"] == stage+1
+        assert stored()["bento"] == min(3,before["bento"]+1), "restore practice supplies before awarding lunch"
         # The physics demonstration carries the last year’s training bonus.
-        assert stored()["hp"] == stored()["maxHp"] == before["maxHp"] + (5 if year==6 else 0)
+        assert stored()["hp"] == stored()["maxHp"] == before["maxHp"] + (5 if teacher=="ハッタリ先生" else 0)
         assert not stored()["bag"]
         assert page.locator("#more").text_content() == "顛末"
         victory=page.locator("#words").text_content()
         page.locator("#speech").click()
-        assert "弁当" in page.locator("dialog[open]").inner_text()
+        reward="弁当は満杯" if before["bento"]==3 else "弁当＋１"
+        assert reward in page.locator("dialog[open]").inner_text()
         if room=="中1B組":
             for text in (victory,page.locator("dialog[open]").inner_text()):
                 assert "ムチオ先生" in text and "イギリス" not in text and "ラグビー" not in text

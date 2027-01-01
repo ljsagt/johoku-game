@@ -42,8 +42,8 @@ with sync_playwright() as pw:
             if mode=='2d':
                 tap('2D 軽量')
             page.evaluate("""()=>{
-                // Visit after physics, with the final field match still pending.
-                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,stage:2,
+                // Visit after homeroom, with the staffroom duel still pending.
+                const p=Object.assign(JohokuSchool.fresh(),{name:'北野',year:6,stage:3,
                     place:'corridor',hall:{label:'高3I組'},tidy:true,phone:'hidden'});
                 localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
             }""")
@@ -82,15 +82,19 @@ with sync_playwright() as pw:
             }""")
             page.touchscreen.tap(*point)
             popup.wait_for()
-            assert 'よだれ' in popup.inner_text() and 'flashcards' not in saved()['owned']
+            # The ruined handout is separate from the usable flashcards. Hata
+            # still talks in his sleep after a reload with the cards equipped.
+            sleep_talk=['「ﾎﾜｯ..ﾎﾜｧｰｰ」','寝言','プリント','よだれ','解読不能']
+            assert all(word in popup.inner_text() for word in sleep_talk),popup.inner_text()
+            assert 'flashcards' not in saved()['owned']
             tap('机を調べる')
             assert '睡眠学習の単語帳' in popup.inner_text()
             tap('教室に戻る')
             after=saved()
-            assert after['owned']==['flashcards'] and after['stage']==2
+            assert after['owned']==['flashcards'] and after['stage']==3
             page.set_viewport_size({'width':390,'height':844})
             visit()
-            for name,words in [('畑の机',['あと５分']),('A子',['達也','ウフーウフフーA子ー']),
+            for name,words in [('畑の机',sleep_talk),('A子',['達也','ウフーウフフーA子ー']),
                     ('達也',['ウフーウフフーA子ー','A子','しつこい！']),
                     ('K光',['東大','慶應大学','総合政策']),('T村',['大学に入ったら','フィギュアスケート']),
                     ('F島',['拳禅一如','力愛不二','法衣'])]:

@@ -20,7 +20,7 @@ def exercise(browser, engine, mode):
     def resume(x, y, legacy=False):
         page.evaluate("""([mode, x, y, legacy])=>{
           const p=Object.assign(JohokuSchool.fresh(),{name:'直人',place:'walk',year:4,
-            outside:{x,y},hp:125,maxHp:125,level:7,tidy:true,phone:'hidden',threat:null});
+            outside:{x,y},hp:115,maxHp:115,level:6,tidy:true,phone:'hidden',threat:null});
           if(legacy)Object.assign(p,{curriculum:4,stage:2,entries:[[],[],[],['common','south'],[],[]]});
           localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
           localStorage.setItem(JohokuSaves.key+'.graphics',mode==='2d'?'classic':'auto');
@@ -38,6 +38,7 @@ def exercise(browser, engine, mode):
               seen.battle=fight;
               seen.swung||=hero?.pose==='attack';
               seen.coach||=fight.frame.people.some(a=>a.chief&&a.appearance.kind==='teacher'&&a.appearance.coach==='turf');
+              seen.transformed||=fight.frame.people.some(a=>a.chief&&a.appearance.outfit==='stylish');
               seen.target=opponents.find(a=>a.pose!=='down')?.tap;
             }
           }
@@ -88,11 +89,11 @@ def exercise(browser, engine, mode):
         assert page.evaluate('([x,y])=>document.elementFromPoint(x,y)?.id', [x,y])=='field',q
         page.touchscreen.tap(x,y) if touch else page.mouse.click(x,y)
 
-    # A visible armband is tappable just outside the true approach ellipse.
+    # A relay runner is tappable just outside the true approach ellipse.
     resume(305,166)
     assert page.evaluate('!seen.fight && !!seen.rival')
     shot('approach')
-    assert not page.evaluate('seen.covered'), 'the field sign covered an armband'
+    assert not page.evaluate('seen.covered'), 'the field sign covered a runner'
     tap(page.evaluate('seen.rival'))
     page.wait_for_function('()=>!!seen.fight && !!seen.swung')
     assert page.evaluate('seen.walkOnly && seen.fight.frame.leader==="肉"')
@@ -113,32 +114,28 @@ def exercise(browser, engine, mode):
     assert '根上' not in page.locator('#words').inner_text()
     tap(page.evaluate('seen.target'))
     page.wait_for_function('()=>seen.swung')
+    assert not page.locator('#dock [data-do=object], #dock [data-do=law], #dock [data-do=door]').count()
     page.keyboard.down('Space')
-    checked_order=False
+    saw_coach=False
     try:
-        for _ in range(140):
+        for _ in range(260):
             state=page.evaluate("""()=>seen.fight?[seen.fight.areaWait,seen.fight.specialWait,
-                                 +health.textContent.split(' ')[1]]:null""")
+                                 +health.textContent.split(' ')[1],document.querySelector('#location').textContent]:null""")
             if not state:
                 break
-            if not checked_order and page.locator('[data-do=object].emerald').count():
-                page.keyboard.press('v')
-                assert '全員アンカー' in page.locator('dialog[open]').inner_text()
-                page.get_by_role("button",name="最初の人は誰につなぎますか？").click()
-                page.keyboard.up('Space')
-                page.keyboard.down('Space')
-                checked_order=True
-            if not state[0]:
+            area_wait,special_wait,hp,objective=state
+            saw_coach |= objective=='肉を倒せ'
+            if not area_wait:
                 page.keyboard.press('2')
-            if not state[1]:
+            if not special_wait:
                 page.keyboard.press('5')
-            if state[2]<49:
+            if hp<=75:
                 page.keyboard.press('4')
             page.wait_for_timeout(230)
     finally:
         page.keyboard.up('Space')
     assert not errors, errors
-    assert checked_order, 'the first encounter has its own relay call'
+    assert saw_coach and not page.evaluate('seen.transformed'), 'save the makeover for the final rematch'
     assert page.evaluate('seen.walkOnly && seen.coach && seen.stage===1 && seen.battle.status==="won"')
     assert page.evaluate("""()=>seen.trip.fallen.length && seen.trip.fallen.every(p=>
         seen.battle.frame.people.some(({actor})=>actor.retired!=null &&

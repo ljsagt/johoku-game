@@ -137,7 +137,7 @@ test('the auditorium floor begins at its real west door on the forecourt, with t
 });
 
 test('running past a door does not replace a visible classroom or its occupants when the entry prompt goes away',t=>{
-  const W=JohokuWorld3D,display=W.display,people=[],layers=[];
+  const W=JohokuWorld3D,display=W.display,people=[],layers=[],labels=[];
   let hallSelection;
   t.after(()=>{W.display=display;});
   W.display=()=>({
@@ -149,7 +149,7 @@ test('running past a door does not replace a visible classroom or its occupants 
   });
   const screen=V.create({getContext:()=>({}),addEventListener(){}});
   assert.ok(screen.uses('corridor'));
-  const ctx=new Proxy({canvas:{width:1280},measureText:()=>({width:50})},{get:(o,k)=>o[k]||(()=>{})});
+  const ctx=new Proxy({canvas:{width:1280},measureText:()=>({width:50}),fillText:text=>labels.push(text)},{get:(o,k)=>o[k]||(()=>{})});
   const hall=H.create('中1C組'),source=hall.actor.x;
   const draw=x=>{
     hall.actor.x=source+x;
@@ -169,7 +169,11 @@ test('running past a door does not replace a visible classroom or its occupants 
     const front=screen.project({x:300,y:300}),back=screen.project({x:500,y:300});
     assert.ok(front.x<back.x&&front.y>back.y);
   }
+  inside.armed=true;
   screen.draw(ctx,1280,800,{hall,inside,view:'study',p:JohokuSchool.fresh(),now:5});
+  const door=screen.project(inside.entry.door,.18);
+  assert.ok(screen.point(door.x,door.y).door,'the classroom door still takes taps');
+  assert.ok(labels.includes('廊下へ')&&!labels.includes('黒板消し'),'a legacy trap flag never replaces the exit label');
   const pupil=screen.project(inside.actor);
   assert.ok(Math.abs(pupil.x-640)<128&&Math.abs(pupil.y-456)<128,JSON.stringify(pupil));
   assert.equal(hallSelection,inside.label);

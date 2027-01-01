@@ -64,7 +64,7 @@ with sync_playwright() as pw:
         resume()
         pick("メニュー")
         pick("思い出")
-        for title,clue,line in [("黒板の裏", "サザエさん", "イギリス最高"),("二人のザビエル", "フランシスコ・ザビエルの肖像", "自画像")]:
+        for title,clue,line in [("黒板の裏", "サザエ", "イギリス最高"),("二人のザビエル", "フランシスコ・ザビエルの肖像", "自画像")]:
             pick(title+"　初見")
             assert clue in page.locator("dialog[open]").inner_text()
             pick("続きを見る")
@@ -84,7 +84,7 @@ with sync_playwright() as pw:
         b=saved()
         assert b["year"]==5 and b["stage"]==0 and b["hall"]["label"]=="高2C組" and b["memories"]==["english","art","omura"]
         assert b["money"]==500, "watching or skipping the confrontation is free"
-        for i,move in enumerate(["先制パンチ","ガード","横にかわす"]):
+        for i,key in enumerate(['Space','ArrowDown','d']):
             if i:
                 resume()
             pick("メニュー")
@@ -93,17 +93,58 @@ with sync_playwright() as pw:
             pick("続きを見る")
             pick("結末へ")
             pick("再挑戦（無料）" if i else "大村先輩に挑む")
-            for turn in range(3):
-                pick(move)
-                if i:
-                    pick("結末へ")
-            page.get_by_role("heading",name="大村先輩に完敗").wait_for()
+            page.locator("#game[data-view=road][data-combat]").wait_for()
+            assert "大村先輩" in page.locator("#location").inner_text()
+            assert not page.locator("dialog[open]").count()
+            if not i:
+                pick("メニュー")
+                assert "戦闘をやり直す" not in page.locator("dialog[open]").inner_text()
+                pick("今の目的と操作")
+                assert "半分" not in page.locator("dialog[open]").inner_text()
+                pick("戻る")
+            page.keyboard.press("q")
+            if i==1:
+                page.keyboard.press("1")
+                assert "チョーク" in page.locator("#detail").inner_text().split("｜")[0]
+                assert saved()["weapon"]==b["weapon"], "a weapon tried in a memory must stay in that memory"
+            page.keyboard.down(key)
+            page.get_by_role("heading",name="大村先輩に完敗").wait_for(timeout=30000)
+            page.keyboard.up(key)
             assert ("再戦" if i else "100円") in page.locator("dialog[open]").inner_text()
             assert saved()=={**b,"money":400,"omuraPaid":True}, "every strategy loses, but the charge happens only once"
             pick("先へ")
             pick("戻る")
             pick("戻る")
             page.locator("#game[data-view=corridor]").wait_for()
+        # An old save that only saw the illustration still owes the encounter.
+        # Going straight to the shop, skipping the line or reloading must not skip it.
+        page.evaluate("""()=>{
+          const p=Object.assign(JohokuSchool.fresh(),{name:'佐々木',year:1,stage:3,direction:-1,
+            m:JohokuRoute.shopTurn+3,side:1,money:37,memories:['omura'],trip:2});
+          delete p.omuraPaid;
+          localStorage.clear();
+          localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+          localStorage.setItem(JohokuSaves.key+'.graphics','classic');
+        }""")
+        for attempt in range(2):
+            resume()
+            pick("川島商店")
+            pick("続きを見る")
+            pick("対決へ")
+            page.locator('#game[data-view=road][data-combat][data-graphics="2d"]').wait_for()
+            assert not page.locator("dialog[open]").count()
+            attack=page.locator('#dock [data-do=secondary]')
+            attack.click() if engine=="firefox" else attack.tap()
+            page.wait_for_function("()=>!document.querySelector('#detail').innerText.includes('12本')")
+            assert saved()['money']==37 and saved()['chalk']==12
+        page.get_by_role("heading",name="大村先輩に完敗").wait_for(timeout=30000)
+        assert '37円' in page.locator("dialog[open]").inner_text()
+        pick("先へ")
+        page.locator('#game[data-view=sweets]').wait_for()
+        resume()
+        page.locator('#game[data-view=sweets]').wait_for()
+        record=saved()
+        assert record["omuraPaid"] and record["money"]==0 and record["chalk"]==12 and record["hp"]==100
         assert not errors,errors
         browser.close()
         print(engine,"PASS location, pause, replay, resume, old save and 5 memories")

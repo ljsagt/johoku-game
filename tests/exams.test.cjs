@@ -2,8 +2,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 for(const file of ['school','campus','walk','hallway','combat','combat-3d'])require('../'+file+'.js');
 const subjects={
-  mentor:[1,'ムチオ先生'],english:[1,'サザエさん'],kendo:[2,'ヒャックマン'],math:[3,'ジャミ'],
-  artist:[4,'ザビエル'],geography:[5,'ガンダム'],physics:[6,'ハッタリ先生']
+  mentor:[1,'ムチオ先生'],english:[1,'サザエ'],kendo:[2,'ヒャックマン'],math:[3,'ジャミ'],
+  artist:[4,'ザビエル'],geography:[5,'ガンダム'],physics:[6,'ハッタリ先生'],yosan:[6,'ヨーサン先生']
 };
 
 function duel(exam,options={}){
@@ -17,7 +17,7 @@ function duel(exam,options={}){
   function tell(){
     for(let n=0;n<420&&!boss?.cast;n++)fight.step(1/60);
     assert.ok(boss?.cast,exam+' must announce its attack');
-    assert.ok(boss.cast.end-boss.cast.start>=.65,'time to read the floor');
+    assert.ok(boss.cast.end-boss.cast.start>=.65*.7,'the shortened forecast is still visible before impact');
     return boss.cast;
   }
   return {fight,space,profile,boss,tell};
@@ -38,7 +38,7 @@ test('each scheduled practical starts with its instructor, never pupils or PE re
       assert.equal(chief.actor.kind,exam==='geography'?'cartographer':'teacher');
       if(exam!=='geography')assert.equal(chief.appearance.coach,exam);
       if(exam==='kendo')assert.equal(chief.appearance.martial,'kendo');
-      assert.ok(!fight.isTeacher&&!fight.teacherPresent&&!fight.canObject&&!fight.canLawyer);
+      assert.ok(!fight.isTeacher&&!fight.teacherPresent);
       assert.ok(!fight.act('object')&&!fight.act('lawyer'));
       assert.equal(profile.bad,100);
     }
@@ -46,7 +46,7 @@ test('each scheduled practical starts with its instructor, never pupils or PE re
 });
 
 test('on entering a classroom the examiner starts in the open centre aisle, within sight on phones',()=>{
-  for(const exam of ['mentor','english','math','artist','geography','physics']){
+  for(const exam of ['mentor','english','math','artist','geography','physics','yosan']){
     const {fight,boss}=duel(exam);
     assert.ok(boss.x>468&&boss.x<554,exam+' must start clear of desk groups');
     assert.ok(Math.abs(boss.y-fight.player.y)<20,exam+' should not appear behind the top bar');
@@ -71,8 +71,11 @@ test('a first-year geography spar starts in view just like the later exam, even 
 
 test('a pupil with no gear, chalk or club can finish each practical with his fists',()=>{
   for(const exam of Object.keys(subjects)){
-    const {fight,profile}=duel(exam,{weapons:[],weapon:0,chalk:0,bento:0,bad:100});
-    fight.step(35,{fire:true,run:true});
+    const {fight,profile}=duel(exam,{weapons:[],weapon:0,chalk:0,bad:100});
+    for(let f=0;f<35*30&&fight.status==='playing';f++){
+      if(profile.hp<=60&&profile.bento)fight.act('eat');
+      fight.step(1/30,{fire:true,run:true});
+    }
     assert.equal(fight.status,'won',exam);
     assert.ok(profile.hp>0);
     assert.equal(profile.chalk,0);
@@ -81,21 +84,21 @@ test('a pupil with no gear, chalk or club can finish each practical with his fis
   }
 });
 
-test('a classroom eraser can interrupt an instructor without calling in a patrol',()=>{
+test('an instructor walking by the door remains unhurt until the player attacks',()=>{
   const {fight,boss,space}=duel('english');
-  assert.ok(boss&&fight.act('door'));
+  assert.ok(boss&&!fight.act('door'));
   Object.assign(boss,space.seating.threshold);
   fight.step(.02);
-  assert.ok(!fight.armed&&boss.resolve<boss.max&&boss.silence>3);
+  assert.ok(!fight.armed&&boss.resolve===boss.max&&boss.silence===0);
   fight.step(8);
   assert.equal(fight.frame.people.length,2);
 });
 
-test('English switches from one straight I to a five-way We using each announced line',()=>{
+test('Sazae fires the three parts of the reprimand along the forecast fan',()=>{
   const {fight,tell}=duel('english');
-  for(const [word,count] of [['I',1],['We',5]]){
+  for(const count of [3,3]){
     const cast=tell();
-    assert.ok(cast.text.startsWith(word));
+    assert.equal(cast.text,'だからダメなんだよ');
     assert.equal(cast.rays.length,count);
     assert.equal(cast.rays[(count-1)/2].dir,cast.dir);
     for(const {dir,range} of cast.rays){
@@ -106,7 +109,20 @@ test('English switches from one straight I to a five-way We using each announced
     fight.step(cast.end-fight.frame.time+.02);
     const shots=fight.frame.shots;
     assert.deepEqual(shots.map(a=>a.dir),cast.rays.map(a=>a.dir));
-    assert.ok(shots.every(a=>a.glyph===word));
+    assert.deepEqual(shots.map(a=>a.glyph),['だから','ダメ','なんだよ']);
+  }
+});
+
+test('at normal casting distance the safe dodge for the reprimand is outside the fan, not between rays',()=>{
+  for(const outside of [false,true]){
+    const {fight,tell,profile}=duel('english');
+    const cast=tell();
+    const dir=outside?cast.rays.at(-1).dir+.4:(cast.rays[1].dir+cast.rays[2].dir)/2;
+    Object.assign(fight.player,{x:cast.x+132*Math.cos(dir),y:cast.y+132*Math.sin(dir)});
+    const hp=profile.hp;
+    fight.step(cast.end-fight.frame.time+.5);
+    assert.equal(profile.hp===hp,outside);
+    assert.match(fight.hint,/扇の外|背後/);
   }
 });
 
@@ -236,7 +252,7 @@ test('Jami kicks at contact without a forecast and throws one real desk down a l
     const {boss,fight,profile}=duel('math');
     assert.equal(fight.frame.leader,'ジャミ');
     assert.equal(fight.frame.people[1].appearance.coach,'math');
-    assert.equal(fight.isTeacher,false,'no PE confiscation, objections or lawyer in maths');
+    assert.equal(fight.isTeacher,false,'no PE confiscation in maths');
     Object.assign(boss,{x:507,y:353,wait:0});
     Object.assign(fight.player,{x:594,y:353});
     fight.step(1/60);

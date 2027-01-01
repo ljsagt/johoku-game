@@ -46,6 +46,24 @@ function duel(makeover=false){
   return {player,frame:{people,time:2,leader:'肉',focus:boss,makeover,shots:[],effects:[],loot:[]}};
 }
 
+test('the three replacement rules hang in front of the desks, with exercise confined to the duel',()=>{
+  const words=f=>f.labels.filter(l=>['体','ばつ','服従','筋トレ'].includes(l.text)).map(l=>l.text);
+  const walk=frame(1120,700,true,0);
+  assert.deepEqual(words(walk),['体','ばつ','服従','筋トレ']);
+  assert.deepEqual(walk.labels.filter(l=>['着実','自主','勤勉'].includes(l.text)).map(l=>l.text),['着実','自主','勤勉']);
+  assert.deepEqual(words(frame(1120,700,false,-8)),[]);
+  assert.ok(walk.people.every(a=>!a.workout));
+  const fight=duel();
+  const see=extra=>frame(1120,700,true,-2,0,1,extra,p,fight);
+  const first=see({});
+  assert.deepEqual(words(first),words(walk));
+  const reps=f=>f.people.filter(a=>a.workout).map(a=>a.rep);
+  assert.equal(reps(first).length,5);
+  fight.frame.time+=.48;
+  assert.notDeepEqual(reps(first),reps(see({})));
+  assert.deepEqual(reps(see({result:{}})),[],'the roll call has ended');
+});
+
 test('肉 steps down from the last desk while the seated witnesses clear the aisle',()=>{
   // Keep the student still here so a change of depth can only come from the teacher.
   const views=[0,.55,1].map(rise=>frame(1120,700,true,-1.5,0,2,{rise}));
@@ -61,7 +79,7 @@ test('肉 steps down from the last desk while the seated witnesses clear the ais
   }
   for(const view of views){
     assert.equal(view.people.filter(a=>a.coach==='turf').length,1);
-    assert.ok(view.labels.some(a=>a.text==='点呼簿'));
+    assert.ok(view.labels.some(a=>a.text==='記録帳'));
   }
   assert.deepEqual(frame(1120,700,true,-1.5,0,2).people,views[0].people,'ordinary visits keep the old seating');
 });
@@ -88,17 +106,17 @@ test('the nearest view of 肉 includes his head in the touch target',()=>{
 
 for(const [w,h] of [[1120,700],[390,844],[844,390],[320,568]]){
   const view=fight=>frame(w,h,true,-2,0,2,{},p,fight);
-  test(w+'×'+h+' keeps seven spectators and the empty desk while 肉 fights on the office floor',()=>{
+  test(w+'×'+h+' keeps five spectators and the empty desk while 肉 fights on the office floor',()=>{
     const fight=duel(),before=JSON.stringify(fight),scene=view(fight);
     const {people,hero,labels,bars,rings}=scene;
     assert.equal(JSON.stringify(fight),before,'sorting by depth must not reorder the combat frame');
     assert.deepEqual(people.filter(a=>a.pose==='perched').map(a=>a.coach).sort(),coaches.filter(c=>c!=='turf').sort());
-    assert.equal(people.length,9);
+    assert.equal(people.length,7);
     assert.equal(people.at(-1),hero,'a pupil nearer the entrance paints over an approaching opponent');
     assert.equal(hero.melee,'fists');
     assert.ok(people.every(a=>a.x>0&&a.x<w&&a.y>a.height&&a.y<h));
     assert.ok(labels.some(a=>a.text==='17＋6＝21')&&labels.some(a=>a.text==='封'));
-    assert.ok(labels.some(a=>a.text==='点呼簿'),'the empty desk retains its register');
+    assert.ok(labels.some(a=>a.text==='記録帳'),'the empty desk retains its register');
     const niku=people.find(a=>a.coach==='turf');
     assert.ok(niku.x>hero.x&&niku.y<hero.y&&niku.pose!=='perched');
     assert.deepEqual(rings.find(a=>a.color==='#fff0b8'),{x:niku.x,y:niku.y,color:'#fff0b8'},
@@ -152,11 +170,12 @@ for(const [w,h] of [[1120,700],[390,844],[844,390],[320,568]]){
     assert.equal(start.hero.height,end.hero.height);
   });
 
-  test(w+'×'+h+' keeps eight perched coaches in perspective when the door opens',()=>{
+  test(w+'×'+h+' keeps six perched coaches in perspective when the door opens',()=>{
     const room=frame(w,h,true,0);
     const staff=room.people.filter(a=>a.kind==='teacher');
+    assert.equal(staff.length,6);
     assert.deepEqual(staff.map(a=>a.coach).sort(),[...coaches].sort());
-    for(const coach of coaches)assert.ok(room.labels.some(a=>a.text===JohokuSchool.teachers[coach]));
+    for(const coach of coaches)assert.ok(!room.labels.some(a=>a.text===JohokuSchool.teachers[coach]),'the desks have no nameplates');
     assert.ok(staff.every(a=>a.pose==='perched'&&a.x>0&&a.x<w&&a.y>0&&a.y<h));
     assert.ok(staff[0].height<staff.at(-1).height,'distant seats paint behind the first row');
     assert.ok(room.labels.some(a=>a.text==='17＋6＝21'));

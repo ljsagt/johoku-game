@@ -75,6 +75,8 @@ with sync_playwright() as pw:
             assert saved()["phone"]=="held"
             notice=page.locator('#toast').text_content()
             assert "肉" in notice and "携帯を没収" in notice,notice
+            assert "独裁寡頭制" in notice and "人生で1番難しい日本語使った" in notice,notice
+            assert page.locator("#toast").evaluate("t=>t.scrollWidth<=t.clientWidth+1&&t.getBoundingClientRect().bottom<=innerHeight")
             tap("行き先")
             tap("白いパジェロ")
             view("gate")

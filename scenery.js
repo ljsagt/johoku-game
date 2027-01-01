@@ -1581,7 +1581,7 @@
     const img = kind === 'hall' ? doc?.getElementById('crest') :
       (science || kind === 'english') && doc?.getElementById('lessonArt');
     const staff = science ? doc?.getElementById('staffRightArt') :
-      kind === 'english' && doc?.getElementById('facesArt');
+      kind === 'english' && doc?.getElementById('sazaeArt');
     const teacher = staff?.complete && staff.naturalWidth ? staff : null;
     const art = img?.complete && img.naturalWidth ? img : null;
     // Cache one scene. Moving players and the balls are drawn above it.

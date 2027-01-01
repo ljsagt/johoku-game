@@ -31,7 +31,8 @@ test('the first classroom sets up the unwanted rugby signup before the player ag
   assert.equal(opening.room,'中1A組');
   assert.equal(opening.name,'二宮先生の見学者名簿');
   for(const term of ['小川','ラグビー部','見学','名前','仮入部担当','二宮先生','ニノキン','全員入部'])assert.ok(opening.line.includes(term),term);
-  assert.doesNotMatch(JSON.stringify([S.stages,S.snacks]),/オカ/);
+  assert.match(opening.line,/名簿を取り返そう/);
+  assert.doesNotMatch(JSON.stringify([S.stages,S.snacks]),/オカ|腕章/);
 });
 
 test('legacy saves with just a classroom label still reopen at that doorway', () => {
@@ -147,11 +148,11 @@ test('only a PE defeat confiscates weapons, and recovering the school bag or adv
 
 test('cloud profiles preserve side quests, aliases, daily flags and positions across repeated restores', () => {
   const p={...S.fresh(),name:'𠮷田 太郎',year:5,stage:1,place:'corridor',day:13,trip:8,shopStop:8,
-    m:R.shopTurn,side:-1.75,direction:-1,threat:331,phone:'held',firstAid:true,lawUsed:true,
-    scolded:4,baldDays:2,bald:true,shaves:2,won:8,encounters:2,festival:'stars',psyWins:3,
+    m:R.shopTurn,side:-1.75,direction:-1,threat:331,phone:'held',firstAid:true,
+    scolded:4,baldDays:2,bald:true,shaves:2,won:8,encounters:2,festival:'stars',
     treats:6,snackYear:4,arcadeWin:true,arcadeBest:820,owned:['box','disk'],equipped:'disk',
     practiced:['中3F組','高3I組'],clothes:['schoolKnit','judoGi'],outfit:'schoolKnit',
-    evidence:['poster','witness','pages'],sparred:['judo'],ability:[2,1,3],level:7,
+    sparred:['judo'],ability:[2,1,3],level:7,
     hall:{label:'高2G組',x:2355.5,y:81.4},outside:{x:304.8,y:539}};
   for(const [club,ally] of [['track','バスケ部'],['soccer','バドミントン部'],['rugby','アメフト部'],['judo','柔道部']]){
     const saved={...p,club,ally};
@@ -177,7 +178,7 @@ test('saved markup, unknown IDs and nested objects cannot reach inventory, ally 
   assert.deepEqual(p.ability,[2,0,0]);
   assert.deepEqual(p.owned,['disk']);
   assert.equal(p.equipped,'');
-  assert.deepEqual(p.evidence,['pages']);
+  assert.ok(!('evidence' in p));
   assert.deepEqual(p.weapons,['ruler']);
   assert.equal(p.weapon,0);
   assert.equal(p.chalk,0);
@@ -235,12 +236,12 @@ test('a food sample can be taken once per grade, even at full HP, and stricter d
   const p=S.fresh();
   const first=S.mischief(p,'sample',()=>.5);
   assert.deepEqual(first,{used:true,gain:20,healed:0,caught:false,summoned:false});
-  assert.equal(p.bento,4);
+  assert.equal(p.bento,3,'a full bag does not cancel the prank or add a fourth lunch');
   const q=S.restore(p);
   assert.equal(S.mischief(q,'sample').used,false);
   assert.deepEqual(q,p);
   finishFirstYear(q);
-  q.hp=50;q.bad=60;q.bald=true;q.baldDays=3;
+  q.hp=50;q.bad=60;q.bald=true;q.baldDays=3;q.bento=2;
   const day=q.day,lunch=q.bento;
   const second=S.mischief(q,'sample',()=>.5);
   assert.equal(second.caught,true);
@@ -315,7 +316,6 @@ test('the coach tips give no false promise of a floor warning at close range',()
     assert.match(hint,/予告なし/);
     assert.match(hint,/帯/,'the distant lunge and rifle can still be sidestepped');
   }
-  assert.equal(S.orders.math,undefined);
 });
 
 test('a first sparring win signs the club up early without advancing the year or repeating the prize', () => {
@@ -389,23 +389,39 @@ test('the school booth sells four pieces of school clothing, separate from cafet
   assert.equal(newPupil.outfit,'standard','only buyers have the official knitwear');
 });
 
+test('lunch purchases must fit in full before either shop can charge the pupil',()=>{
+  for(const [place,id,held] of [['canteen','bento',3],['canteen','double',3],['canteen','double',2],['lawson','rice',3]]){
+    const p={...S.fresh(),hp:30,bento:held};
+    const item=S.goods[place].find(g=>g.id===id);
+    assert.equal(S.canBuy(p,place,item),false,'disable the unavailable item even when HP is low');
+    assert.equal(S.buy(p,place,id),false);
+    assert.deepEqual([p.bento,p.money],[held,500]);
+  }
+  const p={...S.fresh(),bento:1};
+  assert.equal(S.buy(p,'canteen','double'),true);
+  assert.deepEqual([p.bento,p.money],[3,300]);
+  p.hp=40;
+  assert.equal(S.buy(p,'canteen','lunch'),true,'a full bag still allows eating at the counter');
+});
+
 test('cafeteria tickets, vending drinks and street purchases each affect only their own inventory', () => {
   const p=S.fresh();
+  p.bento=1;
   assert.equal(S.buy(p,'vending','sportsDrink'),false,'do not spend money at full health');
   assert.equal(S.buy(p,'canteen','bento'),true);
-  assert.equal(p.bento,4);
+  assert.equal(p.bento,2);
   assert.equal(p.money,380);
   p.hp=60;
   assert.equal(S.buy(p,'vending','tea'),true);
   assert.ok(p.hp>60&&p.hp<100);
   assert.equal(S.buy(p,'vending','bento'),false);
-  assert.equal(p.bento,4);
+  assert.equal(p.bento,2);
   assert.equal(p.treats,0);
   assert.equal(p.snackYear,0);
   assert.equal(S.buy(p,'canteen','lunch',()=>.5),true);
   assert.equal(p.hp,100);
   assert.equal(S.buy(p,'lawson','rice'),true);
-  assert.equal(p.bento,5);
+  assert.equal(p.bento,3);
   p.money=0;
   const snapshot=JSON.stringify(p);
   for (const [place,goods] of Object.entries(S.goods)) for(const item of goods) assert.equal(S.buy(p,place,item.id),false);
@@ -441,10 +457,20 @@ test('the senior calculus lecture only starts in 高3I組 and adds no battle or 
   S.win(p,'physics');
   assert.deepEqual(p,{...before,stage:1},'repeating the class cannot skip the final battle');
   assert.equal(S.nextStage(p).exam,'physics','the practical follows the lecture in the same classroom');
-  S.win(p,'exam');
+  S.win(p,'exam','physics');
+  assert.equal(S.nextStage(S.restore(p)).exam,'yosan');
+  S.win(p,'exam','physics');
+  assert.equal(S.nextStage(p).exam,'yosan','a repeated physics victory must not clear homeroom');
+  S.win(p,'exam','yosan');
   assert.equal(S.nextStage(p).kind,'turf');
   S.win(p,'turf');
   assert.equal(p.won,10);
+  assert.equal(p.application,'choose','beating the final coach opens the university form before the ceremony');
+  for(const step of ['choose','rewrite','result']){
+    assert.equal(S.restore({...p,application:step}).application,step);
+  }
+  assert.equal(S.restore({...p,application:'made-up'}).application,undefined);
+  assert.equal(S.restore({...p,place:'ending'}).application,undefined,'a diploma is never sent back to admissions');
   assert.equal(S.nextStage(S.restore(p)),null);
 });
 
@@ -453,6 +479,7 @@ test('the extra class does not revive the boss or displace a lost bag in older s
     const p=S.restore({...S.fresh(),year:6,place,stage:1,won:10});
     assert.equal(S.nextStage(p),null);
     assert.equal(p.place,place);
+    assert.equal(p.application,undefined,'pre-existing graduation checkpoints still play as saved');
   }
   const p={...S.fresh(),year:6,stage:0,won:9};
   S.lose(p,'turf');
@@ -487,17 +514,16 @@ test('admission accepts Japanese, including a supplementary kanji, but rejects b
   assert.equal(S.pupilName('カ\u3099ク'), 'ガク');
 });
 
-test('an earlier save can be named without resetting a rare use or granting a second lawyer', () => {
+test('an earlier save can be named without resetting the grade or pocket money', () => {
   const p = S.fresh();
   delete p.name;
   delete p.outfit;
-  Object.assign(p, {year: 4, lawUsed: true, place: 'campus', money: 731});
+  Object.assign(p, {year: 4, place: 'campus', money: 731});
   const old = S.restore(p);
   assert.equal(old.name, '');
   assert.equal(old.outfit, 'standard');
   assert.equal(old.year, 4);
   assert.equal(old.money, 731);
-  assert.equal(old.lawUsed, true);
   for (const data of [null, {}, {...p, year: 8}, {...p, version: 2}, {...p, stage: -1}, {...p, place:'fight'}, {...p, owned: 'invalid'}])
     assert.equal(S.restore(data), null);
 });
@@ -593,7 +619,7 @@ test('only untidy arrivals get scolded, confiscation lasts until home and can be
   assert.equal(S.inspect(p).scolded,true);
   assert.equal(p.phone,'held');
   assert.equal(p.place,'walk','inspection leaves the pupil free in the forecourt');
-  assert.equal(p.evidence.length,1);
+  assert.ok(!('evidence' in p),'inspection no longer awards a poster');
   S.homeward(p);
   assert.equal(p.direction,-1);
   assert.equal(p.phone,'hidden');
@@ -601,6 +627,26 @@ test('only untidy arrivals get scolded, confiscation lasts until home and can be
   S.prepare(q);
   assert.equal(S.inspect(q).scolded,false);
   assert.equal(q.phone,'hidden');
+});
+
+test('only a real morning confiscation chooses one of five lines, separately from outfit risk',()=>{
+  const remarks=['おい、そのポケット。放課後まで預かるぞ','かっこいいメカ','独裁寡頭制','警察呼ばれたら','カノジョでもいるのか？'];
+  for(const [i,text] of remarks.entries()){
+    const p={...S.fresh(),outfit:'shirt',phone:'visible'};
+    const rolls=[.999,(i+.5)/5];
+    const {remark,caught}=S.inspect(p,()=>rolls.shift());
+    assert.equal(caught,false);
+    assert.ok(remark?.includes(text),text);
+    assert.equal(rolls.length,0);
+    assert.equal(p.phone,'held');
+    assert.equal(p.scolded,1);
+    S.inspect(p,()=>assert.fail('no second confiscation while on campus'));
+  }
+  const p=S.fresh();
+  S.prepare(p);
+  let rolls=0;
+  assert.ok(!S.inspect(p,()=>{rolls++;return .5;}).remark);
+  assert.equal(rolls,1,'a concealed phone only gets the ordinary outfit check');
 });
 
 test('the gate checks a visible phone each morning, never on campus or on the return trip',()=>{
@@ -670,39 +716,59 @@ test('extortion is optional, never repeats within a trip, never creates a debt o
   assert.equal(p.threat,null);
   S.rollEvent(p,()=>.1);
   S.avoid(p,'help');
-  assert.ok(p.evidence.includes('witness'));
+  assert.equal(p.threat,null);
+  assert.equal(p.encounters,2);
 });
 
-test('rare command responds to a PE teacher only, and proof and exhaustion survive replay', () => {
-  const p=S.fresh();
-  for(const k of ['poster','witness','witness']) S.evidence(p,k);
-  assert.equal(S.canCall(p,true),false);
-  S.evidence(p,'pages');
-  assert.equal(S.canCall(p,false),false);
-  assert.equal(S.canCall(p,true),true);
-  assert.equal(S.call(p,{canLawyer:true,act:()=>false}),false);
-  assert.equal(p.lawUsed,false);
-  assert.equal(S.call(p,{canLawyer:true,act:n=>n==='lawyer'}),true);
-  assert.equal(S.canCall(JSON.parse(JSON.stringify(p)),true),false);
-  S.lose(p,'soccer');
-  assert.equal(S.canCall(p,true),false);
-});
-
-test('only the fictional PE opponents have three distinct orders to challenge', () => {
-  for(const id of ['recruit','pool','dojo','pe','relay','soccer','turf','practice']) {
-    const questions=S.orders[id];
-    assert.equal(questions.length,3);
-    assert.equal(new Set(questions.map(q=>q[0])).size,3);
-    for(const [order,reason,other] of questions){
-      assert.ok(order && reason && other);
-      assert.notEqual(reason,other);
-    }
+test('old saves discard retired commands and trap equipment, keeping the hand-held eraser and class progress',()=>{
+  const p={...S.fresh(),year:5,stage:1,weapon:3,melee:'wipe',rightAction:'wipe',owned:['stamp']};
+  const legacy={...p,owned:['eraser','stamp'],equipped:'eraser',
+    evidence:['poster','witness','pages'],lawUsed:true,psyWins:3};
+  const restored=S.restore(legacy);
+  for(const key of ['evidence','lawUsed','psyWins']){
+    assert.ok(!(key in p),key);
+    assert.ok(!(key in restored),key);
   }
-  for(const id of ['proof','mentor','student'])assert.equal(S.orders[id],undefined);
-  assert.ok(S.orders.turf[2][1].includes('17'));
-  const [claim,reply]=S.orders.turf[1];
-  assert.match(claim,/17＋6.*21/);
-  assert.ok(reply.includes(String(17+6)));
+  assert.deepEqual(restored,p);
+  assert.deepEqual(S.restore(restored),p);
+  assert.equal(S.restore({...legacy,equipped:'stamp'}).equipped,'stamp');
+});
+
+test('the ethics class still awards money and growth without granting a door trap',()=>{
+  const p={...S.fresh(),year:5};
+  const {money,level,points}=p;
+  assert.equal(S.win(p,'classroom'),'');
+  assert.deepEqual([p.money,p.level,p.points],[money+100,level+1,points+1]);
+  assert.deepEqual(p.owned,[]);
+  assert.equal(S.gear.eraser,undefined);
+  assert.equal(S.award(p,'eraser'),'');
+  assert.ok(p.weapons.includes('wipe'));
+  assert.equal(S.nextStage(p).kind,'lab');
+});
+
+test('admission, first victories, practicals and next year all respect the same three-lunch limit',()=>{
+  const p=S.fresh();
+  assert.equal(p.bento,3);
+  S.win(p,'classroom');
+  assert.equal(p.bento,3);
+  S.win(p,'exam','mentor');
+  assert.equal(p.bento,3);
+  p.bento=0;
+  finishFirstYear(p);
+  assert.equal(p.bento,3,'a new school year replenishes lunches');
+  p.bento=1;
+  S.win(p,'pool');
+  assert.equal(p.bento,2,'the first fight still awards one lunch when there is room');
+});
+
+test('old saves, repeated defeats and recovery cannot stockpile more than three lunches',()=>{
+  const p=S.restore({...S.fresh(),bento:10,bag:{kind:'pool',food:7}});
+  assert.deepEqual([p.bento,p.bag.food],[3,3]);
+  S.lose(p,'pool');
+  assert.deepEqual([p.bento,p.bag.food],[0,3]);
+  p.bento=2;
+  S.recover(p);
+  assert.deepEqual([p.bento,p.bag],[3,null],'the bag may only refill free slots');
 });
 
 test('loss causes school-bag recovery and shaving, without erasing skills or allowing double refunds', () => {
@@ -720,7 +786,7 @@ test('loss causes school-bag recovery and shaving, without erasing skills or all
   assert.equal(p.bento,food);
 });
 
-test('all six years finish without a date, a random encounter, an arcade win or using a lawyer', () => {
+test('all six years finish without a date, a random encounter, an arcade win or collecting evidence', () => {
   const p=S.fresh();
   const events=[];
   for(let year=1;year<=6;year++){
@@ -729,7 +795,6 @@ test('all six years finish without a date, a random encounter, an arcade win or 
     for(let n=0;S.nextStage(p)&&n<6;n++){
       const stage=S.nextStage(p);
       events.push(stage.kind);
-      S.begin(p,stage.kind);
       finish(p,stage);
     }
     assert.equal(S.nextStage(p),null);
@@ -737,9 +802,8 @@ test('all six years finish without a date, a random encounter, an arcade win or 
   }
   assert.equal(events.filter(x=>x==='festival').length,1);
   for(const k of ['pool','soccer','dojo','relay','turf','sugar']) assert.ok(events.includes(k));
-  assert.equal(p.evidence.length,3);
+  assert.ok(!('evidence' in p));
   assert.equal(p.place,'graduation');
-  assert.equal(p.lawUsed,false);
   assert.equal(p.year,6);
 });
 

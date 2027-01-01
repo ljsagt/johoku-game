@@ -6,8 +6,66 @@ from projection import observe
 
 game=(Path(__file__).resolve().parents[1]/'johoku-game.html').as_uri()
 
+def early_visit(browser,engine,stage):
+    # Neither reading the lesson nor restarting lets a third-year pupil skip the practical.
+    mode='3d' if stage else '2d'
+    page=browser.new_page(viewport={'width':568,'height':320} if stage else {'width':320,'height':480},
+                          has_touch=engine!='firefox',locale='ja-JP')
+    errors=[]
+    page.on('pageerror',lambda e:errors.append(str(e)))
+    def press(target):
+        target.click() if engine=='firefox' else target.tap()
+    def saved():
+        return page.evaluate('JSON.parse(localStorage.getItem(JohokuSaves.key))')
+    page.goto(game)
+    page.evaluate("""stage=>{
+        const p=Object.assign(JohokuSchool.fresh(),{name:'北野一二三四五六七八',year:6,stage,place:'corridor',
+            hall:JohokuHall.fromEntrance('common','office').position});
+        localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+        localStorage.setItem(JohokuSaves.key+'.graphics',stage?'auto':'classic');
+        localStorage.setItem(JohokuSaves.key+'.effects',stage?'100':'0');
+    }""",stage)
+    for attempt in range(2):
+        page.reload()
+        page.evaluate("""()=>{
+            const office=JohokuOffice.create,audio=JohokuSounds.create;
+            window.cues=[];
+            JohokuOffice.create=(...args)=>window.visit=office(...args);
+            JohokuSounds.create=(...args)=>new Proxy(audio(...args),{
+                apply(play,receiver,args){
+                    if(['door','scream'].includes(args[0]))cues.push(args[0]);
+                    return Reflect.apply(play,receiver,args);
+                }
+            });
+        }""")
+        press(page.locator('#start'))
+        press(page.get_by_role('button',name='体育科教員室に入る',exact=True))
+        page.locator(f'#game[data-view=office][data-graphics="{mode}"]').wait_for()
+        page.keyboard.press('f')
+        door=page.get_by_role('button',name='扉を開ける',exact=True)
+        door.wait_for()
+        assert page.evaluate('visit.near&&!visit.inside&&!cues.length')
+        if stage: press(door if attempt else page.locator('#field'))
+        else: page.keyboard.press('f' if attempt else 'e')
+        assert page.evaluate('!visit.inside&&!visit.seats.length&&sheet.open'), 'the scream must stop entry at the door'
+        words=page.locator('dialog[open]').inner_text()
+        assert all(part in words for part in ('生徒','悲鳴','北野一二三四五六七八','とても入れる雰囲気ではない')),words
+        page.keyboard.press('e')
+        assert page.evaluate('cues')==(['scream'] if stage else []), 'one scream per attempt, even if E is pressed again'
+        assert saved()['place']=='corridor' and saved()['stage']==stage
+        if not attempt: continue  # Reopen the game with the warning still showing.
+        if stage: press(page.get_by_role('button',name='引き返す',exact=True))
+        else: page.keyboard.press('Escape')
+        page.wait_for_function('()=>visit.actor.y>-8&&visit.actor.moving&&!visit.inside')
+        page.locator('#game[data-view=corridor]:not([data-combat])').wait_for()
+        assert saved()['stage']==stage
+    assert not errors,errors
+    page.close()
+    print(engine,mode,'early staffroom visit, refusal, reload and walk back passed',flush=True)
+
 def check(pw,engine):
     browser=pw.chromium.launch(channel='chrome') if engine=='chrome' else getattr(pw,engine).launch()
+    for stage in (0,1,2): early_visit(browser,engine,stage)
     page=browser.new_page(viewport={'width':1180,'height':760},has_touch=engine!='firefox',locale='ja-JP')
     page.set_default_timeout(14000)
     errors=[]
@@ -101,33 +159,60 @@ def check(pw,engine):
     tap('メニュー')
     tap('立体表示にする')
     page.wait_for_function('()=>frame3D.state?.office?.inside')
-    assert page.evaluate("frame3D.state.office.seats.length===8&&frame3D.state.office.actor.y===0")
+    assert page.evaluate("frame3D.state.office.seats.length===6&&frame3D.state.office.actor.y===0")
     tap('奥へ進む')
-    button('点呼簿を開く').wait_for()
+    button('体罰記録帳を開く').wait_for()
     page.keyboard.press('e')
-    button('点呼簿を閉じる').wait_for()
-    assert '北野' in page.locator('[data-pupil]:visible').first.text_content()
-    assert page.locator('.ledger tbody tr').count()==9
-    assert page.locator('.ledger tbody tr').last.locator('[data-pupil]').text_content()=='北野一二三四五六七八'
+    button('記録帳を閉じる').wait_for()
+    record=page.locator('.ledger')
+    text=record.inner_text()
+    assert '2024年3月' in text and '点呼' not in text
+    assert record.get_by_role('heading',name='体罰記録帳').is_visible()
+    assert record.locator('h2').inner_text()=='体罰記録帳','the scribble belongs only on the flag'
+    assert record.get_by_role('img',name='㊙').is_visible()
+    assert record.locator('table + .targets').text_content()=='次のターゲット石井、小川、原田'
+    assert '北野' not in text,'the final line names three targets, not whoever opened the book'
     assert page.evaluate("""()=>{
         const names=frame3D.state.office.seats.map(s=>JohokuSchool.teachers[s.coach]);
-        return !frame3D.state.office.marked&&names.every(name=>sheet.innerText.includes(name));
+        return !frame3D.state.office.marked&&names.every(name=>!sheet.textContent.includes(name));
     }""")
-    # All nine rows and the warning must fit, even with a ten-character name.
-    for w,h in [(390,844),(320,480),(320,568),(360,640),(844,390),(568,320),(480,320),(1180,760)]:
+    def entries():
+        return record.locator('tbody tr').evaluate_all("""rows=>rows.map(r=>[
+          r.cells[0].textContent,parseInt(r.cells[2].textContent),
+          [...r.querySelectorAll('svg g')].map(g=>[g.getAttribute('transform'),g.querySelectorAll('path').length])])""")
+    first=entries()
+    assert len(set(label for label,_,_ in first))==8
+    assert len({pos for _,_,marks in first for pos,_ in marks})>10,'handwritten tally placement should vary'
+    for label,count,marks in first:
+        assert sum(lines for _,lines in marks)==count,(label,count,marks)
+        assert all(lines==5 for _,lines in marks[:-1]) and 1<=marks[-1][1]<=5
+    assert record.locator('tfoot td').inner_text()==str(sum(n for _,n,_ in first))+'回'
+    # The seal belongs in the upper right, clear of the heading, date and tally marks.
+    # Keep the handwritten postscript below the total, away from the close button.
+    for w,h in [(390,844),(320,480),(320,568),(360,640),(844,390),(568,320),(480,320),(466,510),(1180,760)]:
         page.set_viewport_size({'width':w,'height':h})
         page.wait_for_timeout(220)
         assert page.evaluate("""()=>{
             const b=sheet.querySelector('.primary').getBoundingClientRect();
-            const card=sheet.getBoundingClientRect(),warning=sheet.querySelector('.sheetText p').getBoundingClientRect();
-            const pupil=sheet.querySelector('[data-pupil]');
+            const card=sheet.getBoundingClientRect(),warning=sheet.querySelector('.targets').getBoundingClientRect();
+            const stamp=sheet.querySelector('[aria-label="㊙"]').getBoundingClientRect();
+            const table=sheet.querySelector('table').getBoundingClientRect();
+            const header=document.createRange();
+            header.selectNodeContents(sheet.querySelector('.sheetHead small'));
             return b.right<card.right-10&&(b.right<=warning.left||b.top>=warning.bottom+5)&&
-              pupil.offsetHeight<=parseFloat(getComputedStyle(pupil).lineHeight)+1&&
+              warning.top>=table.bottom&&warning.left>=card.left&&warning.right<=card.right&&
+              stamp.left>card.left+card.width*.7&&stamp.top<card.top+card.height*.15&&
+              stamp.right<=card.right&&stamp.top>=card.top&&
+              (stamp.bottom<=table.top||stamp.left>=table.right)&&
+              stamp.left>=header.getBoundingClientRect().right&&
               b.top>0&&b.bottom<=innerHeight&&sheet.scrollWidth<=sheet.clientWidth+1&&
               sheet.scrollHeight<=sheet.clientHeight+1;
         }"""),(engine,w,h)
-    tap('点呼簿を閉じる')
+    tap('記録帳を閉じる')
     page.wait_for_function('()=>frame3D.state.office.marked&&tones.size===1')
+    tap('体罰記録帳を開く')
+    assert entries()==first,'closing and reopening a record must not move or recount the marks'
+    tap('記録帳を閉じる')
     restore_graphics()
     assert page.evaluate('frame3D.state.office.marked&&frame3D.state.office.inside')
     page.set_viewport_size({'width':844,'height':390})
@@ -146,8 +231,9 @@ def check(pw,engine):
     hall.wait_for()
     button('体育科教員室に入る').wait_for()
     assert not errors,errors
-    print(engine,'common 2F → staffroom, roll book, both cameras, return and reload passed')
+    page.close()
     browser.close()
+    print(engine,'common 2F → staffroom, tally book, both cameras, return and reload passed')
 
 with sync_playwright() as pw:
     for engine in sys.argv[1:] or ['webkit']: check(pw,engine)

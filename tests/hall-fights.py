@@ -1,4 +1,4 @@
-"""Free movement can start one hallway brawl. The fighters stay on the same concrete."""
+"""Free movement can start a duel in the hall or on an outdoor path, on the same map."""
 from pathlib import Path
 import sys
 from playwright.sync_api import sync_playwright
@@ -90,8 +90,94 @@ def check(pw, engine):
     tap('受け取る')
     free.wait_for()
     assert saved()['bag'] is None and saved()['weapons']==weapons and saved()['stage']==0
+
+    yard=page.locator('#game[data-view=walk]:not([data-combat])')
+    duel=page.locator('#game[data-view=walk][data-combat]')
+    # The same guaranteed encounter roll must leave the route to class clear.
+    page.evaluate("""()=>{
+      const p=Object.assign(JohokuSchool.fresh(),{name:'岡田',place:'walk',outside:{x:142,y:310}});
+      localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+      localStorage.setItem(JohokuSaves.key+'.graphics','classic');
+    }""")
+    page.reload()
+    tap('続きから')
+    yard.wait_for()
+    page.keyboard.press('f')
+    free.locator('#dock [data-do=use]').filter(has_text='中1A組').wait_for(timeout=30000)
+    assert saved()['stage']==0 and saved()['place']=='corridor'
+
+    def outdoors(mode,hp=100):
+        page.evaluate("""([mode,hp])=>{
+          const p=Object.assign(JohokuSchool.fresh(),{name:'岡田',place:'walk',year:2,hp,
+            outside:{x:142,y:390}});
+          localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+          localStorage.setItem(JohokuSaves.key+'.graphics',mode);
+        }""",[mode,hp])
+        page.reload()
+        page.evaluate("""()=>{
+          const make=JohokuCombat.create,walk=JohokuWalk.create;
+          JohokuWalk.create=(...args)=>window.walker=walk(...args);
+          JohokuCombat.create=options=>{
+            const fight=make(options);
+            window.bout={...options,fight,start:{...walker.actor},spawn:options.space.toCampus(fight.player)};
+            return fight;
+          };
+        }""")
+        tap('続きから')
+        yard.wait_for()
+        assert not page.evaluate('!!window.bout')
+        page.keyboard.down('ArrowUp')
+        try:
+            page.wait_for_function('()=>!!window.bout')
+        finally:
+            page.keyboard.up('ArrowUp')
+        duel.wait_for()
+        # Input may continue past the first combat frame. Compare both coordinate
+        # systems at the same instant, first at spawn and again after key release.
+        assert page.evaluate("""()=>{
+          const {start,spawn,space,fight,kind}=bout,now=space.toCampus(fight.player);
+          const [hero,peer]=fight.frame.people.map(a=>a.appearance);
+          return kind==='campus'&&space.outdoor&&space.challenger&&!fight.isTeacher&&
+            !JohokuWalk.onField(start)&&fight.frame.people.length===2&&
+            hero.year===peer.year&&hero.height===peer.height&&
+            Math.hypot(spawn.x-start.x,spawn.y-start.y)<1e-6&&
+            Math.hypot(walker.actor.x-now.x,walker.actor.y-now.y)<1e-6;
+        }""")
+        assert not page.locator('#dock [data-do=board]').count()
+        assert '同級生' in page.locator('#words').text_content()
+
+    outdoors('classic')
+    tap('メニュー')
+    tap('立体表示にする')
+    page.wait_for_function('()=>frame3D.state?.fight===bout.fight && frame3D.state.view==="walk"')
+    page.keyboard.down('Space')
+    try:
+        yard.wait_for()
+    finally:
+        page.keyboard.up('Space')
+    assert page.evaluate("walker.fallen.length===1 && bout.fight.status==='won'")
+    assert saved()['stage']==0 and saved()['won']==0 and saved()['place']=='walk'
+    outdoors('auto')
+    page.keyboard.press('1')
+    page.keyboard.press('Space')
+    page.wait_for_function('()=>bout.profile.chalk===11')
+    page.keyboard.press('q')
+    yard.wait_for()
+    assert page.evaluate("bout.fight.status==='playing'&&!walker.goal")
+    assert saved()['stage']==0 and saved()['place']=='walk' and saved()['chalk']==11
+    outdoors('classic',1)
+    page.locator('#game[data-view=nurse]').wait_for()
+    knocked=saved()
+    assert knocked['bag']['kind']=='campus' and knocked['weapons']==weapons
+    page.reload()
+    tap('続きから')
+    tap('カバンを取りに行く')
+    yard.wait_for()
+    assert saved()['place']=='nurse' and saved()['bag']['kind']=='campus', 'a reload before collection must keep the bag'
+    tap('受け取る')
+    assert saved()['outside']==knocked['outside'] and saved()['place']=='walk' and saved()['bag'] is None and saved()['stage']==0
     assert not errors,errors
-    print('PASS',engine,'hallway challenge, mode switch, win, escape, defeat and recovery',flush=True)
+    print('PASS',engine,'hall and campus challenges, mode switch, win, escape, defeat and recovery',flush=True)
     browser.close()
 
 with sync_playwright() as pw:

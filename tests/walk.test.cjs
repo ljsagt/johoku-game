@@ -5,6 +5,59 @@ require('../walk.js');
 require('../walk-art.js');
 const {walkable, create, spots} = globalThis.JohokuWalk;
 
+test('only actual free travel can draw a schoolmate, at the same distance on foot or running',()=>{
+  const distances=[];
+  for(const [dt,run] of [[1/60,false],[1/30,true],[1/120,true]]){
+    const trip=create({x:142,y:340});
+    let student;
+    for(let i=0;i<600&&!student;i++){
+      trip.step(dt,{x:0,y:-1,run});
+      student=trip.challenge(3,()=>.12);
+    }
+    assert.ok(student&&student.year===3);
+    distances.push((340-trip.actor.y)*JohokuWalk.unit);
+    assert.ok(walkable(student.x,student.y));
+    const gap=Math.hypot(student.x-trip.actor.x,student.y-trip.actor.y)*JohokuWalk.unit;
+    assert.ok(gap>1.5&&gap<3.5,'the classmate is close but not already striking the player');
+    for(let i=0;i<25;i++){
+      trip.step(.02,{x:0,y:-1,run:true});
+      assert.ok(!trip.challenge(3,()=>0),'no second ambush immediately after escaping');
+    }
+  }
+  assert.ok(Math.min(...distances)>=15,'the walk starts in peace');
+  assert.ok(Math.max(...distances)-Math.min(...distances)<1);
+});
+
+test('blocked movement, the sports ground, the stairs and a guided route never roll campus fights',()=>{
+  const reject=()=>assert.fail('safe movement must not roll for a fight');
+  for(const start of [undefined,{x:220,y:142},{x:266,y:226}]){
+    const trip=create(start);
+    for(let i=0;i<300;i++){
+      trip.step(.02,{x:0,y:!start?1:i%24<12?1:-1,run:true});
+      assert.ok(!trip.challenge(2,reject));
+    }
+  }
+  for(const goal of [{x:142,y:180,guide:true},spots.find(p=>p.id==='junior')]){
+    const trip=create();
+    assert.ok(trip.go(goal));
+    for(let i=0;i<1200&&trip.goal;i++){trip.step(.03,{});assert.ok(!trip.challenge(2,reject));}
+    assert.ok(!trip.goal);
+    for(let i=0;i<20;i++){trip.step(.02,{x:0,y:1});assert.ok(!trip.challenge(2,reject));}
+  }
+});
+
+test('a free tap route rolls once per stretch, and a missed roll still allows later encounters',()=>{
+  const trip=create({x:142,y:390});
+  assert.ok(trip.go({x:142,y:170}));
+  let rolls=0,student;
+  for(let i=0;i<400&&trip.goal&&!student;i++){
+    trip.step(1/60,{run:true});
+    student=trip.challenge(1,()=>++rolls===1?.53:.12);
+  }
+  assert.ok(student&&rolls===2);
+  assert.ok((390-trip.actor.y)*JohokuWalk.unit>=30,'no reroll on the next frame');
+});
+
 test('the stair has rails and walking from the upper landing follows the treads, never a side drop',()=>{
   const trip=create(spots.find(p=>p.id==='passage'));
   assert.equal(trip.actor.x,266);

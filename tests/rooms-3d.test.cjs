@@ -103,7 +103,7 @@ test('chemistry benches stay in their bays and the sugar cubes rest on the front
   const room={...layout,label:'第1化学室',desks:layout.desks.map(d=>({...d,lab:true}))};
   for(const preview of [true,false]){
     const {boxes,signs}=classroomMesh(room,preview);
-    assert.ok(signs.some(s=>s.text.includes('角砂糖')));
+    assert.ok(signs.some(s=>s.text.includes('角砂糖')&&s.text.includes('糖結注意')));
     assert.ok(!signs.some(s=>/学級日誌|日直/.test(s.text)));
     const tables=boxes.filter(b=>b.w===1.02&&b.z===.65);
     assert.equal(tables.length,16);

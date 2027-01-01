@@ -31,9 +31,9 @@ function projection() {
     JohokuLandmarks:{draw(g,key){frame.shops.push(key);}}
   };
   runInNewContext(readFileSync(join(__dirname,'../memories.js'),'utf8'),host);
-  return {art,show(kind,t,p={year:1},action){
+  return {art,show(kind,t,p={year:1}){
     frame={words:[],images:[],posts:[],people:[],shops:[],glasses:[]}; depth=0;
-    host.JohokuMemories.draw(ctx,kind,t,p,action);
+    host.JohokuMemories.draw(ctx,kind,t,p);
     assert.equal(depth,0,'do not shift the dialogue or next scene');
     return frame;
   }};
@@ -95,22 +95,13 @@ test('the older boy closes the gap at the two stores while the hero keeps his sc
     'even an image loading failure must not leave the hero confronting thin air');
 });
 
-test('each approach to Omura has its own pose and the senior counters all three',()=>{
-  const {show}=projection();
-  for(const [move,pose] of [['punch','attack'],['block','guard'],['dodge','idle']]){
-    const hero=t=>show('omura',t,{year:1},move).people.find(a=>a.kind==='hero');
-    assert.equal(hero(.25).pose,pose);
-    assert.ok(hero(.64).recoil>0,'a counter should visibly stagger the player even after a dodge');
-  }
-});
-
 test('the two extra classes use distinct paintings, even when replaying the story',()=>{
   const {show,art}=projection();
   for(const [key,img] of [['english','englishArt'],['art','artClassArt']]){
     for(const t of [0,2,10]){
       const scene=show(key,t);
       assert.ok(scene.images.some(([id])=>id===img),key);
-      assert.equal(scene.glasses.length,key==='english'?1:0,'only the English teacher wears glasses');
+      assert.equal(scene.glasses.length,0,'the teacher’s fitted frames are already in the painting');
     }
     art[img].complete=false;
     assert.equal(show(key,0).glasses.length,0,'no floating frames over an empty board');

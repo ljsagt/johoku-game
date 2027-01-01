@@ -7,6 +7,29 @@ require('../walk.js');
 require('../hallway.js');
 const {JohokuCampus:C, JohokuSchool:S, JohokuWalk:W, JohokuHall:H} = globalThis;
 
+test('a short hallway loop counts real footsteps even when it ends near its origin',()=>{
+  const hall=H.create('中1A組'),start=hall.position;
+  let pupil;
+  for(let i=0;i<360&&!pupil;i++){
+    const x=i%120<60?-1:1;
+    hall.step(1/60,{x,run:true});
+    pupil=hall.challenge(1,()=>.12);
+    assert.ok(Math.abs(hall.actor.x-start.x)<H.stride);
+  }
+  assert.ok(pupil,'the risk follows distance walked, not straight-line displacement');
+});
+
+test('following directions across a long hallway gives no progress toward an ambush',()=>{
+  const hall=H.create('中1A組');
+  hall.approach('中1E組',false);
+  for(let i=0;i<650&&hall.goal;i++)hall.step(1/60,{run:true,guided:true});
+  assert.ok(!hall.goal);
+  for(let i=0;i<70;i++){
+    hall.step(1/60,{x:1,run:true});
+    assert.ok(!hall.challenge(1,()=>assert.fail('give the player a full bay on leaving the guide')));
+  }
+});
+
 test('each homeroom has one fixed duty surname, independent of the visitor and of story characters', () => {
   const names=C.classrooms.map(r=>H.duty(r.label));
   assert.equal(new Set(names).size,45);
@@ -64,7 +87,7 @@ test('all 45 numbered doorways use the same floor, lettering and order as the ma
 test('the art teacher and chemistry supplies each have a real classroom off a fifth-floor hall', () => {
   const actual=S.stages.flat().filter(s=>s.room).map(s=>s.room);
   assert.deepEqual(actual,['中1A組','中1B組','中1D組','中3F組','中3A組','美術室',
-    '高2C組','第1化学室','高2C組','高2I組','高3I組','高3I組']);
+    '高2C組','第1化学室','高2C組','高2I組','高3I組','高3I組','高3I組']);
   for(const s of S.stages.flat()){
     if(s.room)assert.ok(H.room(s.room),s.room);
   }

@@ -140,7 +140,7 @@ test('handball targets the captain at distance and rugby only hits opponents in 
   assert.ok(hand.fight.act('special'));
   const handFrame=hand.view();
   assert.equal(handFrame.hits.filter(n=>n>50).length,1);
-  assert.ok(handFrame.labels.some(l=>/^威勢/.test(l)&&!l.includes('990 / 990')),'the leader took the hit');
+  assert.ok(handFrame.labels.some(l=>/^体力/.test(l)&&!l.includes('990 / 990')),'the leader took the hit');
   const rugby=duel('rugby');
   rugby.stand(188,337);
   assert.ok(rugby.fight.act('special'));

@@ -402,13 +402,18 @@
       walk.go(to.x,to.y,enter?d:undefined);
       return true;
     }
+    let untilChallenge=stride;
     function step(dt,input){
       // Keep the sprint shorter than a shoulder even on a slow frame.
       const steps=Math.max(1,Math.ceil(dt*40));
+      const guided=input.guided||walk.goal?.action;
+      if(guided)untilChallenge=Math.max(stride,untilChallenge);
       for(let i=0;i<steps;i++){
         movePupils(dt/steps);
+        const {x,y}=actor;
         const arrived=walk.step(dt/steps,input);
         if(arrived)return arrived;
+        if(!guided)untilChallenge-=Math.hypot(actor.x-x,actor.y-y);
       }
       // A sideways swipe along the frame is not a deliberate entry.
       const door=closest(actor,61,21);
@@ -482,18 +487,16 @@
     function returnPupil(door,student){
       pupils.push({...student,moving:false,turn:.38,speed:194,returning:inset(door,21)});
     }
-    // Leave a full classroom bay clear on arrival or resume. Roll once per
-    // passing pupil, never once per animation frame or during a door approach.
-    const origin={x:actor.x,y:actor.y};
-    let challenged=false;
+    // Roll at the next actual passer after a bay of free travel. A fight
+    // leaves a longer clear stretch, even if the pupil doubles back.
     function challenge(year,random=Math.random){
-      if(challenged||!actor.moving||walk.goal?.action||distance(actor,origin)<stride||onCorner(actor))return;
-      const i=pupils.findIndex(a=>a.door?.year>=year&&!a.door.special&&!a.honors&&!a.passed&&distance(a,actor)<1.8*scale);
+      if(!actor.moving||untilChallenge>0||walk.goal?.action||onCorner(actor))return;
+      const i=pupils.findIndex(a=>a.door?.year>=year&&!a.door.special&&!a.honors&&distance(a,actor)<1.8*scale);
       if(i<0)return;
       const pupil=pupils[i];
-      pupil.passed=true;
+      untilChallenge=stride;
       if(random()>=(pupil.year>year?.36:.18))return;
-      challenged=true;
+      untilChallenge=2.5*stride;
       return pupils.splice(i,1)[0];
     }
     return {actor,doors,layout,...architecture(layout,doors),anchor,step,approach,stop:walk.stop,onCorner,

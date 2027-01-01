@@ -142,8 +142,10 @@
       if(prior?.previous||prior?.sent)job.previous=prior.previous||prior;
       queue(job,prior);
       last=raw;
+      // Admissions, the ceremony and the diploma all share the final stage number.
       const milestone=!previous||previous.profile.outside?.disengaged!==profile.outside?.disengaged||
-        ['year','stage','bad','suspensions','motherDue','name','face','won','weapons','weapon','melee','rightAction','membership','entries','learned','technique','memories'].some(k=>
+        (profile.place==='ending'&&previous.profile.place!==profile.place)||
+        ['year','stage','application','bad','suspensions','motherDue','name','face','won','weapons','weapon','melee','rightAction','membership','entries','learned','technique','memories'].some(k=>
           JSON.stringify(previous.profile[k])!==JSON.stringify(profile[k]));
       if(!['account','session'].includes(issue))schedule(milestone?0:15000);
       changed();

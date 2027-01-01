@@ -5,9 +5,57 @@ import sys
 from playwright.sync_api import sync_playwright
 
 game = (Path(__file__).resolve().parents[1] / "johoku-game.html").as_uri()
+def admissions(browser,engine):
+    campuses = ['東京大学','慶應大学','早稲田大学','日本体育大学']
+    for index,(width,height) in enumerate([(320,480),(844,390),(390,844),(1280,800)]):
+        page=browser.new_page(viewport={"width":width,"height":height},has_touch=True,locale="ja-JP")
+        page.set_default_timeout(9500)
+        errors=[]
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        page.goto(game)
+        page.evaluate("""()=>{
+            const p=Object.assign(JohokuSchool.fresh(),{name:'小川',place:'graduation',year:6,
+              stage:JohokuSchool.stages[5].length,application:'choose',hp:180,maxHp:180});
+            localStorage.setItem(JohokuSaves.key,JSON.stringify(p));
+            localStorage.setItem(JohokuSaves.key+'.graphics','classic');
+        }""")
+        def resume():
+            page.reload()
+            page.locator('#start').tap()
+            page.locator('#game[data-view=university] dialog[open]').wait_for()
+        def visible():
+            assert page.locator('dialog[open]').evaluate("""d=>d.scrollWidth<=d.clientWidth+1&&
+                d.scrollHeight<=d.clientHeight+1&&d.offsetHeight<=innerHeight"""),(width,height)
+        def options():
+            return [' '.join(label.split()) for label in page.locator('dialog[open] .choices button').all_inner_texts()]
+        resume()
+        visible()
+        assert options()==[str(i+1)+' '+college for i,college in enumerate(campuses)]
+        if index==0: page.keyboard.press("1")
+        else: page.locator('dialog[open] .choices button').nth(index).tap()
+        assert options()==[str(i+1)+' 日本体育大学' for i in range(4)]
+        if index==2:
+            resume()
+            assert options()==[str(i+1)+' 日本体育大学' for i in range(4)]
+        visible()
+        page.locator('dialog[open] .choices button').nth(3-index).tap()
+        if index==1: resume()
+        visible()
+        report=page.locator('dialog[open]').inner_text()
+        assert 'あなたの浪人は決まりました。' in report and '視力' not in report
+        assert page.locator('dialog[open] tr').all_inner_texts()==[
+            '体罰テスト\t合格','知力テスト\t合格','体力テスト\t不合格'],report
+        page.get_by_role('button',name='卒業式へ',exact=True).tap()
+        page.get_by_role('button',name='帰りの礼',exact=True).wait_for()
+        assert not page.evaluate("JSON.parse(localStorage.getItem(JohokuSaves.key)).application||false")
+        assert not errors,errors
+        page.close()
+    print(engine,"PASS all four choices, rewritten form, result, reload and ceremony",flush=True)
+
 with sync_playwright() as pw:
     for engine in sys.argv[1:] or ["webkit"]:
         browser = pw.chromium.launch(channel="chrome") if engine == "chrome" else getattr(pw, engine).launch()
+        admissions(browser,engine)
         page = browser.new_page(viewport={"width": 844, "height": 390}, has_touch=True, locale="ja-JP")
         page.set_default_timeout(6500)
         errors = []

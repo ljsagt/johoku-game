@@ -21,7 +21,6 @@ test('the shakedown starts on the pavement with exactly two opponents, or one ad
     fight.step(9);
     assert.equal(fight.frame.people.length,adult?2:3);
     assert.equal(fight.teacherPresent,false);
-    assert.equal(fight.canLawyer,false);
     assert.ok(p.hp<500,'remaining in a marked attack lane costs HP');
   }
 });
@@ -32,6 +31,45 @@ test('street encounters can be won bare-handed on both legs without loading a co
     assert.equal(fight.status,'won',[m,side,direction,adult,p.hp].join('/'));
   }
 });
+test('Omura blocks the way home in person, takes real hits and wins even against a fully trained pupil',()=>{
+  for(const tactic of ['fists','run','chalk','counter','shield','flashcards','watch']){
+    const p=Object.assign(JohokuSchool.fresh(),{direction:-1,m:R.shopTurn,side:0,rivalType:'adult'});
+    if(!['fists','run'].includes(tactic))Object.assign(p,{
+      year:6,level:10,ability:[5,5,5],hp:220,maxHp:220,equipped:tactic,club:'judo',
+      learned:['counter'],technique:'counter',weapon:tactic==='chalk'?1:3,melee:'bag'
+    });
+    const space=E.road(p,true),fight=JohokuCombat.create({kind:'street',year:p.year,profile:p,space});
+    assert.equal(fight.frame.leader,'大村先輩');
+    assert.equal(fight.frame.people.length,2,'the senior alone, even on a road with an adult scheduled');
+    assert.match(fight.objective,/大村先輩/);
+    assert.doesNotMatch(fight.objective,/逃げ|退け/);
+    const {actor:senior,appearance}=fight.frame.people[1];
+    assert.equal(appearance.kind,'enemy');
+    assert.equal(appearance.year,6);
+    assert.equal(appearance.omura,true);
+    assert.ok(fight.player.x-senior.x>155&&Math.abs(fight.player.y-senior.y)<35,
+      'the senior approaches from the shop side, keeping both fighters visible in the shallow street camera');
+    assert.ok(appearance.hasBag);
+    let moved=false;
+    for(let i=0;i<60*14&&fight.status==='playing';i++){
+      if(p.year===6&&i%20===0){
+        fight.act('special');fight.act('technique');fight.act('area');fight.act('eat');
+      }
+      fight.step(1/60,tactic==='run'?{x:1,y:-1,run:true}:{fire:true});
+      assert.equal(space.escaped(fight.frame),false);
+      assert.ok(senior.resolve>0,'no victory even for a lethal counter');
+      if(Math.abs(p.m-R.shopTurn)>.6)moved=true;
+    }
+    if(tactic==='run')assert.ok(moved,'the player can still run');
+    if(tactic==='fists'||tactic==='chalk')assert.ok(senior.resolve<senior.max,'attacking must connect');
+    assert.equal(fight.status,'lost',tactic);
+    assert.equal(p.hp,0);
+    assert.equal(senior.counter.side,-1,'the hand carrying his school bag stays down');
+    assert.ok(Math.hypot(senior.x-fight.player.x,senior.y-fight.player.y)<115,'the last punch must be within reach');
+    assert.equal(p.money,500,'only the story settles the bill');
+  }
+});
+
 test('a shoulder charge locks its heading and can be evaded sideways',()=>{
   const {fight,p}=shake(true);
   for(let frame=0;frame<180&&!fight.frame.people[1].actor.cast;frame++)fight.step(1/60);
@@ -77,9 +115,8 @@ test('a corridor challenge starts where the pupil was standing and awards no les
     assert.ok(chief);
     assert.deepEqual([actor.x,actor.y,appearance.variant,appearance.year,appearance.phase],
       [challenger.x,challenger.y,challenger.variant,challenger.year,challenger.phase]);
-    assert.ok(!fight.isTeacher&&!fight.teacherPresent&&!fight.canLawyer);
+    assert.ok(!fight.isTeacher&&!fight.teacherPresent);
     assert.equal(fight.act('board'),false);
-    assert.equal(fight.act('door'),false);
     fight.step(6.5);
     assert.equal(fight.frame.people.length,2,'no teacher arrives after six seconds');
     assert.ok(p.hp<p.maxHp,'the student actually fights');
@@ -88,11 +125,105 @@ test('a corridor challenge starts where the pupil was standing and awards no les
     assert.equal(p.stage,0);
     const [down]=E.fallen(fight,encounter);
     assert.deepEqual([down.x,down.y,down.variant],[actor.x,actor.y,challenger.variant]);
-    for(let i=0;i<170;i++){
+    for(let i=0;i<130;i++){
       hall.step(1/60,{x:-1,run:true});
-      assert.ok(!hall.challenge(year,()=>0),'no second ambush on this floor visit');
+      assert.ok(!hall.challenge(year,()=>0),'the schoolmate gives us breathing room after a fight');
     }
   }
+});
+
+test('a long walk on the same floor can draw another student after a genuine break',()=>{
+  const {hall,challenger}=hallwayBout();
+  let next;
+  for(let i=0;i<560&&!next;i++){
+    hall.step(1/60,{x:i<230?-1:1,run:true});
+    next=hall.challenge(1,()=>0);
+  }
+  assert.ok(next&&next!==challenger);
+});
+
+function campusBout(){
+  const trip=JohokuWalk.create({x:142,y:370});
+  const p={...JohokuSchool.fresh(),year:2,place:'walk'};
+  let student;
+  for(let i=0;i<240&&!student;i++){
+    trip.step(.02,{x:0,y:-1,run:true});
+    student=trip.challenge(p.year,()=>.12);
+  }
+  assert.ok(student);
+  trip.stop();
+  const space=E.field(JohokuLocations3D.pitch,trip.actor,student);
+  const fight=JohokuCombat.create({kind:'campus',label:'中２',year:p.year,profile:p,space});
+  return {p,trip,student,space,fight};
+}
+
+test('a random outdoor duel keeps both pupils on the path, and a win leaves the story untouched',()=>{
+  const {p,trip,student,space,fight}=campusBout();
+  assert.ok(space.outdoor&&space.challenger&&!fight.isTeacher);
+  const [hero,classmate]=fight.frame.people.map(a=>a.appearance);
+  assert.equal(classmate.year,hero.year);
+  assert.equal(classmate.height,hero.height,'a classmate must not inherit a teacher-sized sprite for leading a duel');
+  assert.equal(fight.frame.people.length,2);
+  const foe=fight.frame.people[1].actor;
+  for(const [a,b] of [[fight.player,trip.actor],[foe,student]]){
+    const original=space.toCampus(a);
+    assert.ok(Math.hypot(original.x-b.x,original.y-b.y)<1e-6);
+  }
+  assert.ok(!fight.act('board')&&!fight.act('use'),'no chalk board outside');
+  for(let i=0;i<1200&&fight.status==='playing';i++){
+    fight.step(1/60,{fire:true});
+    assert.ok(space.sync());
+    for(const a of [foe,fight.player]){
+      const pos=space.toCampus(a);
+      assert.ok(JohokuWalk.walkable(pos.x,pos.y));
+    }
+  }
+  assert.equal(fight.status,'won');
+  assert.ok(foe.retired>0&&p.stage===0&&p.won===0);
+  const [fallen]=E.fallen(fight,space);
+  assert.deepEqual({x:fallen.x,y:fallen.y},space.toCampus(foe));
+  assert.equal(fallen.height,hero.height,'the pupil stays the same size when the duel ends');
+});
+
+test('the classmate follows a walkable detour when a campus bench divides the fighters',()=>{
+  const trip=JohokuWalk.create({x:280,y:451});
+  const student={x:270,y:451,year:2,variant:2,phase:0};
+  assert.equal(JohokuWalk.clear(student,trip.actor),false,'the direct path cuts through the bench');
+  const space=E.field(JohokuLocations3D.pitch,trip.actor,student);
+  const profile={...JohokuSchool.fresh(),year:2,place:'walk'};
+  const fight=JohokuCombat.create({kind:'campus',label:'中２',year:2,profile,space});
+  const foe=fight.frame.people[1].actor;
+  let last=student;
+  for(let i=0;i<120&&!foe.strikes;i++){
+    fight.step(1/60);
+    const next=space.toCampus(foe);
+    assert.ok(JohokuWalk.clear(last,next),'a chase must not clip through the bench');
+    last=next;
+  }
+  assert.ok(foe.strikes&&last.x>275,'the classmate made it around to the player’s side');
+});
+
+test('a campus fight allows escape by running, and defeat preserves the right outdoor recovery point',()=>{
+  const {p,trip,space,fight}=campusBout();
+  const start={...trip.actor};
+  assert.ok(!space.escaped());
+  for(let i=0;i<600&&!space.escaped();i++){
+    fight.step(1/60,{x:0,y:-1,run:true});
+    space.sync();
+  }
+  assert.ok(space.escaped()&&fight.status==='playing');
+  assert.ok(Math.hypot(trip.actor.x-start.x,trip.actor.y-start.y)*JohokuWalk.unit>=18);
+  const loss=campusBout();
+  loss.p.hp=1;
+  loss.fight.step(6);loss.space.sync();
+  assert.equal(loss.fight.status,'lost');
+  const {x,y}=loss.trip.actor;
+  loss.p.outside={x,y};
+  JohokuSchool.lose(loss.p,'campus','',loss.fight.teacherPresent);
+  const resumed=JohokuSchool.restore(loss.p);
+  assert.equal(resumed.bag.kind,'campus');
+  assert.deepEqual(resumed.outside,{x,y});
+  assert.deepEqual(resumed.weapons,p.weapons);
 });
 test('leaving a hallway fight at a stair sends the same student back without a victory or a clone',()=>{
   const {hall,p,challenger,encounter,fight}=hallwayBout();

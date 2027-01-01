@@ -8,20 +8,22 @@
       m:m+p.direction*(2.8+i*.7),side:Math.min(3,Math.max(-3,p.side))+s
     }));
   }
-  function road(p){
-    const start=R.position(p),m=p.m,adult=p.rivalType==='adult',k=66;
+  function road(p,omura=false){
+    const start=R.position(p),m=p.m,adult=!omura&&p.rivalType==='adult',k=66;
     const toStreet=a=>({x:start.x+(a.x-480)/k,y:start.y+(a.y-332)/k});
     const fromStreet=a=>({x:480+(a.x-start.x)*k,y:332+(a.y-start.y)*k});
     const actor={x:480,y:332,moving:false,phase:0};
-    const spawns=rivals(p,m).map(a=>fromStreet(R.position(a)));
+    // Approach from the shop side, across the road camera rather than behind the pupil.
+    const spawns=(omura?[{m:m+1.5,side:3.3}]:rivals(p,m)).map(a=>fromStreet(R.position(a)));
     actor.dir=Math.atan2(spawns[0].y-332,spawns[0].x-480);
     function slide(a){
       const raw=toStreet(a),g=R.goal(raw.x,raw.y);
+      if(omura)g.m=Math.max(m-5,Math.min(m+5,g.m));
       Object.assign(a,fromStreet(R.position(g)));
       if(a===actor)Object.assign(p,g);
     }
     function escaped(frame){
-      return Math.abs(p.m-m)>=8 && frame.people.every(({actor:a})=>
+      return !omura && Math.abs(p.m-m)>=8 && frame.people.every(({actor:a})=>
         !a.resolve||Math.hypot(a.x-actor.x,a.y-actor.y)>k*4.8);
     }
     // Stop the telegraph at the kerb. A charge must stay on its original line.
@@ -33,7 +35,7 @@
       }
       return 320;
     }
-    return {street:true,actor,adult,spawns,slide,lane,toStreet,fromStreet,escaped};
+    return {street:true,actor,adult,omura,spawns,slide,lane,toStreet,fromStreet,escaped};
   }
 
   function office(visit){
@@ -52,7 +54,7 @@
 
   // Keep the original combat coordinates even if WebGL changes while a
   // shot is airborne. Re-anchor the projection at the player's actual feet.
-  function field(pitch,pupil){
+  function field(pitch,pupil,student){
     const actor=pitch.locate(pupil),W=JohokuWalk;
     let dx=0,dy=0;
     function reproject(next){
@@ -71,15 +73,16 @@
     }
     function clear(a,exiting=false){
       const p=toCampus(a);
-      return (exiting||W.onField(p))&&W.walkable(p.x,p.y);
+      return (student||exiting||W.onField(p))&&W.walkable(p.x,p.y);
     }
     // A pupil can leave by any open edge. A tree or bench just blocks
     // that step, and opponents stay on the dirt even during a charge.
     function slide(a,x,y){
       const exiting=a===actor;
-      if(clear(a,exiting))return;
-      if(clear({x:a.x,y},exiting))a.y=y;
-      else if(clear({x,y:a.y},exiting))a.x=x;
+      const open=point=>clear(point,exiting)&&(!student||W.clear(toCampus({x,y}),toCampus(point)));
+      if(open(a))return;
+      if(open({x:a.x,y}))a.y=y;
+      else if(open({x,y:a.y}))a.x=x;
       else {a.x=x;a.y=y;}
     }
     function lane(a,dir){
@@ -88,7 +91,20 @@
         if(!clear({x:a.x+n*vx,y:a.y+n*vy}))return n-4;
       return 320;
     }
-    return {outdoor:true,actor,slide,lane,sync,toCampus,fromCampus,reproject};
+    const space={outdoor:true,actor,slide,lane,sync,toCampus,fromCampus,reproject};
+    if(student){
+      const start={x:pupil.x,y:pupil.y};
+      space.challenger={...student,...fromCampus(student)};
+      space.escaped=()=>Math.hypot(pupil.x-start.x,pupil.y-start.y)*W.unit>=18||
+        W.onField(pupil)||W.onStairs(pupil)||W.onLanding(pupil);
+      // Use the same route around the buildings for a chasing classmate
+      // and for a tap beyond a corner. The camera does not change the path.
+      space.corner=(a,target)=>{
+        const next=W.plan(toCampus(a),toCampus(target))?.[0];
+        return next?fromCampus(next):target;
+      };
+    }
+    return space;
   }
 
   // A passing student starts on this floor. No classroom transform or

@@ -487,13 +487,13 @@
     box(590,230,44,3,'#b19c83');
   }
 
-  function omura(t,p,move){
+  function omura(t,p){
     shops();
     for(const [x,v] of [[103,3],[159,4],[825,1],[866,2]]){
       actor(x,288+(v%2)*9,{kind:'student',year:v,height:115,variant:v,dir:v%2?2.7:.36,t});
     }
     // The senior stands his ground. The pupil walks up, unaware he's in trouble.
-    const step=move?1:ease(t,.24,1.35),year=p.year||1;
+    const step=ease(t,.24,1.35),year=p.year||1;
     const senior=picture('omuraArt');
     if(senior){
       const h=405,w=h*senior.naturalWidth/senior.naturalHeight;
@@ -503,27 +503,14 @@
     }else{
       actor(552,468,{kind:'student',year:Math.min(6,year+2),variant:3,height:350,dir:2.97,hasBag:false,t});
     }
-    const dodge=move==='dodge',punch=move==='punch';
-    const reach=move?ease(t,0,.26)-ease(t,.42,.68):0;
-    const hit=move?ease(t,.45,.6)-ease(t,.72,1.1):0;
-    const x=222+132*step+reach*(dodge?-42:punch?58:28)-hit*54;
-    actor(x,473+(dodge?reach*38:0),{
-      kind:'hero',face:p.face,makeover:p.makeover,height:339,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:!move,t,
-      moving:step>0&&step<1||dodge&&reach>0,phase:step*tau+reach*Math.PI,
-      melee:move?'fists':'',pose:punch?'attack':move==='block'?'guard':'idle',
-      swing:punch?part(t,.08,.61):0,recoil:hit
-    },-.05*step-.25*hit);
-    if(hit){
-      g.save();g.globalAlpha=hit;
-      for(let i=0;i<5;i++)line('#fff0caae',4-i*.65,492-i*7,248+i*11,x+42,251+i*15);
-      halo(x+42,285,79,69,'#ffd473eb');
-      label('バシッ',x+62,180,32,cream,138,'#672b1d');
-      g.restore();
-    }
+    actor(222+132*step,473,{
+      kind:'hero',face:p.face,makeover:p.makeover,height:339,year,dir:-.1,outfit:p.outfit,bald:p.bald,hasBag:true,t,
+      moving:step>0&&step<1,phase:step*tau,pose:'idle'
+    },-.05*step);
     box(0,0,960,600,tint(0,0,0,500,'#15112c18','#171a3315','#e17d301b','#181b304f'));
   }
 
-  function draw(ctx,kind,t,p,move){
+  function draw(ctx,kind,t,p){
     g=ctx;
     g.save();
     g.lineCap='round';g.lineJoin='round';
@@ -534,18 +521,13 @@
         const w=painting.naturalWidth,h=painting.naturalHeight;
         const scale=Math.max(960/w,600/h);
         g.drawImage(painting,(960-w*scale)/2,0,w*scale,h*scale);
-        if(chalk){
-          // Keep the bridge on his nose as the painting is scaled and centred.
-          const unit=w*scale/1586;
-          JohokuPeople.englishFrames(g,(960-w*scale)/2+448*unit,297*unit,1.46*unit,.31);
-        }
       }else{
         box(0,0,960,600,'#3d3025');box(62,46,836,358,chalk?'#203e37':'#e9d9b9');
         label(chalk?'イギリス最高':'フランシスコ・ザビエル',480,200,chalk?72:58,chalk?cream:ink,758);
       }
     }
     else if(kind==='rugby')rugby(t,p);
-    else if(kind==='omura')omura(t,p,move);
+    else if(kind==='omura')omura(t,p);
     const shade=g.createRadialGradient(486,251,207,486,251,575);
     shade.addColorStop(0,'#120e1100');shade.addColorStop(1,'#120e119c');
     box(0,0,960,600,shade);

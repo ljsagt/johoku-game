@@ -155,7 +155,7 @@ with sync_playwright() as pw:
         assert page.evaluate("""() => {
             const p=JSON.parse(localStorage.getItem('johoku.rokunen.v1'));
             return p.won===9 && JohokuSchool.nextStage(p).exam==='physics'
-                && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='exam,turf';
+                && JohokuSchool.stages[5].slice(p.stage).map(s=>s.kind).join(',')==='exam,exam,turf';
         }""")
         # The first-year practice is optional. The required demonstration is in 高２.
         page.set_viewport_size({"width":390,"height":844})
@@ -203,7 +203,7 @@ with sync_playwright() as pw:
         tap("軽量表示にする")
         page.wait_for_function("()=>window.aisleMargin!=null")
         assert page.evaluate("aisleMargin")>45, "2D must show the same opponent in portrait"
-        assert "口答え" not in page.locator("#dock").inner_text()
+        page.locator("#location").filter(has_text="ガンダムを倒せ").wait_for()
         assert page.evaluate("JSON.parse(localStorage.getItem('johoku.rokunen.v1')).stage") == 0
         assert not errors, errors
         print(engine, "PASS six grades, no early calculus, optional geography sparring and classroom reload")

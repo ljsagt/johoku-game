@@ -17,7 +17,7 @@ function staffScene() {
   const photos = [], images = {}, board = [], lenses=[];
   images.headsArt={id:'headsArt',complete:true,naturalWidth:1536,naturalHeight:1536};
   images.lessonArt={id:'lessonArt',complete:true,naturalWidth:1586,naturalHeight:992};
-  images.facesArt={id:'facesArt',complete:true,naturalWidth:960,naturalHeight:960};
+  images.sazaeArt={id:'sazaeArt',complete:true,naturalWidth:512,naturalHeight:512};
   for(const id of ['staffArt','staffRightArt']) images[id] = {id,complete:true,naturalWidth:570,naturalHeight:1140};
   const doc = {getElementById:id=>images[id],createElement:()=>({getContext:()=>g})};
   const gradient = () => ({addColorStop() {}});
@@ -39,9 +39,9 @@ function staffScene() {
         photos.push([img.id,y/96*16+x/96]);
         return;
       }
-      if(img===images.facesArt) {
-        assert.deepEqual([x,y,w,h],[480,720,240,240],'crop only the English teacher at index 14');
-        photos.push([img.id,14]);
+      if(img===images.sazaeArt) {
+        assert.deepEqual([x,y,w,h],[0,0,512,512],'use the tattooed portrait, never the pedestrian sheet');
+        photos.push([img.id,0]);
         return;
       }
       assert.ok(x>=0 && y>=0 && x+w<=570 && y+h<=1140);
@@ -125,23 +125,23 @@ test('both boards use the exact physics dialogue portrait even if it loads after
   assert.deepEqual(photos,[['staffRightArt',1]],'invalidate the cached board once after the teacher loads');
   lesson('science');
   lesson('english');
-  assert.deepEqual(photos,[['staffRightArt',1],['staffRightArt',1],['facesArt',14]],'three-dimensional combat faces must not replace the lecturer at either board');
+  assert.deepEqual(photos,[['staffRightArt',1],['staffRightArt',1],['sazaeArt',0]],'three-dimensional combat faces must not replace the lecturer at either board');
 });
 
-test('the English lesson and album place two small rectangular lenses over Sazae’s eyes even before the portrait loads',()=>{
+test('only the fallback needs drawn frames, never overlay a second pair on Sazae’s tattooed face',()=>{
   const {images,lenses,lesson}=staffScene();
   lesson('physics');
   assert.equal(lenses.length,0,'leave the painted physics teacher alone');
-  images.facesArt.complete=false;
-  for(const ready of [false,true]){
-    images.facesArt.complete=ready;
-    lesson('english');
-    lesson('english');
-    assert.equal(lenses.length,2,'one pair on each newly painted board');
-    const [left,right]=lenses.splice(0);
-    assert.ok(left.x+left.w<0&&right.x>0,'the bridge stays between the lenses');
-    for(const {w,h,r} of [left,right])assert.ok(w>h&&r<h/4,'small square corners');
-  }
+  images.sazaeArt.complete=false;
+  lesson('english');
+  assert.equal(lenses.length,2);
+  const [left,right]=lenses.splice(0);
+  assert.ok(left.x+left.w<0&&right.x>0,'the bridge stays between the lenses');
+  for(const {w,h,r} of [left,right])assert.ok(w>h&&r<h/4,'small square corners');
+  images.sazaeArt.complete=true;
+  lesson('english');
+  lesson('english');
+  assert.equal(lenses.length,0);
 });
 
 test('a small moving face does not sample the full-size sheet on browsers with only bilinear filtering',()=>{
@@ -195,19 +195,42 @@ test('close combat moves both arms, renders distinct implements and keeps chalk 
   assert.notDeepEqual(pose('fists',.38,1,'kendo'),pose('broom',.38,1,'kendo'),'a uniform cannot override the weapon');
 });
 
-test('only hostile school uniforms carry the broad chevron, including a visible badge on the rear bag', () => {
+test('Omura holds one satchel below the waist while guarding, moving and striking with his free hand',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function draw(pose,melee,dir=Math.PI/2){
+    const handles=[];
+    let origin;
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(){}}),
+      translate(x,y){origin={x,y};},
+      stroke(){if(this.strokeStyle==='#4c535a')handles.push(origin);}
+    },{get:(o,k)=>o[k]??(()=>{})});
+    const fist=scene.window.JohokuPeople.draw(g,0,0,{kind:'enemy',variant:5,year:6,omura:true,
+      punchSide:-1,height:120,moving:true,phase:.7,swing:.32,dir,pose,melee});
+    assert.equal(handles.length,1,'only one set of handles');
+    assert.ok(handles[0].y>-65&&handles[0].y<-38,'keep the handles at his side, not on his shoulder');
+    if(dir===Math.PI/2)assert.ok(handles[0].x>12,'left hand carries the bag');
+    return fist;
+  }
+  draw('guard','');
+  draw('attack','tackle');
+  assert.ok(draw('attack','fists').x<0,'right hand punches');
+  assert.ok(draw('attack','fists',0).x>40,'a full punch in profile');
+});
+
+test('opponents keep their own sleeves and bags without red armbands or white chevrons', () => {
   const scene={window:{}, Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname, '../people.js'), 'utf8'), scene);
   function badges(kind, dir, opts={}) {
     let count=0, path=[];
     const canvas = new Proxy({
-      canvas:{}, createLinearGradient:()=>({addColorStop(){}}),
+      canvas:{}, createLinearGradient:()=>({addColorStop(i,c){if(c==='#ff5827')count++;}}),
       moveTo(x,y){path=[[x,y]];},
       lineTo(x,y){path.push([x,y]);},
       stroke(){
         if (this.strokeStyle!=='#f7e8bf' || path.length!==3) return;
         const [left,tip,right]=path;
-        // A single thin line disappears when reduced to the 69px field sprites.
+        // The former white V appeared on both sleeves and the rear pocket.
         if (this.lineWidth*69/120>=1.6 && right[0]-left[0]>=8 &&
             left[1]===right[1] && tip[1]>left[1]+2 && tip[0]===(left[0]+right[0])/2) count++;
       }
@@ -218,13 +241,14 @@ test('only hostile school uniforms carry the broad chevron, including a visible 
   for(const dir of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
     for(const kind of ['student','hero','teacher']) assert.equal(badges(kind,dir),0,kind);
     for(const martial of ['kendo','judo','shorinji']) assert.equal(badges('enemy',dir,{martial}),0,martial);
-    for(const pose of ['guard','attack']) {
-      assert.equal(badges('enemy',dir,{pose,hasBag:false}),2,'both sleeves must identify an attacker as he turns');
+    for(const pose of ['guard','attack','down']) {
+      for(const kind of ['enemy','rival'])assert.equal(badges(kind,dir,{pose,hasBag:false}),0,kind+' '+pose);
     }
   }
-  for(const variant of [0,5]) assert.equal(badges('enemy',-Math.PI/2,{variant}),3,'a backpack or satchel can hide an arm');
+  for(const variant of [0,5]) assert.equal(badges('enemy',-Math.PI/2,{variant}),0,'keep the backpack and satchel plain');
+  assert.equal(badges('enemy',-Math.PI/2,{variant:5,omura:true}),0,'Omura wears no club insignia');
   for(const sport of ['soccer','rugby','track','handball']){
-    assert.equal(badges('enemy',-Math.PI/2,{sport}),2,'two marked sleeves, no school bag during '+sport);
+    assert.equal(badges('enemy',-Math.PI/2,{sport}),0,sport);
     assert.equal(badges('student',-Math.PI/2,{sport}),0,'spectators never wear enemy colours');
   }
 });
@@ -232,7 +256,7 @@ test('only hostile school uniforms carry the broad chevron, including a visible 
 test('perched PE teachers leave their shoes dangling above the floor and follow the player with just their heads',()=>{
   const scene={window:{},Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
-  for(const coach of ['mentor','pool','soccer','dojo','kendo','relay','pe','turf']){
+  for(const coach of ['mentor','pool','soccer','dojo','kendo','turf']){
     const offsets=[],colors=new Set();
     const g=new Proxy({createLinearGradient:()=>({addColorStop(i,color){colors.add(color);}}),
       translate(x,y){offsets.push([x,y]);},
@@ -248,6 +272,40 @@ test('perched PE teachers leave their shoes dangling above the floor and follow 
   for(const gaze of [-1,1])actor({coach:'turf',pose:'perched',dir:Math.PI/2,gaze});
   assert.equal(photos.length,2);
   assert.notEqual(photos[0][1],photos[1][1],'the portrait follows the player across the row');
+});
+
+test('the five seated coaches lift two dumbbells by the handles without leaving their desks',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  function draw(coach,dir,workout,rep){
+    const plates=[],joints=[];
+    let center;
+    const g=new Proxy({createLinearGradient:()=>({addColorStop(){}}),
+      translate(x,y){joints.push([x,y]);},
+      ellipse(x,y){center=[x,y];},
+      fill(){if(this.fillStyle==='#dbe9eb')plates.push(center);}},
+      {get:(target,k)=>target[k]??(()=>{})});
+    scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',height:120,pose:'perched',coach,dir,workout,rep});
+    if(!workout||coach==='turf')return assert.equal(plates.length,0,'the room is still before the duel and the boss has no weights');
+    assert.equal(plates.length,4,'one pair of metal plates per hand');
+    return [0,2].map(i=>{
+      const [x,y]=plates[i].map((a,j)=>(a+plates[i+1][j])/2);
+      assert.ok(joints.some(([xx,yy])=>Math.hypot(x-xx,y-yy)<1e-6),'grip stays inside the fist');
+      return y;
+    });
+  }
+  for(const [i,coach] of ['mentor','pool','soccer','dojo','kendo'].entries()){
+    const dir=i%2?Math.PI-.36:.36;
+    draw(coach,dir);
+    for(const move of ['curl','press']){
+      const [low,mid,high]=[0,.5,1].map(rep=>draw(coach,dir,move,rep));
+      for(const arm of [0,1]){
+        assert.ok(low[arm]>mid[arm]&&mid[arm]>high[arm]&&low[arm]-high[arm]>22,'both arms make a visible stroke');
+        assert.ok(move==='curl'?high[arm]>-108:high[arm]<-122,'a curl stops below the face; a press clears the head');
+      }
+    }
+  }
+  draw('turf',Math.PI/2,'press',1);
 });
 
 test('the lightweight subject teachers retain their classroom or dojo details as they turn',()=>{
@@ -274,8 +332,25 @@ test('the lightweight subject teachers retain their classroom or dojo details as
     assert.ok(master.colors.has('#d9994f'),'shinai');
     const judo=clothes('dojo',dir);
     assert.ok(judo.colors.has('#eae6da')&&judo.colors.has('#141318'),'white gi and black belt on both sides');
-    assert.ok(judo.colors.has('#535355'),'close-cropped grey hair');
+    assert.ok(judo.colors.has('#161821')&&!judo.colors.has('#535355'),'the reference shows a short black haircut');
     assert.ok(!judo.colors.has('#d9994f'),'no bamboo sword in the dojo');
+  }
+});
+
+test('Yosan’s thicker, squarer frames grow vertically without widening his face',()=>{
+  const scene={window:{},Path2D:class {}};
+  runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
+  const lenses=[];
+  let lens;
+  const g=new Proxy({createLinearGradient:()=>({addColorStop(){}}),
+    roundRect(x,y,w,h,r){lens={w,h,r};},
+    stroke(){if(lens){lenses.push({...lens,weight:this.lineWidth});lens=null;}}},
+    {get:(o,k)=>o[k]??(()=>{})});
+  scene.window.JohokuPeople.draw(g,0,0,{kind:'teacher',coach:'yosan',dir:Math.PI/2});
+  assert.equal(lenses.length,2);
+  for(const {w,h,r,weight} of lenses){
+    assert.ok(w>5.2&&w<5.35,'preserve the original width');
+    assert.ok(Math.abs(h/3.32-1.2)<.03&&r<.6&&weight>1,'taller square lenses with substantial black rims');
   }
 });
 
@@ -291,18 +366,37 @@ test('new instructors keep their own kit when turning, attacking and falling',()
     return colors;
   }
   for(const [coach,details] of Object.entries({
-    pool:['#14243d','#3ad7d2'],pe:['#1e674e'],proof:['#65233d','#eae6da'],
-    mentor:['#14243d','#f7e8bf','#bf4d38'],relay:['#14243d','#ffce1b']
+    pool:['#14243d','#3ad7d2'],magara:['#14243d','#c9cbd1'],proof:['#65233d','#eae6da'],
+    yosan:['#33363f','#969698'],
+    mentor:['#14243d','#f7e8bf','#bf4d38']
   })){
     for(const colors of [outfit(coach,-Math.PI/2),outfit(coach,0),outfit(coach,0,'down'),
       outfit(coach,0,'attack')])
       for(const color of details)assert.ok(colors.has(color),coach+' wears '+color);
   }
-  assert.ok(outfit('pool',Math.PI/2).has('#146899'),'tinted goggles');
+  const pool=outfit('pool',Math.PI/2);
+  assert.ok(!pool.has('#146899')&&pool.has('#929196'),'Otsuka’s greying temples are visible without goggles');
   assert.ok(outfit('mentor',Math.PI/2).has('#62251c'),'a smile at the pupil');
   assert.ok(outfit('proof',Math.PI/2).has('#17181d'),'square frames');
-  for(const pose of ['guard','attack'])
-    assert.ok(outfit('english',Math.PI/2,pose).has('#17181d'),'Sazae keeps his dark square frames in combat');
+  for(const pose of ['guard','attack']){
+    const ethics=outfit('magara',Math.PI/2,pose);
+    assert.ok(ethics.has('#6b737d')&&ethics.has('#5c7691'),'thin oval rims and a slate-blue tie for the ethics teacher');
+    assert.ok(!ethics.has('#17181d'),'do not borrow the chemistry teacher’s dark square glasses');
+    const homeroom=outfit('yosan',Math.PI/2,pose);
+    assert.ok(homeroom.has('#17181d')&&homeroom.has('#9b4448'),'the senior homeroom teacher has black frames and a muted red tie');
+  }
+  const eraser=outfit('recruit',0,'attack','standard','wipe');
+  assert.ok(eraser.has('#ac6230')&&eraser.has('#295762'),'Ninomiya swings the wooden-backed felt eraser');
+  assert.ok(!outfit('recruit',0,'attack','standard','waft').has('#295762'),'the other attack leaves his hand empty');
+  for(const pose of ['guard','attack']){
+    const front=outfit('english',Math.PI/2,pose);
+    assert.ok(front.has('#17181d'),'Sazae keeps his dark square frames in combat');
+    for(const ink of ['#233655','#b03232','#2b2027']){
+      assert.ok(front.has(ink),'both forehead and cheek tattoos are visible from the front');
+      assert.ok(!outfit('english',-Math.PI/2,pose).has(ink),'no tattoos on the back of the head');
+    }
+  }
+  assert.ok(outfit('english',0).has('#2b2027')&&!outfit('english',Math.PI).has('#2b2027'),'only the teacher’s own right cheek bears the fleur-de-lis');
   for(const [dir,pose] of [[Math.PI/2,'guard'],[0,'attack'],[-Math.PI/2,'down']]){
     const colors=outfit('turf',dir,pose,'stylish','press');
     assert.ok(colors.has('#e7d7b6')&&colors.has('#14243d'),'ivory jacket and navy slacks survive the press and fall');
@@ -560,7 +654,7 @@ test('both the punching hand and kicking foot track the aim of every human teach
   const scene={window:{},Path2D:class {}};
   runInNewContext(readFileSync(join(__dirname,'../people.js'),'utf8'),scene);
   const g=new Proxy({createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});
-  for(const coach of ['pool','pe','proof','mentor','relay','recruit','english','dojo','kendo','math','soccer','artist','physics','turf']){
+  for(const coach of ['pool','magara','proof','mentor','recruit','english','dojo','kendo','math','soccer','artist','physics','yosan','turf']){
     for(const dir of [0,Math.PI])for(const punchSide of [-1,1]){
       const move=(melee,swing)=>scene.window.JohokuPeople.draw(g,0,0,
         {kind:'teacher',coach,pose:melee==='kick'?'kick':'attack',punchSide,dir,height:120,melee,swing});
@@ -569,6 +663,29 @@ test('both the punching hand and kicking foot track the aim of every human teach
       assert.ok(jab.x*Math.cos(dir)>34&&jab.y<kick.y-10,coach+' punches at chest height');
       assert.ok(Math.abs(move('kick',1).x)<18&&Math.abs(move('fists',1).x)<30,coach+' recovers');
     }
+  }
+});
+
+test('the chalk effect follows the leading edge of Ninomiya’s eraser in either direction',()=>{
+  const {actor}=staffScene();
+  for(const dir of [0,Math.PI]){
+    const swingAt=swing=>actor({coach:'recruit',melee:'wipe',pose:'attack',swing,dir,height:120});
+    const hit=swingAt(.32);
+    assert.ok(hit&&hit.x*Math.cos(dir)>67,'the oversized eraser stays visible past his outstretched hand');
+    assert.ok((hit.x-swingAt(1).x)*Math.cos(dir)>19,'the tool comes back into guard');
+  }
+});
+
+test('the lightweight slap sweeps past the cheek and the waft raises the hand overhead',()=>{
+  const {actor}=staffScene();
+  for(const punchSide of [-1,1]){
+    const hand=(coach,melee,swing,dir=Math.PI/2)=>actor({coach,melee,pose:'attack',punchSide,swing,dir,height:120});
+    const contact=hand('english','slap',.32),sweep=hand('english','slap',.56);
+    assert.ok((hand('english','slap',.12).x-contact.x)*punchSide>18,'the palm opens wide before crossing the face');
+    assert.ok(contact&&sweep&&(contact.x-sweep.x)*punchSide>15,'the palm travels across the face');
+    assert.ok(hand('english','slap',.32,0).x>42,'slap reaches the target in profile');
+    const raised=hand('recruit','waft',.34),rest=hand('recruit','waft',1);
+    assert.ok(raised&&rest&&raised.y<rest.y-20 && raised.y<-101,'wrist rises to the temple and falls back');
   }
 });
 

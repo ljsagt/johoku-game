@@ -53,10 +53,11 @@ with sync_playwright() as pw:
                       log.first??={hp:options.profile.hp,coach:appearance.coach,pose:appearance.melee,
                         martial:appearance.martial,forecast:!!actor.cast};
                       log.thrown ||= f.frame.people[0].appearance.thrown>0;
+                      if(actor.cast?.type==='kickboard')log.warning=actor.cast.end-actor.cast.start;
                       log.kickboard ||= f.frame.shots.some(shot=>shot.type==='kickboard');
                       log.twist ||= !actor.cast && appearance.melee==='twist' &&
                         f.frame.effects.some(effect=>effect.text==='乳首捻り');
-                      log.closeHit ||= !actor.cast&&['fists','kick'].includes(appearance.melee);
+                      log.genericMelee ||= !actor.cast&&['fists','kick'].includes(appearance.melee);
                       log.violence ||= !!actor.cast||['attack','bow','down'].includes(appearance.pose);
                     };
                     return f;
@@ -79,29 +80,39 @@ with sync_playwright() as pw:
                 page.locator(f'#dock [data-do={action}]').wait_for()
             assert "札" not in page.locator('#dock').inner_text()
             assert "大塚" in page.locator("#words").inner_text()
-            assert page.evaluate("window.speakerArt")=="instructorsArt"
+            assert page.evaluate("window.speakerArt")=="otsukaArt"
             # Stay at range for the opening shot, then test melee on retry.
             page.wait_for_function("()=>bouts[0].kickboard")
+            assert abs(page.evaluate("bouts[0].warning")-.8*.7)<1e-6, "the board's warning is 30% shorter"
             page.keyboard.press("q")
             page.locator("#game:not([data-combat])").wait_for()
             assert saved()['stage']==0 and saved()['hp']==100
-            # Re-enter through the same door. Attacking alone must resolve
-            # the pool and reveal the dojo, even with no items picked up.
+            # Re-enter through the same door. The pool still requires a
+            # fight at close range without collecting anything first.
             page.keyboard.press("e")
             page.locator("#game[data-combat]").wait_for()
             page.keyboard.down("Space")
             try:
-                page.locator("#game[data-view=study]:not([data-combat])").wait_for(timeout=30000)
+                page.locator("#location").filter(has_text="大塚先生を倒せ").wait_for()
+                for _ in range(120):
+                    if not page.locator("#game[data-combat]").count():
+                        break
+                    if int(page.locator("#health").text_content().split()[1]) <= 60:
+                        page.keyboard.press("4")
+                    page.wait_for_timeout(250)
             finally:
                 page.keyboard.up("Space")
-            assert page.evaluate("bouts[1].first.coach==='pool' && bouts[1].closeHit && bouts[1].f.status==='won'")
-            assert page.evaluate("bouts[1].twist"), "Otsuka must use his named close move in ordinary play"
+            assert page.locator("#game[data-view=study]:not([data-combat])").count()
+            assert page.evaluate("bouts[1].first.coach==='pool' && bouts[1].f.status==='won'")
+            assert page.evaluate("bouts[1].twist && !bouts[1].genericMelee"), "the pool teacher's only close move is the instant twist"
             assert saved()['stage']==1 and saved()['won']==1
             page.locator("#dock [data-do=guide]").filter(has_text="柔道場").wait_for()
             resume(2,1)
             page.locator("#game[data-combat]").wait_for()
             page.wait_for_timeout(380)
-            assert page.evaluate("bouts[0].first")==dict(hp=84,coach='dojo',pose='throw',martial='judo',forecast=False)
+            first=page.evaluate("bouts[0].first")
+            assert 0 < first.pop('hp') < 100, "the first contact deals damage immediately"
+            assert first==dict(coach='dojo',pose='throw',martial='judo',forecast=False)
             assert '柔道部顧問「俺は柔道が大好き' in page.locator("#words").inner_text()
             assert page.evaluate("window.speakerArt")=="judoCoachArt"
             page.keyboard.press("q")
@@ -140,7 +151,7 @@ with sync_playwright() as pw:
                     tap("戻る")
                 page.keyboard.down("Space")
                 try:
-                    for key in ["1","2","4","5","6","t","l","v"]:
+                    for key in ["1","2","4","5","6"]:
                         page.keyboard.press(key)
                     page.mouse.click(209,458,button='right')
                     if manual:
@@ -156,7 +167,7 @@ with sync_playwright() as pw:
                 assert page.evaluate("!bouts[0].violence && bouts[0].f.frame.people.every(a=>a.appearance.pose==='idle')")
                 assert saved()['stage']==literature+1 and saved()['won']==before['won']
                 assert '正門脇の白いパジェロ' in popup.inner_text()
-                assert saved()['bento']==before['bento']+1 and saved()['weapons']==before['weapons']
+                assert saved()['bento']==min(3,before['bento']+1) and saved()['weapons']==before['weapons']
                 tap("約束の日へ")
                 assert 'ゴールデン街' in popup.inner_text() and '二十歳' in popup.inner_text()
                 assert popup.locator("img").evaluate("el=>el.complete && el.naturalWidth>0")
@@ -178,16 +189,15 @@ with sync_playwright() as pw:
             # advancing the current physics practical or earning a second lunch.
             resume(6,1,"高2I組",65)
             old=saved()
-            page.keyboard.press("t")
-            page.locator('#dock [data-do=door]').filter(has_text='設置済み').wait_for()
+            assert not page.locator('#dock [data-do=door]').count()
             tap("倉本先生の授業")
             page.locator('#game[data-combat]').wait_for()
             page.keyboard.press("e")
             page.keyboard.press("e")
             tap("約束の日へ")
             tap("高2I組に戻る")
-            assert '設置済み' in page.locator('#dock [data-do=door]').inner_text(), 'revisiting the lesson must leave the unused eraser in place'
-            for stat in ('year','stage','hp','bento','won','money'):
+            assert not page.locator('#dock [data-do=door]').count()
+            for stat in ('year','stage','hp','bento','won','money','weapons','chalk'):
                 assert saved()[stat]==old[stat],stat
             assert not errors,errors
             print(engine,mode,"pool battle, immediate dojo throw, friendly encounter, reunion, quiet 高2I組, reload PASS",flush=True)

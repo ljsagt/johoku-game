@@ -53,10 +53,10 @@
   function print(g,paint,i){
     const doc=g.canvas?.ownerDocument;
     if(!doc){paint(g,i);return;}
-    const key=(paint===paper?'seal':'damp')+i;
+    const flag=paint===JohokuOffice.banner,key=flag?'banner':(paint===paper?'seal':'damp')+i;
     if(!prints.has(key)){
       const c=doc.createElement('canvas');
-      c.width=paint===paper?104:248;c.height=paint===paper?388:248;
+      c.width=flag?1440:paint===paper?104:248;c.height=flag?360:paint===paper?388:248;
       const ink=c.getContext('2d');ink.translate(c.width/2,c.height/2);
       paint(ink,i);prints.set(key,c);
     }
@@ -430,7 +430,8 @@
       end(-2.62,2.62,.88,2.31,'#102724');
       end(-2.69,2.69,.82,.86,'#817d67');
       for(let i=0;i<43;i++)end(-2+i*.053,-1.94+i*.053,1.1+i%5*.053,1.18+i%5*.053,'#82967612');
-      text('17＋6＝21',...at(0,back,1.87),k*.42,k*2.86,'#cfdbbd');
+      text('17＋6＝21',...at(-.42,back,1.115),k*.34,k*2.35,'#cfdbbd');
+      g.save();g.translate(-3.23*k*stretch,0);
       oval('#080d0f',...at(0,back,2.65),k*.248,k*.248);
       oval('#b4b397',...at(0,back,2.65),k*.21,k*.21);
       for(let i=0;i<12;i++){
@@ -438,19 +439,20 @@
         line('#1c1514',k*.012,at(.16*x,back,2.65+.16*y),at(.19*x,back,2.65+.19*y));
       }
       line('#1c1514',k*.019,at(.131,back,2.563),at(0,back,2.65),at(.056,back,2.543));
+      g.restore();
       for(const side of [-1,1]){
         // A missing wall panel opens onto something still darker.
         const x=side*3.05;
-        end(x-.4,x+.4,.17,2.58,'#181610');
-        end(x-.36,x+.36,.24,2.52,'#020506');
+        end(x-.4,x+.4,.17,2.31,'#181610');
+        end(x-.36,x+.36,.24,2.25,'#020506');
         watcher(x+.063*Math.sin(t*.53+side),back,1.78,.265,.59+.37*dread);
-        for(const a of [-.29,.26])end(x+a,x+a+.035,.24,2.53,'#3f3929');
+        for(const a of [-.29,.26])end(x+a,x+a+.035,.24,2.26,'#3f3929');
         split(side*2.24,back,1.7,.76);
         decal(damp,1+side,side*1.74,back,2.52,1.65,.91);
         for(let i=0;i<13;i++)seal(i,side*(2.17+.66*fleck(i+41*side)),back,.42+i*.154,.77*Math.sin(i*34+side));
       }
       watcher(-1.88+.04*Math.sin(t*.32),back,2.02,.31,.53+.24*dread);
-      // No one casts this shadow. Its fingers creep toward the stopped clock.
+      // No one casts this shadow. Its fingers reach underneath the cloth.
       const a=.074*Math.sin(t*.62),wrist=1.17+.094*actor.y+a;
       g.save();g.translate(...at(0,back));g.scale(k*stretch,-k);
       g.globalAlpha=.84;g.fillStyle='#020809';
@@ -473,6 +475,14 @@
       }
       g.restore();
     }
+    if(inside){
+      // Hang in front of the cracked board, with the arithmetic still visible.
+      const z=back+.31,s=scale(z)/240;
+      g.save();g.translate(...at(0,z,2.195));
+      g.scale(s*Math.min(1.38,stretch),s);
+      print(g,JohokuOffice.banner,0);
+      g.restore();
+    }
     // Loose seals return with a new entry in the pupil's own handwriting.
     if(marked){
       const x=inside?-1.54:.27,y=inside?1.81:1.65;
@@ -491,7 +501,9 @@
     // unevenly below them on two short wires, with one dead tube.
     if(!duel)for(let i=0,z=back+.9;z<front-.32;z+=3.24,i++){
       const s=scale(z),side=i%2?-1:1;
-      const hole=(x,d,y=0)=>at(x*side,z+d,roof-y);
+      // Keep the loose cables and lights off the three words on the banner.
+      const offset=inside&&i<3?1.57:0;
+      const hole=(x,d,y=0)=>at((x+offset)*side,z+d,roof-y);
       const rim=[[-.37,-.68],[.69,-.68],[.74,-.51],[1.28,-.5],[1.28,.13],
         [1.09,.24],[1.2,.56],[.62,.55],[.4,.47],[.14,.82],[-.39,.82],[-.27,.54],[-.5,.39]];
       poly('#70634b',...rim.map(([x,d])=>hole(x,d,.046)));
@@ -505,7 +517,7 @@
       line('#68553d',.016*s,hole(.96,.07,drop*.77),hole(1.29,.12,drop));
       if(i>0){
         // Cable loops hang at the edges of the path, out of the way of
-        // the teacher nameplates and the lettering over the threshold.
+        // the desk edges and the lettering over the threshold.
         for(let j=0;j<4;j++){
           const swing=.044*Math.sin(t*.67+i),fall=.42+.34*fleck(i+j*3);
           g.beginPath();g.moveTo(...hole(.46+j*.16,-.28));
@@ -548,7 +560,7 @@
       const q=(u,v,z)=>at(x+d*u+c*v,y-c*u+d*v,z);
       const slab=(u,v,r,l,z,color)=>poly(color,q(u,v,z),q(r,v,z),q(r,l,z),q(u,l,z));
       glow(q(0,-.19,0),s*1.24,s*.27,'#000407e6');
-      // All eight chairs are pushed back, unoccupied.
+      // The coaches sit on the desks, leaving their chairs empty.
       for(const side of [-.22,.22]){
         line('#263637',s*.029,q(side,-.75,0),q(side,-.75,.45),q(side,-1.15,.45),q(side,-1.15,.04));
       }
@@ -569,21 +581,16 @@
       slab(-.66,-.43,-.31,.02,.78,'#aea990');
       for(let i=0;i<3;i++)line('#443831',.013*s,q(-.57,-.29+i*.07,.784),q(-.37,-.29+i*.07,.784));
       for(let i=0;i<4;i++)slab(.36,-.34,.69,.05,.78+i*.026,i===3?'#5f2b21':'#bca880');
-      g.save();g.translate(...q(c<0?.56:-.56,y<-8?.09:-.35,.874));
-      rect('#999b80',-.233*s,-.082*s,.466*s,.164*s);
-      rect('#162224',-.224*s,-.073*s,.448*s,.146*s);
-      text(JohokuSchool.teachers[coach],0,0,.103*s,.422*s,'#d1cba9');
-      g.restore();
       if(coach==='turf'&&p.name){
         g.save();g.translate(...q(.573,.096,1.036));g.rotate(-.073);
         rect('#622920',-.23*s,-.157*s,.46*s,.314*s);
         rect('#d4c7a5',-.21*s,-.14*s,.42*s,.28*s);
-        text('点呼簿',0,-.073*s,.084*s,.34*s,'#322321');
+        text('記録帳',0,-.073*s,.084*s,.34*s,'#322321');
         text(p.name,0,.043*s,.128*s,.374*s,'#8e1f1a');
         g.restore();
       }
       if(duel&&coach==='turf')return;
-      const {x:tx,y:ty,...look}=JohokuOffice.floor.teacher(seat,rise);
+      const {x:tx,y:ty,...look}=JohokuOffice.floor.teacher(seat,rise,duel&&!office.result?t:undefined);
       const perched=look.pose==='perched',k=scale(ty);
       if(perched)glow(q(0,-.1,.768),.43*s,.065*s,'#000408ce');
       else glow(at(tx,ty),.56*k,.12*k,'#000408ee');
@@ -650,7 +657,7 @@
       if(hero&&!frame.makeover)ring(q,'#ffd17a',.38);
       JohokuPeople.draw(g,q.x,q.y,{...look,height:(hero?1.65:1.91)*q.s,dir});
     }
-    // Only 肉 is selectable. The seven seated teachers are scenery.
+    // Only 肉 is selectable. The six lifting teachers stay outside the fight.
     targets.delete(fight);
     function hit(q,width,height,target){
       targets.set(fight,{w,h,x:q.x,y:q.y,rx:width/2,ry:Math.max(height/2,1.1*q.s),target});

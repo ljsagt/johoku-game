@@ -8,9 +8,8 @@
     final:'最後の点呼', festival:'模擬店通り', arcade:'百円玉の宇宙', graduation:'六年分の帰り道'
   };
 
-  function cue(view, fight, stage, memory) {
+  function cue(view, fight, stage) {
     if (fight) return stage?.kind === 'turf' ? 'final' : 'battle';
-    if (view === 'memory' && memory?.battle) return 'battle';
     if (view === 'title' || view === 'album') return 'title';
     if (view === 'preparation' || view === 'festival') return 'festival';
     if (view === 'graduation' || view === 'ending') return 'graduation';

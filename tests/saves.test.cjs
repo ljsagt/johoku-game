@@ -242,11 +242,16 @@ test('if a recovered branch also changed elsewhere, choose a fresh id and stop r
   assert.equal(new Set(ids).size,3);
 });
 
-test('changing either attack, the melee choice or the pupil face immediately schedules cross-device sync',async()=>{
+function timedBook(){
   const delays=[];
   const ctx={JohokuSchool:S,crypto,clearTimeout(){},setTimeout(fn,ms){return delays.push(ms);}};
   require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../saves.js'),'utf8'),ctx);
-  const {api}=fakeServer(),book=ctx.JohokuSaves.create(device(),api),p=pupil('太郎');
+  const {api}=fakeServer();
+  return {api,delays,book:ctx.JohokuSaves.create(device(),api)};
+}
+
+test('changing either attack, the melee choice or the pupil face immediately schedules cross-device sync',async()=>{
+  const {api,book,delays}=timedBook(),p=pupil('太郎');
   await login(book);book.start();book.save(p);await book.flush();
   for(const [field,value] of [['weapon',3],['melee','ruler'],['rightAction','bag'],['face',4]]){
     p.money++;book.save(p);
@@ -258,6 +263,25 @@ test('changing either attack, the melee choice or the pupil face immediately sch
   const other=create(device(),api);await login(other);
   const q=other.open();
   assert.deepEqual([q.weapon,q.melee,q.rightAction,q.face],[3,'ruler','bag',4]);
+});
+
+test('admissions and the diploma sync between devices even when the last battle number never changes',async()=>{
+  const {api,book,delays}=timedBook();
+  const p={...pupil('卒業生'),year:6,stage:S.stages[5].length,place:'graduation',application:'choose'};
+  await login(book);book.start();book.save(p);await book.flush();
+  for(const step of ['rewrite','result','ceremony','diploma']){
+    if(step==='diploma')p.place='ending';
+    else if(step==='ceremony')delete p.application;
+    else p.application=step;
+    delays.length=0;
+    book.save(p);
+    assert.equal(delays.at(-1),0,step);
+    await book.flush();
+    const other=create(device(),api);await login(other);
+    const restored=other.open();
+    assert.equal(restored.application,p.application);
+    assert.equal(restored.place,p.place);
+  }
 });
 
 test('slot numbers still identify same-name pupils when the last played order changes',async()=>{
