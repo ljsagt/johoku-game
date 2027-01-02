@@ -8,6 +8,8 @@
 
 **[ブラウザで遊ぶ](https://jpoku.vercel.app/)**　｜　[オフライン版をダウンロード](https://github.com/ljsagt/johoku-game/raw/refs/heads/main/johoku-game.html)
 
+公開サイトでは、最初に入校パスワードを入力してください。入校の有効期間は同じブラウザで30日間です。セーブ用のユーザー名・パスワードは別に設定します。
+
 ![昼の正門に立つ新入生と「J北学園　仁義なき六年間」のタイトル画面](johoku-title.png)
 
 ## 2Dと3Dを遊び比べる
@@ -219,6 +221,8 @@ node --test tests/*.test.cjs
 ```
 
 操作テストにはPython版PlaywrightとWebKitを使います。音楽の再生と端末音源の切り替えは `python3 -B tests/music.py webkit` で確認できます。テストの一覧とChrome・Firefoxでの追加検証は[プレイテスト手順](.agents/skills/johoku-playtest/SKILL.md)にまとめました。
+
+Vercel版では `middleware.js` がゲーム本体とセーブAPIへのアクセスを制限します。VercelのSecret `JPOKU_GATE` に、16バイトのランダムなソルト、ソルトの16進表記を使ってNode.jsの `scrypt` で導出した32バイトの検証値、独立した32バイトのランダムな署名鍵を、小文字の16進表記で `:` 区切りにして登録します。パスワード変更時は３つとも作り直して再デプロイしてください。未設定の場合、入校できません。GitHubとオフライン版はこの制限の対象外です。
 
 公開版では `api/saves.js` が認証と保存を担当する。別のVercelプロジェクトに設置するときは、[非公開のVercel Blob](https://vercel.com/docs/vercel-blob/private-storage) を接続し、サーバー用の環境変数で `node server/init.cjs` を一度実行する。認証情報を埋め込んだHTMLを配布しないこと。テスト用の `python3 -B tests/accounts.py` はローカルの一時HTTPSサーバーとメモリ内の記録を使う。
 
